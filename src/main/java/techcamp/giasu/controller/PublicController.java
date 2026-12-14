@@ -26,13 +26,13 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import techcamp.giasu.config.SecurityConfig;
 import techcamp.giasu.model.*;
 import techcamp.giasu.model.Types.*;
 import techcamp.giasu.repo.Repos.*;
 import techcamp.giasu.service.Core;
 import techcamp.giasu.service.Matching;
+import techcamp.giasu.service.PublicUrl;
 
 @Controller
 public class PublicController {
@@ -43,12 +43,13 @@ public class PublicController {
     private final Reviews reviews;
     private final Requests requests;
     private final Core core;
+    private final PublicUrl links;
     private final Tickets tickets;
     private final PasswordEncoder encoder;
 
-    public PublicController(Tickets tickets, Accounts accounts, Parents parents, Tutors tutors, Certificates certificates,
+    public PublicController(PublicUrl links, Tickets tickets, Accounts accounts, Parents parents, Tutors tutors, Certificates certificates,
                             Reviews reviews, Requests requests, Core core, PasswordEncoder encoder) {
-        this.tickets = tickets; this.accounts = accounts; this.parents = parents; this.tutors = tutors; this.certificates = certificates;
+        this.links = links; this.tickets = tickets; this.accounts = accounts; this.parents = parents; this.tutors = tutors; this.certificates = certificates;
         this.reviews = reviews; this.requests = requests; this.core = core; this.encoder = encoder;
     }
 
@@ -182,8 +183,8 @@ public class PublicController {
         return t;
     }
 
-    private static String profileUrl(Long id) {
-        return ServletUriComponentsBuilder.fromCurrentContextPath().path("/gia-su/" + id).toUriString();
+    private String profileUrl(Long id) {
+        return links.of("/gia-su/" + id);
     }
 
     @GetMapping("/qr/ho-so/{id}")
@@ -250,7 +251,7 @@ public class PublicController {
     ResponseEntity<byte[]> qrImage(HttpSession session) throws Exception {
         String token = (String) session.getAttribute("qrToken");
         Core.own(live(token) != null);
-        return png(ServletUriComponentsBuilder.fromCurrentContextPath().path("/qr-xac-nhan").queryParam("t", token).toUriString());
+        return png(links.of("/qr-xac-nhan?t=" + token));
     }
 
     /** Chỉ phiên đã tạo mã mới được đăng nhập sau khi điện thoại xác nhận. */

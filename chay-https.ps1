@@ -36,6 +36,8 @@ $env:SERVER_SSL_KEY_STORE_PASSWORD = $password
 $env:SERVER_SSL_KEY_STORE_TYPE = 'PKCS12'
 # Them cong HTTP chi cho may nay; ten cookie rieng de khong vuong cookie cu
 $env:APP_LOCALHTTPPORT = '8080'
+# Ma QR va link chia se tro toi dia chi dien thoai mo duoc
+$env:APP_PUBLICURL = "https://${ip}:$port"
 $env:SERVER_SERVLET_SESSION_COOKIE_NAME = 'CORELINK_SESSION'
 
 Write-Host ''
@@ -47,5 +49,5 @@ Write-Host ''
 
 try { .\mvnw.cmd spring-boot:run }
 finally {
-    Remove-Item Env:SERVER_PORT, Env:SERVER_SSL_KEY_STORE, Env:SERVER_SSL_KEY_STORE_PASSWORD, Env:SERVER_SSL_KEY_STORE_TYPE, Env:APP_LOCALHTTPPORT, Env:SERVER_SERVLET_SESSION_COOKIE_NAME -ErrorAction SilentlyContinue
+    Remove-Item Env:SERVER_PORT, Env:SERVER_SSL_KEY_STORE, Env:SERVER_SSL_KEY_STORE_PASSWORD, Env:SERVER_SSL_KEY_STORE_TYPE, Env:APP_LOCALHTTPPORT, Env:APP_PUBLICURL, Env:SERVER_SERVLET_SESSION_COOKIE_NAME -ErrorAction SilentlyContinue
 }
