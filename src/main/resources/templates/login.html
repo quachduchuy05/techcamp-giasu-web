@@ -6,6 +6,7 @@
   <div class="mascot-round"><img class="mascot" th:src="@{/css/linko.svg}" alt="" width="124" height="124"></div>
   <div class="center"><h1>Chào mừng trở lại!</h1><p class="lead">Đăng nhập vào CoreLink Tutor</p></div>
   <div class="alert err" th:if="${param.error}">Sai tài khoản, mật khẩu, hoặc tài khoản đã bị khóa.</div>
+  <div class="alert err" th:if="${param.wait}">Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút hoặc bấm “Quên mật khẩu”.</div>
   <div class="alert err" th:if="${param.locked}">Phiên đã kết thúc do tài khoản bị khóa hoặc đổi quyền.</div>
   <div class="alert ok" th:if="${param.logout}">Bạn đã đăng xuất.</div>
   <form th:action="@{/login}" method="post">
