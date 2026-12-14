@@ -8,12 +8,10 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.ByteArrayOutputStream;
 import java.security.Principal;
-import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -44,12 +42,13 @@ public class PublicController {
     private final Requests requests;
     private final Core core;
     private final PublicUrl links;
+    private final QrSessions qrSessions;
     private final Tickets tickets;
     private final PasswordEncoder encoder;
 
-    public PublicController(PublicUrl links, Tickets tickets, Accounts accounts, Parents parents, Tutors tutors, Certificates certificates,
+    public PublicController(QrSessions qrSessions, PublicUrl links, Tickets tickets, Accounts accounts, Parents parents, Tutors tutors, Certificates certificates,
                             Reviews reviews, Requests requests, Core core, PasswordEncoder encoder) {
-        this.links = links; this.tickets = tickets; this.accounts = accounts; this.parents = parents; this.tutors = tutors; this.certificates = certificates;
+        this.qrSessions = qrSessions; this.links = links; this.tickets = tickets; this.accounts = accounts; this.parents = parents; this.tutors = tutors; this.certificates = certificates;
         this.reviews = reviews; this.requests = requests; this.core = core; this.encoder = encoder;
     }
 
@@ -200,9 +199,9 @@ public class PublicController {
 
     @GetMapping("/anh/{name}")
     ResponseEntity<Resource> publicImage(@PathVariable String name) {
-        var path = core.file(name, false);
+        var image = core.load(name, false);
         return ResponseEntity.ok().contentType(name.endsWith("png") ? MediaType.IMAGE_PNG : MediaType.IMAGE_JPEG)
-                .body(new FileSystemResource(path));
+                .body(image);
     }
 
     // ----- Pháp lý & trợ giúp -----
@@ -225,24 +224,19 @@ public class PublicController {
 
     // ----- Đăng nhập máy tính bằng mã QR -----
 
-    private static final class QrTicket {
-        final Instant expires = Instant.now().plusSeconds(120);
-        volatile String username;
-    }
-
-    private final Map<String, QrTicket> qrTickets = new ConcurrentHashMap<>();
-
-    private QrTicket live(String token) {
-        qrTickets.values().removeIf(t -> t.expires.isBefore(Instant.now()));
-        return token == null ? null : qrTickets.get(token);
+    private QrSession live(String token) {
+        if (token == null) return null;
+        return qrSessions.findByToken(token).filter(t -> t.getExpires().isAfter(LocalDateTime.now())).orElse(null);
     }
 
     @GetMapping("/qr-login")
     String qrLogin(HttpSession session) {
-        live(null);
-        Core.require(qrTickets.size() < 1000, "Hệ thống đang bận, thử lại sau.");
+        qrSessions.deleteAll(qrSessions.findByExpiresBefore(LocalDateTime.now()));
+        Core.require(qrSessions.count() < 1000, "Hệ thống đang bận, thử lại sau.");
         String token = UUID.randomUUID().toString();
-        qrTickets.put(token, new QrTicket());
+        QrSession fresh = new QrSession();
+        fresh.setToken(token); fresh.setExpires(LocalDateTime.now().plusMinutes(2));
+        qrSessions.save(fresh);
         session.setAttribute("qrToken", token);
         return "qr-login";
     }
@@ -260,11 +254,11 @@ public class PublicController {
     Map<String, String> qrStatus(HttpServletRequest req, HttpServletResponse res) {
         HttpSession session = req.getSession();
         String token = (String) session.getAttribute("qrToken");
-        QrTicket ticket = live(token);
+        QrSession ticket = live(token);
         if (ticket == null) return Map.of("state", "expired");
-        if (ticket.username == null) return Map.of("state", "waiting");
-        qrTickets.remove(token);
-        Account a = accounts.findByUsername(ticket.username).orElse(null);
+        if (ticket.getUsername() == null) return Map.of("state", "waiting");
+        qrSessions.delete(ticket);
+        Account a = accounts.findByUsername(ticket.getUsername()).orElse(null);
         if (a == null || a.isLocked()) return Map.of("state", "expired");
         var context = SecurityContextHolder.createEmptyContext();
         var user = SecurityConfig.toUser(a);
@@ -283,9 +277,10 @@ public class PublicController {
 
     @PostMapping("/qr-xac-nhan")
     String qrApprove(@RequestParam("t") String token, Principal principal, RedirectAttributes ra) {
-        QrTicket ticket = live(token);
+        QrSession ticket = live(token);
         Core.require(ticket != null, "Mã QR đã hết hạn.");
-        ticket.username = principal.getName();
+        ticket.setUsername(principal.getName());
+        qrSessions.save(ticket);
         ra.addFlashAttribute("ok", "Đã xác nhận đăng nhập trên máy tính.");
         return "redirect:/";
     }
