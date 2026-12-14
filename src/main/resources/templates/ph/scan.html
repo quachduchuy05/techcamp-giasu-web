@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Quét gia sư quanh đây - CoreLink</title></head>
+<body><main>
+<h1>Gia sư quanh bạn</h1>
+<div class="chips solid">
+  <button type="button" data-radius-chip="1000">1 km</button>
+  <button type="button" data-radius-chip="3000">3 km</button>
+  <button type="button" data-radius-chip="5000" class="on">5 km</button>
+  <button type="button" data-radius-chip="0">Tất cả</button>
+</div>
+<div class="find" id="radar" data-mode="parent" data-radius="5000" th:attr="data-url=@{/ph/quet/gia-su},data-detail=@{/gia-su/}">
+  <div class="find-map"><th:block th:replace="~{radar :: map}"></th:block></div>
+  <div class="sheet">
+    <div class="head"><h2>Đang sẵn sàng</h2><a th:href="@{/gia-su}">Tất cả gia sư →</a></div>
+    <p class="muted">Vị trí gia sư chỉ hiển thị gần đúng để bảo vệ riêng tư.</p>
+    <div class="cards" id="radar-list"></div>
+  </div>
+</div>
+<th:block th:replace="~{radar :: scripts}"></th:block>
+</main></body></html>

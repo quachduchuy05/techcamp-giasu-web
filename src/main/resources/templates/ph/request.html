@@ -2,6 +2,12 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title>Chi tiết yêu cầu - CoreLink</title></head>
 <body><main>
+<th:block th:if="${searching}">
+  <div id="radar" data-mode="waiting" data-radius="1500" th:attr="data-url=@{/ph/yeu-cau/{id}/radar(id=${r.id})},data-lat=${r.lat},data-lng=${r.lng},data-started=${startedAt}" style="margin-bottom:14px">
+    <th:block th:with="mode='waiting'"><th:block th:replace="~{radar :: map}"></th:block></th:block>
+  </div>
+  <th:block th:replace="~{radar :: scripts}"></th:block>
+</th:block>
 <div class="card tint">
   <div class="top"><span class="tag" th:text="${r.type.label}"></span><span class="tag" th:classappend="${r.status.name() == 'OPEN'} ? 'warn' : (${r.status.name() == 'MATCHED'} ? 'ok-tag' : 'danger')" th:text="${r.status.label}"></span></div>
   <h2 style="margin-top:12px" th:text="${r.subject} + ' ' + ${r.grade}"></h2>

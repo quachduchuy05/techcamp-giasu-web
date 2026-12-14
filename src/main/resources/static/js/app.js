@@ -90,7 +90,7 @@ if (zones.length && navigator.geolocation) {
     z.hidden = false;
     z.classList.toggle('out', m > radius);
     z.textContent = m > radius
-      ? `● Ngoài vùng điểm danh: cách ${m < 1000 ? m + 'm' : (m / 1000).toFixed(1) + ' km'} (bán kính ${radius}m)`
+      ? `● Ngoài vùng điểm danh: cách ${m < 1000 ? m + 'm' : (m / 1000).toFixed(1) + ' km'} (bán kính ${radius}m), chưa điểm danh được`
       : `● Đã vào vùng GPS điểm danh (bán kính ${radius}m)`;
   }), () => {}, { enableHighAccuracy: true });
 }
@@ -114,3 +114,6 @@ document.querySelectorAll('[data-eye]').forEach(b => b.addEventListener('click',
   b.textContent = show ? '🙈' : '👁';
   b.setAttribute('aria-label', show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
 }));
+
+// Yêu cầu học ngay: tự gắn vị trí như ứng dụng gọi xe
+if (window.isSecureContext) document.querySelectorAll('[data-geo-auto]').forEach(b => b.click());

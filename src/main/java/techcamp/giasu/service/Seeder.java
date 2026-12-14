@@ -33,6 +33,7 @@ public class Seeder implements CommandLineRunner {
     @Override
     @Transactional
     public void run(String... args) {
+        if (settings.findByCode("CHECKIN_RADIUS_M").isEmpty()) setting("CHECKIN_RADIUS_M", "100");
         if (accounts.count() > 0) return;
         Account admin = account("admin", "Quản trị viên", Role.ADMIN, adminPassword);
         admin.setAdminRole(AdminRole.SUPER);
@@ -43,7 +44,6 @@ public class Seeder implements CommandLineRunner {
         setting("REPORT_EDIT_HOURS", "2");
         setting("INSTANT_WAIT_MINUTES", "30");
         setting("SEARCH_RADIUS_KM", "15");
-        setting("CHECKIN_RADIUS_M", "100");
         setting("LEGAL_TERMS", "(Bản nháp – cần bộ phận pháp lý duyệt)\nNgười dùng cung cấp thông tin chính xác, không quấy rối, không gian lận. Nền tảng có quyền khóa tài khoản vi phạm.");
         setting("LEGAL_PRIVACY", "(Bản nháp – cần bộ phận pháp lý duyệt)\nChúng tôi chỉ dùng dữ liệu để ghép gia sư và quản lý buổi học. Ảnh CCCD và bằng cấp chỉ người duyệt hồ sơ được xem. Bạn có thể yêu cầu xóa tài khoản trong mục Hỗ trợ.");
         setting("LEGAL_INFO", "(Điền tên đơn vị vận hành, địa chỉ, mã số thuế, email liên hệ)");

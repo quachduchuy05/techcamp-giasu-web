@@ -21,6 +21,7 @@ import techcamp.giasu.model.*;
 import techcamp.giasu.model.Types.*;
 import techcamp.giasu.repo.Repos.*;
 import techcamp.giasu.service.Core;
+import techcamp.giasu.service.Matching;
 
 /** Chức năng dùng chung cho phụ huynh và gia sư: buổi học, tin nhắn, hỗ trợ, thông báo, tài khoản. */
 @Controller
@@ -160,6 +161,7 @@ public class SharedController {
         Lesson l = mine(id, me);
         Core.own(isTutor(l, me));
         Core.require(Math.abs(lat) <= 90 && Math.abs(lng) <= 180, "Vị trí không hợp lệ.");
+        requireInZone(l, lat, lng);
         if (l.getStatus() == LessonStatus.UPCOMING) {
             Core.require(LocalDateTime.now().isAfter(l.getStartAt().minusHours(1)), "Chỉ điểm danh được từ 1 giờ trước giờ học.");
             l.setStatus(LessonStatus.ONGOING); l.setCheckInAt(LocalDateTime.now()); l.setCheckInLat(lat); l.setCheckInLng(lng);
@@ -171,6 +173,16 @@ public class SharedController {
             tellOther(l, me, "Buổi học đã kết thúc.");
         }
         return "redirect:/buoi-hoc/" + id;
+    }
+
+    /** Buổi học tại nhà có toạ độ thì chỉ điểm danh được trong bán kính cho phép. */
+    private void requireInZone(Lesson l, double lat, double lng) {
+        Double km = Matching.km(l.getLat(), l.getLng(), lat, lng);
+        if (km == null) return; // học online hoặc phụ huynh chưa gắn vị trí
+        int radius = core.number("CHECKIN_RADIUS_M", 100);
+        long meters = Math.round(km * 1000);
+        Core.require(meters <= radius, "Bạn đang cách nơi học " + (meters < 1000 ? meters + " m" : Math.round(meters / 100.0) / 10.0 + " km")
+                + ", chỉ điểm danh được trong bán kính " + radius + " m. Nếu GPS bị lệch, hãy gửi khiếu nại buổi học để quản trị viên xác nhận.");
     }
 
     @PostMapping("/buoi-hoc/{id}/bao-cao")

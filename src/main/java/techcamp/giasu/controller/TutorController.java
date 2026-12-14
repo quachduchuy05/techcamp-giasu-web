@@ -182,6 +182,10 @@ public class TutorController {
 
     /** Lớp đang mở, gần nhất xếp trước. Học ngay chỉ hiện khi gia sư đang sẵn sàng và phù hợp. */
     private List<ClassItem> classes(TutorProfile t) {
+        return classes(t, t.getLat(), t.getLng());
+    }
+
+    private List<ClassItem> classes(TutorProfile t, Double lat, Double lng) {
         LocalDateTime since = LocalDateTime.now().minusMinutes(core.number("INSTANT_WAIT_MINUTES", 30));
         return requests.findByStatusOrderByCreatedAtDesc(RequestStatus.OPEN).stream()
                 .filter(r -> r.getType() != RequestType.INSTANT
@@ -191,7 +195,7 @@ public class TutorController {
                     if (p != null && !p.isAcceptingInvites()) return null;
                     return new ClassItem(r.getId(), r.getType() == RequestType.INSTANT, r.getType().getLabel(), r.getSubject(),
                             r.getGrade(), t.isListed() && p != null ? p.getSchool() : null, r.isOnline() ? "Online" : r.getArea(),
-                            r.getFee(), r.getSchedule(), r.isTrial(), r.getNote(), distance(t, r), approx(r.getLat()), approx(r.getLng()));
+                            r.getFee(), r.getSchedule(), r.isTrial(), r.getNote(), distance(lat, lng, r), approx(r.getLat()), approx(r.getLng()));
                 })
                 .filter(java.util.Objects::nonNull)
                 .sorted(Comparator.comparing((ClassItem i) -> i.distance() == null ? Double.MAX_VALUE : i.distance()))
@@ -208,6 +212,19 @@ public class TutorController {
         model.addAttribute("heading", "Tìm lớp quanh đây");
         model.addAttribute("back", "/gs");
         return "gs/find";
+    }
+
+    /** Dữ liệu cho bản đồ radar. save = true khi vị trí đủ chính xác để ghi vào hồ sơ. */
+    @PostMapping("/radar")
+    @ResponseBody
+    List<ClassItem> radar(Principal principal, @RequestParam(required = false) Double lat,
+                          @RequestParam(required = false) Double lng, @RequestParam(defaultValue = "0") int r,
+                          @RequestParam(defaultValue = "false") boolean save) {
+        TutorProfile t = core.tutor(principal);
+        Core.require(lat == null || lng == null || (Math.abs(lat) <= 90 && Math.abs(lng) <= 180), "Vị trí không hợp lệ.");
+        if (save && lat != null && lng != null) { t.setLat(lat); t.setLng(lng); }
+        return classes(t, lat != null ? lat : t.getLat(), lng != null ? lng : t.getLng()).stream()
+                .filter(i -> r <= 0 || (i.distance() != null && i.distance() * 1000 <= r)).toList();
     }
 
     @GetMapping("/lop/{id}")
@@ -232,11 +249,12 @@ public class TutorController {
     private static Double approx(Double v) { return v == null ? null : Math.round(v * 500) / 500.0; }
 
     private static Double distance(TutorProfile t, TutorRequest r) {
-        if (r.isOnline() || t.getLat() == null || t.getLng() == null || r.getLat() == null || r.getLng() == null) return null;
-        double dLat = Math.toRadians(r.getLat() - t.getLat()), dLng = Math.toRadians(r.getLng() - t.getLng());
-        double a = Math.pow(Math.sin(dLat / 2), 2) + Math.cos(Math.toRadians(t.getLat()))
-                * Math.cos(Math.toRadians(r.getLat())) * Math.pow(Math.sin(dLng / 2), 2);
-        return Math.round(12742 * Math.asin(Math.sqrt(a)) * 10) / 10.0;
+        return distance(t.getLat(), t.getLng(), r);
+    }
+
+    private static Double distance(Double lat, Double lng, TutorRequest r) {
+        Double km = r.isOnline() ? null : Matching.km(lat, lng, r.getLat(), r.getLng());
+        return km == null ? null : Math.round(km * 10) / 10.0;
     }
 
     @PostMapping("/yeu-cau/{id}/de-nghi")
@@ -347,6 +365,10 @@ public class TutorController {
                     .filter(l -> l.getParent() != null && l.getParent().getId().equals(id))
                     .map(Lesson::getFee).findFirst().orElse(fee);
         }
+        Account linked = parent;
+        Lesson place = linked == null ? null : lessons.findByTutorOrderByStartAtDesc(t).stream()
+                .filter(l -> l.getParent() != null && l.getParent().getId().equals(linked.getId()) && l.getLat() != null)
+                .findFirst().orElse(null);
         List<Lesson> busy = new ArrayList<>(lessons.findByTutorOrderByStartAtDesc(t).stream()
                 .filter(l -> l.getStatus() == LessonStatus.UPCOMING || l.getStatus() == LessonStatus.ONGOING).toList());
         for (int w = 0; w < weeks; w++) {
@@ -356,6 +378,7 @@ public class TutorController {
             Lesson l = new Lesson();
             l.setTutor(t); l.setParent(parent); l.setStudentName(name); l.setSubject(Core.text(subject, 100));
             l.setType(LessonType.ROUTE); l.setStartAt(from); l.setMinutes(minutes); l.setFee(fee);
+            if (place != null) { l.setLat(place.getLat()); l.setLng(place.getLng()); l.setLocation(place.getLocation()); }
             lessons.save(l);
         }
         if (parent != null) core.notify(parent, t.getAccount().getFullName() + " đã thêm lịch học mới.", "/buoi-hoc");

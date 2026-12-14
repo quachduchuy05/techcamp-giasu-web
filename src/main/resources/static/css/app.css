@@ -425,3 +425,33 @@ body.landing{color-scheme:light;--bg:#fff;--card:#fff;--line:#e6e9f2;--line-stro
 .landing .logo{display:flex;align-items:center;gap:10px}
 .landing .logo img{border-radius:12px}
 .landing .logo i{margin-left:-10px}
+
+/* ===== Radar GPS ===== */
+.radar-box{position:relative}
+.radar-status{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:600;width:max-content;max-width:92%;background:#fff;border-radius:99px;padding:9px 18px;font-weight:600;font-size:13.5px;text-align:center;box-shadow:0 8px 24px -10px #1b2a5588}
+.tutor-app .radar-tools{position:absolute;right:10px;top:10px;z-index:600;display:flex;flex-direction:column;gap:8px}
+.tutor-app .radar-tools button{width:42px;height:42px;padding:0;margin:0;border-radius:50%;background:#fff;color:var(--pink);border:1px solid var(--line);font-size:18px;box-shadow:0 6px 16px -8px #1b2a5588}
+.tutor-app .radar-tools button.on{background:var(--pink);color:#fff}
+.leaflet-marker-icon.radar-icon{pointer-events:none;display:none}
+.scanning .leaflet-marker-icon.radar-icon{display:block}
+.radar-icon i{position:absolute;inset:0;border-radius:50%}
+.radar-icon .sweep{background:conic-gradient(from 0deg,transparent 0 270deg,#4f7cf308 280deg,#4f7cf37a 360deg);animation:sweep 1.6s linear infinite}
+.radar-icon .ring{border:2px solid #4f7cf3;opacity:0;animation:ping 2.4s ease-out infinite}
+.radar-icon .ring:nth-child(3){animation-delay:.8s}
+.radar-icon .ring:nth-child(4){animation-delay:1.6s}
+@keyframes sweep{to{transform:rotate(360deg)}}
+@keyframes ping{0%{transform:scale(.08);opacity:.8}100%{transform:scale(1);opacity:0}}
+.me-icon i{position:absolute;inset:0;border-radius:50%;background:#2f6bff;border:3px solid #fff;box-shadow:0 2px 8px #1b2a5588}
+.me-icon::before{content:'';position:absolute;inset:0;border-radius:50%;background:#2f6bff;animation:beat 1.8s ease-out infinite}
+@keyframes beat{0%{transform:scale(1);opacity:.55}100%{transform:scale(3);opacity:0}}
+.pin.drop>div{animation:drop .45s cubic-bezier(.2,1.6,.4,1) backwards}
+@keyframes drop{from{opacity:0;transform:translateX(-50%) translateY(-22px) scale(.6)}}
+.tutor-app .radar-card{display:block;text-decoration:none;color:var(--text)}
+.tutor-app .radar-card .btn{margin:0;padding:7px 16px;color:#fff}
+.tutor-app #radar-map{height:min(56vh,460px);margin:0 -18px;border-radius:0;border-width:1px 0;z-index:0}
+.radar-box .radar-tools{right:-8px}
+@media (min-width:900px){
+  .tutor-app #radar-map{height:calc(100vh - 220px);min-height:440px;margin:0;border-radius:18px;border-width:1px}
+  .radar-box .radar-tools{right:10px}
+}
+@media (prefers-reduced-motion:reduce){.radar-icon i,.me-icon::before,.pin.drop>div{animation:none}}
