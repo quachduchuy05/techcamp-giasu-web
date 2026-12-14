@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Đăng nhập QR - CoreLink</title></head>
+<body><main>
+<div class="card narrow" style="text-align:center">
+  <h1>Đăng nhập bằng mã QR</h1>
+  <p>Trên điện thoại đã đăng nhập, dùng camera quét mã và bấm xác nhận.</p>
+  <img th:src="@{/qr-login/anh}" alt="Mã QR đăng nhập" width="260" height="260">
+  <p id="qr-state" class="muted" th:data-url="@{/qr-login/trang-thai}" th:data-home="@{/}">Đang chờ xác nhận… (mã có hiệu lực 2 phút)</p>
+</div>
+</main></body></html>

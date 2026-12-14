@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Chi tiết yêu cầu - CoreLink</title></head>
+<body><main>
+<div class="card">
+  <h1 th:text="${r.type.label} + ': ' + ${r.subject} + ' ' + ${r.grade}"></h1>
+  <p th:text="${r.parent.fullName} + ' · ' + ${r.area} + ' · ' + ${r.status.label}"></p>
+  <p th:if="${r.cancelReason}" th:text="'Lý do hủy: ' + ${r.cancelReason}"></p>
+  <p th:each="i : ${invites}" th:text="${i.tutor.account.fullName} + ' - ' + ${i.status.label}"></p>
+</div>
+<div class="card" th:if="${r.status.name() == 'OPEN'}"><h2>Ghép thủ công</h2>
+  <p class="muted" th:if="${#lists.isEmpty(suggested)}">Không có gia sư phù hợp.</p>
+  <form class="row between" th:each="t : ${suggested}" th:action="@{/admin/yeu-cau/{id}/moi(id=${r.id})}" method="post">
+    <a th:href="@{/gia-su/{id}(id=${t.id})}" th:text="${t.account.fullName} + ' · ' + ${t.area} + ' · ' + ${t.fee} + 'đ'"></a>
+    <input type="hidden" name="tutorId" th:value="${t.id}"><button>Mời</button></form>
+</div>
+</main></body></html>

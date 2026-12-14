@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Hỗ trợ & Khiếu nại - CoreLink Admin</title></head>
+<body><main>
+<h1 style="margin-bottom:18px">Hỗ trợ &amp; Khiếu nại</h1>
+<p class="sub">Quản lý hỗ trợ &amp; xử lý phản ánh</p>
+<div class="stats">
+  <div class="stat"><b class="amber" th:text="${waiting} + ' ca'"></b>Đang chờ xử lý</div>
+  <div class="stat"><b class="blue" th:text="${solved} + ' ca'"></b>Đã giải quyết trong 7 ngày</div>
+</div>
+<div class="chips solid">
+  <a th:href="@{/admin/phieu}" th:classappend="${tab == 'wait'} ? 'on'" th:text="'Chờ xử lý (' + ${waiting} + ')'"></a>
+  <a th:href="@{/admin/phieu(tab='change')}" th:classappend="${tab == 'change'} ? 'on'">Đổi gia sư</a>
+  <a th:href="@{/admin/phieu(tab='done')}" th:classappend="${tab == 'done'} ? 'on'">Đã đóng</a>
+</div>
+<p class="muted" th:if="${#lists.isEmpty(cases)}">Không có phiếu nào.</p>
+<div class="cards">
+  <div class="card" th:each="c : ${cases}" th:with="x=${c.x}" th:classappend="${x.changeTutor == true} ? 'active'">
+    <div class="top"><span class="tag" th:classappend="${x.changeTutor == true} ? 'blue' : 'warn'" th:text="${x.changeTutor == true} ? '⇄ Đổi gia sư' : '⚠ ' + ${x.type.label}"></span><span class="code" th:text="'Mã #HT-' + ${x.id}"></span></div>
+    <h3 style="margin:12px 0 8px;font-size:16px" th:text="${x.lesson != null} ? 'Lớp ' + ${x.lesson.subject} + ' · ' + ${x.lesson.tutor.account.fullName} + (${x.lesson.parent != null} ? ' & ' + ${x.lesson.parent.fullName} : '') : ${x.subject}"></h3>
+    <p class="pre" style="margin:0" th:text="'Phản ánh (' + ${x.author.fullName} + '): ' + ${x.content}"></p>
+    <p class="meta" th:if="${x.lesson != null}" th:text="'Dữ liệu GPS: ' + (${x.lesson.checkInAt != null} ? 'check-in lúc ' + ${#temporals.format(x.lesson.checkInAt, 'HH:mm dd/MM')} : 'chưa check-in') + ' · Lịch ' + ${#temporals.format(x.lesson.startAt, 'HH:mm dd/MM')}"></p>
+    <div class="actions" th:if="${x.status.name() != 'DONE'}" style="flex-wrap:wrap">
+      <a class="btn ghost narrow-btn" th:href="@{/admin/phieu/{id}(id=${x.id})}">Xử lý phiếu</a>
+      <form th:if="${c.tutor != null}" th:action="@{/admin/phieu/{id}/nhac(id=${x.id})}" method="post"><button class="ghost">Nhắc nhở gia sư</button></form>
+      <form th:if="${x.lesson != null and x.lesson.parent != null}" th:action="@{/admin/phieu/{id}/doi-gia-su(id=${x.id})}" method="post" data-confirm="Mở yêu cầu tìm gia sư mới thay mặt phụ huynh? Hãy chắc chắn phụ huynh đã đồng ý.">
+        <button th:text="${x.replacementId != null} ? 'Xem yêu cầu mới' : 'Hỗ trợ đổi gia sư'"></button></form>
+    </div>
+    <div class="foot" th:if="${x.status.name() == 'DONE'}"><span class="tag ok-tag">Đã đóng</span><a th:href="@{/admin/phieu/{id}(id=${x.id})}">Xem lại →</a></div>
+  </div>
+</div>
+</main></body></html>

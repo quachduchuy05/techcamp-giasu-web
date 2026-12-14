@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Thu nhập - CoreLink</title></head>
+<body><main>
+<h1>Thu nhập &amp; phiếu thu</h1>
+<form class="card row" method="get" th:action="@{/gs/thu-nhap}"><input type="month" name="period" th:value="${period}"><button>Xem</button></form>
+<div class="grid">
+  <div class="card"><div class="muted">Số buổi đã dạy</div><div class="big" th:text="${sessions}"></div></div>
+  <div class="card"><div class="muted">Thu nhập dự tính</div><div class="big" th:text="${#numbers.formatInteger(total, 1, 'POINT')} + 'đ'"></div></div>
+</div>
+<div class="card table"><h2>Theo học sinh</h2>
+  <p class="muted" th:if="${#lists.isEmpty(rows)}">Chưa có buổi hoàn thành trong tháng này.</p>
+  <table th:unless="${#lists.isEmpty(rows)}"><tr><th>Học sinh</th><th>Số buổi</th><th>Số tiền</th><th>Phiếu thu</th></tr>
+    <tr th:each="x : ${rows}"><td th:text="${x.student}"></td><td th:text="${x.sessions}"></td><td th:text="${#numbers.formatInteger(x.amount, 1, 'POINT')} + 'đ'"></td>
+      <td><form class="row" th:action="@{/gs/phieu-thu}" method="post">
+        <input type="hidden" name="period" th:value="${period}"><input type="hidden" name="key" th:value="${x.key}">
+        <input name="note" placeholder="Ghi chú" maxlength="250"><button>Tạo &amp; gửi</button></form></td></tr></table>
+</div>
+<div class="card table" th:unless="${#lists.isEmpty(receipts)}"><h2>Phiếu đã tạo</h2>
+  <table><tr><th>Tháng</th><th>Học sinh</th><th>Số buổi</th><th>Số tiền</th><th>Đã gửi trong app</th></tr>
+    <tr th:each="r : ${receipts}"><td th:text="${r.period}"></td><td th:text="${r.studentName}"></td><td th:text="${r.sessions}"></td>
+      <td th:text="${#numbers.formatInteger(r.amount, 1, 'POINT')} + 'đ'"></td><td th:text="${r.parent != null} ? 'Có' : 'Không (học sinh ngoài app)'"></td></tr></table></div>
+</main></body></html>

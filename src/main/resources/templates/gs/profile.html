@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Hồ sơ - CoreLink Tutor</title></head>
+<body><main>
+<form th:action="@{/gs/ho-so}" method="post" enctype="multipart/form-data">
+  <label class="avatar-edit">
+    <img th:if="${t.avatar}" id="avatar-img" class="avatar" th:src="@{/anh/{f}(f=${t.avatar})}" alt="Ảnh đại diện">
+    <th:block th:unless="${t.avatar}"><img id="avatar-img" class="avatar" hidden alt="Ảnh đại diện"><div class="avatar">🎓</div></th:block>
+    <i>📷</i><input type="file" name="avatar" accept="image/png,image/jpeg" data-preview="avatar-img">
+  </label>
+  <p class="muted" style="text-align:center;margin-top:0">Đổi ảnh đại diện</p>
+  <div class="card">
+    <label>Họ và tên</label><input name="fullName" th:value="${me.fullName}" required maxlength="80">
+    <label>Giới thiệu ngắn</label><textarea name="bio" maxlength="2000" th:text="${t.bio}"></textarea>
+    <label>Môn dạy</label><div class="pick"><label th:each="s : ${subjects}"><input type="checkbox" name="subjects" th:value="${s}" th:checked="${mySubjects.contains(s)}"><span th:text="${s}"></span></label></div>
+    <label>Cấp dạy</label><div class="pick"><label th:each="s : ${grades}"><input type="checkbox" name="grades" th:value="${s}" th:checked="${myGrades.contains(s)}"><span th:text="${s}"></span></label></div>
+    <label>Trường / nơi đào tạo</label><input name="school" th:value="${t.school}" maxlength="150">
+    <label>Số năm kinh nghiệm</label><input type="number" name="experienceYears" min="0" max="59" th:value="${t.experienceYears}">
+    <label>Thành tích nổi bật</label><textarea name="achievements" maxlength="2000" th:text="${t.achievements}"></textarea>
+  </div>
+  <div class="card tint">
+    <label>Học phí / buổi (đ)</label><input type="number" name="fee" min="10000" step="10000" th:value="${t.fee > 0 ? t.fee : ''}" required>
+    <div class="top" style="margin-top:14px"><b>Nhận dạy học thử</b><input type="checkbox" class="toggle" name="acceptTrial" value="true" th:checked="${t.trialAccepted}" aria-label="Nhận dạy học thử"></div>
+    <label>Khu vực nhận lớp</label><select name="area"><option th:each="s : ${areas}" th:value="${s}" th:text="${s}" th:selected="${s == t.area}"></option></select>
+    <label>Bán kính nhận lớp (km)</label><input type="number" name="radiusKm" min="1" max="30" th:value="${t.radius}">
+    <input type="hidden" name="lat" th:value="${t.lat}"><input type="hidden" name="lng" th:value="${t.lng}">
+    <button type="button" class="ghost wide" data-geo th:text="${t.lat != null} ? '📍 Cập nhật vị trí' : '📍 Gắn vị trí hiện tại'"></button>
+    <label>Lịch rảnh trong tuần</label>
+    <div class="week">
+      <b></b><b th:each="d : ${ {'T2','T3','T4','T5','T6','T7','CN'} }" th:text="${d}"></b>
+      <th:block th:each="s : ${ {'Sáng','Chiều','Tối'} }"><b th:text="${s}"></b>
+        <label th:each="d : ${ {'T2','T3','T4','T5','T6','T7','CN'} }" th:with="slot=${d + ' ' + s}"><input type="checkbox" name="slots" th:value="${slot}" th:checked="${mySlots.contains(slot)}" th:attr="aria-label=${slot}"><span>✓</span></label></th:block>
+    </div>
+    <label style="display:flex;gap:10px"><input type="checkbox" name="publicOnGoogle" value="true" th:checked="${t.publicOnGoogle}"> Cho phép Google hiển thị hồ sơ của tôi</label>
+  </div>
+  <p class="zone" th:if="${t.verified}" style="text-align:center">✔ Danh tính CCCD đã xác minh</p>
+  <div class="savebar"><button class="wide" style="margin:0">Lưu thay đổi</button></div>
+</form>
+<div class="card">
+  <div class="top"><h2>Trạng thái hồ sơ</h2><span class="tag" th:text="${t.profileStatus.label}"></span></div>
+  <p class="meta" th:if="${t.rejectReason}" th:text="'Lý do từ chối: ' + ${t.rejectReason}"></p>
+  <form th:if="${t.profileStatus.name() == 'NONE' or t.profileStatus.name() == 'REJECTED'}" th:action="@{/gs/ho-so/gui-duyet}" method="post"><label style="display:flex;gap:10px"><input type="checkbox" name="commit" value="true" required> <span>Tôi cam kết thông tin đúng sự thật và không dạy thêm thu tiền học sinh chính khóa của mình (Thông tư 29/2024/TT-BGDĐT).</span></label><button class="wide">Gửi duyệt hồ sơ</button></form>
+</div>
+<div class="card">
+  <h2>Bằng cấp &amp; chứng chỉ</h2>
+  <div class="row between" th:each="c : ${certs}">
+    <span><a th:href="@{/tep/{f}(f=${c.file})}" target="_blank" th:text="${c.title}"></a> <span class="tag" th:text="${c.status.label}"></span> <span class="muted" th:text="${c.note}"></span></span>
+    <form th:action="@{/gs/ho-so/bang-cap/{id}/xoa(id=${c.id})}" method="post" data-confirm="Xóa bằng cấp này?"><button class="link">Xóa</button></form>
+  </div>
+  <form th:action="@{/gs/ho-so/bang-cap}" method="post" enctype="multipart/form-data">
+    <label>Tên bằng cấp</label><input name="title" required maxlength="200">
+    <label>Ảnh</label><input type="file" name="file" accept="image/png,image/jpeg" required>
+    <button class="wide ghost">Thêm bằng cấp</button>
+  </form>
+</div>
+<div class="card">
+  <div class="top"><h2>Xác minh CCCD</h2><span class="tag" th:text="${t.identityStatus.label}"></span></div>
+  <p class="muted">Ảnh chỉ người duyệt hồ sơ xem được.</p>
+  <form th:if="${t.identityStatus.name() == 'NONE' or t.identityStatus.name() == 'REJECTED'}" th:action="@{/gs/ho-so/cccd}" method="post" enctype="multipart/form-data">
+    <label>Mặt trước CCCD</label><input type="file" name="front" accept="image/png,image/jpeg" required>
+    <label>Mặt sau CCCD</label><input type="file" name="back" accept="image/png,image/jpeg" required>
+    <label>Ảnh chân dung</label><input type="file" name="portrait" accept="image/png,image/jpeg" required>
+    <button class="wide">Gửi xác minh</button>
+  </form>
+</div>
+<div class="card menu">
+  <a th:href="@{/gia-su/{id}(id=${t.id})}">Xem hồ sơ công khai <span>›</span></a>
+  <a th:href="@{/gia-su/{id}/danh-thiep(id=${t.id})}">Danh thiếp &amp; mã QR <span>›</span></a>
+  <a th:href="@{/gs/thu-nhap}">Thu nhập &amp; phiếu thu <span>›</span></a>
+  <a th:href="@{/ho-tro}">Hỗ trợ &amp; báo cáo <span>›</span></a>
+  <a th:href="@{/tai-khoan}">Đổi mật khẩu <span>›</span></a>
+  <form th:action="@{/logout}" method="post"><button class="link">Đăng xuất <span>›</span></button></form>
+</div>
+</main></body></html>

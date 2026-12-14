@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Tìm lớp quanh đây - CoreLink Tutor</title></head>
+<body><main>
+<div class="chips solid">
+  <a th:each="m : ${ {500, 1000, 2000} }" th:href="@{/gs/tim-lop(r=${m})}" th:classappend="${r == m} ? 'on'" th:text="${m < 1000} ? ${m} + 'm' : ${m / 1000} + ' km'"></a>
+  <a th:href="@{/gs/tim-lop}" th:classappend="${r == 0} ? 'on'">Tất cả</a>
+  <form th:action="@{/gs/vi-tri}" method="post" data-geo-submit><input type="hidden" name="lat"><input type="hidden" name="lng"><button>◎ Quét GPS</button></form>
+  <button type="button" id="pick">✥ Chọn trên bản đồ</button>
+  <form id="pick-form" th:action="@{/gs/vi-tri}" method="post" hidden><input type="hidden" name="lat"><input type="hidden" name="lng"></form>
+</div>
+<p class="alert err" th:if="${t.lat == null}">Bấm "Quét GPS" để tính khoảng cách từ vị trí của bạn.</p>
+<div class="find">
+<div class="find-map">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<div id="map" class="map-full"></div>
+<span class="count-pill" th:text="'✨ Tìm thấy ' + ${#lists.size(items)} + ' lớp'"></span>
+</div>
+<div class="sheet">
+  <div class="head"><h2>Lớp mới gần bạn</h2><a th:href="@{/gs}">Xem tất cả →</a></div>
+  <p class="muted" th:if="${#lists.isEmpty(items)}">Không có lớp trong phạm vi này.</p>
+  <div class="cards"><th:block th:each="i : ${items}"><div th:replace="~{gs/parts :: class(${i})}"></div></th:block></div>
+</div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script th:inline="javascript">
+  const items = [[${items}]], lat = [[${t.lat}]], lng = [[${t.lng}]], radius = [[${r}]], detail = [[@{/gs/lop/}]];
+  if (window.L) {
+    const zoom = { 500: 15, 1000: 14, 2000: 13 }[radius] || 13;
+    const map = L.map('map', { zoomControl: false }).setView([lat ?? 21.0285, lng ?? 105.8342], zoom);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(map);
+    const pin = (at, text) => {
+      const el = document.createElement('div');
+      el.textContent = text;
+      return L.marker(at, { icon: L.divIcon({ html: el, className: 'pin', iconSize: null }) }).addTo(map);
+    };
+    if (lat != null) {
+      [500, 1000, 2000].forEach(m => L.circle([lat, lng], { radius: m, color: '#4f7cf3', weight: m === radius ? 2.5 : 1, fillOpacity: .07 }).addTo(map));
+      pin([lat, lng], '📍 Vị trí của bạn');
+    }
+    const pick = document.getElementById('pick');
+    pick.addEventListener('click', () => {
+      pick.classList.add('on');
+      pick.textContent = 'Bấm vào chỗ của bạn trên bản đồ…';
+      map.getContainer().style.cursor = 'crosshair';
+      map.getContainer().scrollIntoView({ behavior: 'smooth', block: 'center' });
+      map.once('click', e => {
+        const form = document.getElementById('pick-form'), at = e.latlng.wrap();
+        form.querySelector('[name=lat]').value = at.lat;
+        form.querySelector('[name=lng]').value = at.lng;
+        form.submit();
+      });
+    });
+    items.filter(i => i.lat != null).forEach(i => pin([i.lat, i.lng], i.subject + ' ' + i.grade + (i.fee > 0 ? ' · ' + Math.round(i.fee / 1000) + 'k/b' : ''))
+      .on('click', () => location.href = detail + i.id));
+  }
+</script>
+</main></body></html>

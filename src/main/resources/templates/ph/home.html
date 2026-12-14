@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Trang chủ - CoreLink</title></head>
+<body><main>
+<p class="hello" th:text="'Chào ' + ${me.fullName} + ' 👋'"></p>
+<h1 class="headline">Tìm gia sư <span>phù hợp</span> cho con</h1>
+<div class="alert err" th:if="${#strings.isEmpty(p.studentName)}">Bạn chưa nhập thông tin học sinh. <a th:href="@{/ph/ho-so}">Cập nhật ngay</a></div>
+<div class="card tint">
+  <div class="top">
+    <div><h3 th:text="${p.acceptingInvites} ? 'Đang nhận lời mời' : 'Đã có gia sư'"></h3>
+      <p class="meta" style="margin-top:2px" th:text="${p.acceptingInvites} ? 'Gia sư có thể đề nghị dạy con bạn' : 'Đang tạm dừng nhận lời mời'"></p></div>
+    <form th:action="@{/ph/nhan-loi-moi}" method="post"><button class="switch" th:classappend="${p.acceptingInvites} ? 'on'" aria-label="Bật tắt nhận lời mời"></button></form>
+  </div>
+</div>
+<form class="search" th:action="@{/gia-su}" method="get"><input name="q" placeholder="Tìm môn, tên gia sư…" aria-label="Tìm gia sư"><button style="margin:0">Tìm</button></form>
+<div class="actions-grid">
+  <a class="tile" th:href="@{/ph/yeu-cau/moi(type='ROUTE')}"><i>📚</i><b>Học theo lộ trình</b><small>Lâu dài, có học thử</small></a>
+  <a class="tile" th:href="@{/ph/yeu-cau/moi(type='INSTANT')}"><i>⚡</i><b>Học ngay</b><small>Cần gia sư gấp</small></a>
+  <a class="tile" th:href="@{/ph/goi-y}"><i>✨</i><b>Gợi ý phù hợp</b><small>Theo hồ sơ của con</small></a>
+</div>
+<div class="head"><h2>Yêu cầu đang mở</h2><a th:href="@{/ph/yeu-cau}">Tất cả →</a></div>
+<p class="muted" th:if="${#lists.isEmpty(open)}">Không có yêu cầu nào.</p>
+<div class="cards"><a class="card" th:each="r : ${open}" th:href="@{/ph/yeu-cau/{id}(id=${r.id})}">
+  <div class="top"><h3 th:text="${r.subject} + ' ' + ${r.grade}"></h3><span class="tag warn" th:text="${r.status.label}"></span></div>
+  <p class="meta" th:text="${r.type.label} + (${r.schedule != null and r.schedule != ''} ? ' · ' + ${r.schedule} : '')"></p></a></div>
+<div class="head"><h2>Buổi học sắp tới</h2><a th:href="@{/buoi-hoc}">Tất cả →</a></div>
+<th:block th:replace="~{parts :: lessonCards(${upcoming})}"></th:block>
+<th:block th:unless="${#lists.isEmpty(receipts)}">
+  <div class="head"><h2>Phiếu thu học phí</h2></div>
+  <div class="cards"><div class="card" th:each="r : ${receipts}">
+    <div class="top"><h3 th:text="'Tháng ' + ${r.period}"></h3><span class="price" th:text="${#numbers.formatInteger(r.amount, 1, 'POINT')} + 'đ'"></span></div>
+    <p class="meta" th:text="${r.tutor.account.fullName} + ' · ' + ${r.studentName} + ' · ' + ${r.sessions} + ' buổi' + (${r.note != null and r.note != ''} ? ' · ' + ${r.note} : '')"></p></div></div>
+</th:block>
+</main></body></html>

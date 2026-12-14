@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Thẩm định hồ sơ - CoreLink Admin</title></head>
+<body><main>
+<div class="card tint">
+  <div class="who">
+    <img th:if="${x.avatar}" class="avatar" th:src="@{/anh/{f}(f=${x.avatar})}" alt="">
+    <div th:unless="${x.avatar}" class="avatar">🎓</div>
+    <h3><span th:text="${x.account.fullName}"></span><br><small class="meta" th:text="'SĐT: ' + ${phone} + (${x.area != null and x.area != ''} ? ' · ' + ${x.area} : '')"></small></h3>
+    <span class="tag" th:classappend="${state == 'wait'} ? 'warn' : (${state == 'ok'} ? 'ok-tag' : 'danger')"
+          th:text="${state == 'wait'} ? 'Chờ phê duyệt' : (${state == 'ok'} ? 'Đã xác minh' : (${state == 'more'} ? 'Cần bổ sung' : ${x.profileStatus.label}))"></span>
+  </div>
+  <div class="checks-row">
+    <span class="tag" th:if="${x.subjects}" th:text="${x.subjects} + (${x.grades != null} ? ' (' + ${x.grades} + ')' : '')"></span>
+    <span class="tag" th:if="${x.school != null and x.school != ''}" th:text="${x.school}"></span>
+  </div>
+  <p class="meta"><a th:href="@{/gia-su/{id}(id=${x.id})}">Xem hồ sơ giảng dạy đầy đủ →</a></p>
+</div>
+<div class="card">
+  <h2>Hồ sơ pháp lý &amp; chuyên môn</h2>
+  <div class="line">
+    <div>CCCD (2 mặt) và ảnh chân dung
+      <details th:if="${x.idFront}"><summary>🖼 Xem ảnh</summary>
+        <img class="photo" th:src="@{/tep/{f}(f=${x.idFront})}" alt="Mặt trước CCCD">
+        <img class="photo" th:src="@{/tep/{f}(f=${x.idBack})}" alt="Mặt sau CCCD">
+        <img class="photo" th:src="@{/tep/{f}(f=${x.portrait})}" alt="Ảnh chân dung"></details></div>
+    <div><span class="tag" th:classappend="${x.identityStatus.name() == 'APPROVED'} ? 'ok-tag' : (${x.identityStatus.name() == 'PENDING'} ? 'warn')" th:text="${x.identityStatus.name() == 'APPROVED'} ? '✓ Hợp lệ' : ${x.identityStatus.label}"></span></div>
+  </div>
+  <p class="muted" th:if="${#lists.isEmpty(certs)}">Gia sư chưa tải bằng cấp nào.</p>
+  <div class="line" th:each="c : ${certs}">
+    <div><span th:text="${c.title}"></span>
+      <details><summary>🖼 Xem ảnh</summary><img class="photo" th:src="@{/tep/{f}(f=${c.file})}" alt="Bằng cấp">
+        <form th:if="${c.status.name() == 'PENDING'}" th:action="@{/admin/duyet/bang-cap/{id}(id=${c.id})}" method="post">
+          <input name="reason" placeholder="Lý do (khi từ chối)">
+          <div class="actions"><button name="approve" value="true">Bằng hợp lệ</button><button name="approve" value="false" class="danger">Từ chối</button></div></form></details></div>
+    <div><span class="tag" th:classappend="${c.status.name() == 'APPROVED'} ? 'ok-tag' : (${c.status.name() == 'PENDING'} ? 'warn' : 'danger')" th:text="${c.status.name() == 'APPROVED'} ? '✓ Hợp lệ' : ${c.status.label}"></span></div>
+  </div>
+  <div class="line">
+    <div>Cam kết dạy thêm (Thông tư 29)</div>
+    <div><span class="tag" th:classappend="${x.committedAt != null} ? 'ok-tag'" th:text="${x.committedAt != null} ? '✓ Đã xác nhận ' + ${#temporals.format(x.committedAt, 'dd/MM/yyyy')} : 'Chưa xác nhận'"></span></div>
+  </div>
+  <div class="line">
+    <div>Phỏng vấn chuyên môn
+      <details><summary>Nhập điểm</summary>
+        <form class="row" th:action="@{/admin/duyet/gia-su/{id}/phong-van(id=${x.id})}" method="post">
+          <input type="number" name="score" min="0" max="10" step="0.1" th:value="${x.interviewScore}" required aria-label="Điểm phỏng vấn"><button>Lưu</button></form></details></div>
+    <div><span class="tag blue" th:text="${x.interviewScore != null} ? ${#numbers.formatDecimal(x.interviewScore, 1, 1)} + '/10' : 'Chưa chấm'"></span></div>
+  </div>
+</div>
+<div class="card tint" th:if="${state == 'wait'}">📄 Khi phê duyệt: hồ sơ được công khai và gia sư có thể nhận lớp.
+  <span th:text="${x.identityStatus.name() == 'PENDING' or x.identityStatus.name() == 'APPROVED'} ? 'Kèm tích xanh đã xác minh.' : 'Chưa có tích xanh vì gia sư chưa gửi CCCD.'"></span></div>
+<p class="alert err" th:if="${x.rejectReason}" th:text="'Đã yêu cầu bổ sung: ' + ${x.rejectReason}"></p>
+<th:block th:if="${x.profileStatus.name() == 'PENDING' or x.identityStatus.name() == 'PENDING'}">
+  <details class="card"><summary>Yêu cầu bổ sung</summary>
+    <form th:action="@{/admin/duyet/gia-su/{id}/bo-sung(id=${x.id})}" method="post">
+      <label>Gia sư cần bổ sung gì?</label><textarea name="reason" required maxlength="250"></textarea>
+      <button class="danger wide">Gửi yêu cầu bổ sung</button></form></details>
+  <div class="savebar low"><form th:action="@{/admin/duyet/gia-su/{id}/phe-duyet(id=${x.id})}" method="post" data-confirm="Phê duyệt hồ sơ này? Hãy chắc chắn đã xem ảnh giấy tờ.">
+    <button class="wide" style="margin:0" th:text="${x.identityStatus.name() == 'PENDING' or x.identityStatus.name() == 'APPROVED'} ? '✓ Phê duyệt &amp; Gắn tích xanh' : '✓ Phê duyệt hồ sơ'"></button></form></div>
+</th:block>
+</main></body></html>

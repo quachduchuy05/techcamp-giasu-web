@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Tìm lớp - CoreLink Tutor</title></head>
+<body><main>
+<p class="hello" th:text="'Chào ' + ${me.fullName} + ' 👋'"></p>
+<h1 class="headline">Tìm lớp <span>phù hợp</span> gần bạn</h1>
+<div class="card tint">
+  <div class="top">
+    <div><h3 th:text="${t.available} ? 'Đang nhận lớp mới' : 'Đang tạm nghỉ nhận lớp'"></h3>
+      <p class="meta" style="margin-top:2px">Nhận thông báo khi có phụ huynh mời</p></div>
+    <form th:action="@{/gs/san-sang}" method="post"><button class="switch" th:classappend="${t.available} ? 'on'" aria-label="Bật tắt nhận lớp"></button></form>
+  </div>
+  <span class="tag ok-tag" th:if="${t.verified}" style="margin-top:10px">✔ Đã xác minh</span>
+</div>
+<div class="alert err" th:unless="${t.listed}">Hồ sơ: <span th:text="${t.profileStatus.label}"></span>. <a th:href="@{/gs/ho-so}">Hoàn thiện và gửi duyệt</a> để nhận lớp.</div>
+<div class="search">
+  <input data-search placeholder="Tìm môn, lớp, khu vực…" aria-label="Tìm lớp">
+  <form th:action="@{/gs/vi-tri}" method="post" data-geo-submit><input type="hidden" name="lat"><input type="hidden" name="lng"><button>◎ Quét lớp GPS</button></form>
+</div>
+<div class="chips">
+  <button type="button" th:each="s : ${subjects}" th:attr="data-chip=${s}" th:text="${s}"></button>
+  <button type="button" data-chip="học thử">Học thử</button>
+  <button type="button" data-chip="học ngay">Học ngay</button>
+</div>
+<th:block th:if="${!#lists.isEmpty(invites)}">
+  <div class="head"><h2>Đang chờ trả lời</h2></div>
+  <div class="cards"><div class="card active" th:each="i : ${invites}">
+    <div class="top"><h3 th:text="${i.request.subject} + ' ' + ${i.request.grade}"></h3><span class="tag" th:text="${i.fromTutor} ? 'Bạn đề nghị' : 'Phụ huynh mời'"></span></div>
+    <p class="meta" th:text="'Phụ huynh: ' + ${i.request.parent.fullName}"></p>
+    <div class="actions">
+      <a class="btn outline" th:href="@{/gs/lop/{id}(id=${i.request.id})}">Chi tiết</a>
+      <form th:if="${!i.fromTutor}" th:action="@{/gs/loi-moi/{id}(id=${i.id})}" method="post"><button name="accept" value="true">Nhận lớp</button></form>
+      <form class="narrow-btn" th:if="${!i.fromTutor}" th:action="@{/gs/loi-moi/{id}(id=${i.id})}" method="post"><button class="ghost" name="accept" value="false">Từ chối</button></form>
+    </div>
+  </div></div>
+</th:block>
+<div class="head"><h2>Lớp mới gần bạn</h2><a th:href="@{/gs/tim-lop}">Bản đồ GPS →</a></div>
+<p class="muted" th:if="${#lists.isEmpty(items)}">Hiện chưa có lớp mới.</p>
+<p class="muted" id="no-match" hidden>Không có lớp khớp bộ lọc.</p>
+<div class="cards"><th:block th:each="i : ${items}"><div th:replace="~{gs/parts :: class(${i})}"></div></th:block></div>
+</main></body></html>

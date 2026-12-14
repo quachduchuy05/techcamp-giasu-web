@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Gợi ý gia sư - CoreLink</title></head>
+<body><main>
+<h1>✨ Gợi ý gia sư phù hợp</h1>
+<p class="muted">Xếp hạng theo môn, cấp học, khu vực, ngân sách, xác minh và kinh nghiệm (chấm điểm theo quy tắc, chưa dùng mô hình AI).</p>
+<form class="card row" method="get" th:action="@{/ph/goi-y}">
+  <select name="subject"><option th:each="s : ${subjects}" th:value="${s}" th:text="${s}" th:selected="${s == subject}"></option></select>
+  <input type="number" name="budget" min="0" step="10000" th:value="${budget > 0 ? budget : ''}" placeholder="Ngân sách mỗi buổi">
+  <button>Gợi ý</button>
+</form>
+<p class="muted" th:if="${subject != '' and #lists.isEmpty(tutors)}">Chưa có gia sư dạy môn này.</p>
+<div class="grid"><th:block th:each="t : ${tutors}"><div th:replace="~{parts :: tutor(${t})}"></div></th:block></div>
+</main></body></html>

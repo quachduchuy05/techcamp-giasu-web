@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Hồ sơ - CoreLink</title></head>
+<body><main>
+<h1>Hồ sơ phụ huynh &amp; học sinh</h1>
+<form th:action="@{/ph/ho-so}" method="post">
+  <div class="card">
+    <label>Tên phụ huynh</label><input name="fullName" th:value="${me.fullName}" required maxlength="80">
+    <label>Tên học sinh</label><input name="studentName" th:value="${p.studentName}" required maxlength="80">
+    <label>Đối tượng học</label><select name="grade"><option th:each="s : ${grades}" th:value="${s}" th:text="${s}" th:selected="${s == p.grade}"></option></select>
+    <label>Nơi học (trường)</label><input name="school" th:value="${p.school}" maxlength="200">
+  </div>
+  <div class="card tint">
+    <label>Khu vực</label><select name="area"><option th:each="s : ${areas}" th:value="${s}" th:text="${s}" th:selected="${s == p.area}"></option></select>
+    <label>Địa chỉ</label><input name="address" th:value="${p.address}" maxlength="250">
+    <label>Mục tiêu học tập</label><textarea name="goal" th:text="${p.goal}" maxlength="1000"></textarea>
+  </div>
+  <button class="wide" style="margin:0 0 14px">Lưu thay đổi</button>
+</form>
+<div class="card menu">
+  <a th:href="@{/ph/yeu-cau}">Yêu cầu đã gửi <span>›</span></a>
+  <a th:href="@{/ph/goi-y}">Gợi ý gia sư <span>›</span></a>
+  <a th:href="@{/ho-tro}">Hỗ trợ &amp; báo cáo <span>›</span></a>
+  <a th:href="@{/tro-giup}">Trung tâm trợ giúp <span>›</span></a>
+  <a th:href="@{/tai-khoan}">Đổi mật khẩu <span>›</span></a>
+  <a th:href="@{/phap-ly/dieu-khoan}">Điều khoản sử dụng <span>›</span></a>
+  <a th:href="@{/phap-ly/bao-mat}">Chính sách bảo mật <span>›</span></a>
+  <a th:href="@{/phap-ly/thong-tin}">Thông tin pháp lý <span>›</span></a>
+  <form th:action="@{/logout}" method="post"><button class="link">Đăng xuất <span>›</span></button></form>
+</div>
+</main></body></html>

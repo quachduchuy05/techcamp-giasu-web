@@ -1,0 +1,107 @@
+// Lấy vị trí hiện tại của thiết bị
+function locate(done) {
+  if (!navigator.geolocation) return alert('Trình duyệt không hỗ trợ định vị.');
+  navigator.geolocation.getCurrentPosition(
+    p => {
+      const m = Math.round(p.coords.accuracy);
+      if (m > 500 && !confirm(`Thiết bị chỉ xác định được vị trí trong khoảng ${m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km'} nên có thể sai. Vẫn dùng vị trí này?`)) return;
+      done(p.coords.latitude, p.coords.longitude);
+    },
+    () => alert('Không lấy được vị trí. Hãy cho phép quyền định vị (trên điện thoại cần truy cập bằng HTTPS).'),
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+}
+const fill = (form, lat, lng) => { form.querySelector('[name=lat]').value = lat; form.querySelector('[name=lng]').value = lng; };
+
+document.querySelectorAll('[data-geo]').forEach(b => b.addEventListener('click', () => locate((a, o) => {
+  fill(b.closest('form'), a, o);
+  b.textContent = 'Đã lấy vị trí ✓';
+})));
+document.querySelectorAll('form[data-geo-submit]').forEach(f => f.addEventListener('submit', e => {
+  e.preventDefault();
+  locate((a, o) => { fill(f, a, o); f.submit(); });
+}));
+document.querySelectorAll('form[data-confirm]').forEach(f => f.addEventListener('submit', e => {
+  if (!confirm(f.dataset.confirm)) e.preventDefault();
+}));
+document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+  const url = b.dataset.copy;
+  if (navigator.share) return navigator.share({ url }).catch(() => {});
+  try { await navigator.clipboard.writeText(url); b.textContent = 'Đã sao chép ✓'; }
+  catch { prompt('Sao chép đường dẫn:', url); }
+}));
+
+// Cuộc trò chuyện tự làm mới
+const chat = document.getElementById('chat');
+if (chat) {
+  chat.scrollTop = chat.scrollHeight;
+  setInterval(async () => {
+    const res = await fetch(location.href);
+    if (!res.ok) return;
+    const next = new DOMParser().parseFromString(await res.text(), 'text/html').getElementById('chat');
+    if (next && next.children.length !== chat.children.length) {
+      chat.innerHTML = next.innerHTML;
+      chat.scrollTop = chat.scrollHeight;
+    }
+  }, 5000);
+}
+
+// Chờ điện thoại xác nhận đăng nhập QR
+const qr = document.getElementById('qr-state');
+if (qr) {
+  const timer = setInterval(async () => {
+    const { state } = await (await fetch(qr.dataset.url)).json();
+    if (state === 'ok') { clearInterval(timer); location.href = qr.dataset.home; }
+    if (state === 'expired') { clearInterval(timer); qr.textContent = 'Mã đã hết hạn, hãy tải lại trang.'; }
+  }, 2000);
+}
+
+// Lọc nhanh danh sách lớp theo từ khóa và thẻ chọn
+const search = document.querySelector('[data-search]');
+if (search) {
+  let chip = '';
+  const apply = () => {
+    const q = search.value.trim().toLowerCase();
+    let shown = 0;
+    document.querySelectorAll('[data-item]').forEach(el => {
+      const text = el.dataset.item.toLowerCase();
+      const ok = text.includes(q) && text.includes(chip);
+      el.hidden = !ok;
+      if (ok) shown++;
+    });
+    document.getElementById('no-match').hidden = shown > 0 || (!q && !chip);
+  };
+  search.addEventListener('input', apply);
+  document.querySelectorAll('[data-chip]').forEach(b => b.addEventListener('click', () => {
+    chip = b.classList.contains('on') ? '' : b.dataset.chip.toLowerCase();
+    document.querySelectorAll('[data-chip]').forEach(x => x.classList.toggle('on', x === b && chip !== ''));
+    apply();
+  }));
+}
+
+// Báo vị trí so với vùng điểm danh của buổi sắp dạy
+const zones = document.querySelectorAll('[data-zone]');
+if (zones.length && navigator.geolocation) {
+  navigator.geolocation.watchPosition(p => zones.forEach(z => {
+    const rad = d => d * Math.PI / 180;
+    const lat = +z.dataset.lat, lng = +z.dataset.lng, radius = +z.dataset.zone;
+    const a = Math.sin(rad(lat - p.coords.latitude) / 2) ** 2
+      + Math.cos(rad(lat)) * Math.cos(rad(p.coords.latitude)) * Math.sin(rad(lng - p.coords.longitude) / 2) ** 2;
+    const m = Math.round(12742000 * Math.asin(Math.sqrt(a)));
+    z.hidden = false;
+    z.classList.toggle('out', m > radius);
+    z.textContent = m > radius
+      ? `● Ngoài vùng điểm danh: cách ${m < 1000 ? m + 'm' : (m / 1000).toFixed(1) + ' km'} (bán kính ${radius}m)`
+      : `● Đã vào vùng GPS điểm danh (bán kính ${radius}m)`;
+  }), () => {}, { enableHighAccuracy: true });
+}
+
+// Xem trước ảnh đã chọn
+document.querySelectorAll('input[type=file][data-preview]').forEach(i => i.addEventListener('change', () => {
+  const file = i.files[0], target = document.getElementById(i.dataset.preview);
+  if (!file) return;
+  if (target.tagName === 'IMG') {
+    target.src = URL.createObjectURL(file);
+    target.hidden = false;
+    if (target.nextElementSibling?.classList.contains('avatar')) target.nextElementSibling.hidden = true;
+  } else target.textContent = '📷 ' + file.name;
+}));

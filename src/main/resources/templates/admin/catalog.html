@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Danh mục - CoreLink</title></head>
+<body><main>
+<h1>Danh mục dùng chung</h1>
+<form class="card row" th:action="@{/admin/danh-muc}" method="post">
+  <select name="type"><option th:each="x : ${types}" th:value="${x}" th:text="${x.label}"></option></select>
+  <input name="name" placeholder="Tên mục mới" required maxlength="80"><button>Thêm</button></form>
+<div class="grid"><div class="card" th:each="x : ${types}"><h2 th:text="${x.label}"></h2>
+  <th:block th:each="i : ${items}"><div class="row between" th:if="${i.type == x}"><span th:text="${i.name}"></span>
+    <form th:action="@{/admin/danh-muc/{id}/xoa(id=${i.id})}" method="post" data-confirm="Xóa mục này?"><button class="link">Xóa</button></form></div></th:block>
+</div></div>
+</main></body></html>
