@@ -1,34 +1,22 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
-<head><title>CoreLink Tutor - Tìm gia sư tin cậy</title></head>
+<head><title>CoreLink Tutor - CoreLink</title></head>
 <body><main>
-<section class="hero">
-  <canvas id="orb" aria-hidden="true"></canvas>
-  <div class="hero-count"><b>001</b>/003<div class="hero-dots"><i></i><i></i><i></i></div></div>
-  <h1 class="hero-title">Bước tiến mới<br>trong việc học.</h1>
-  <ul class="hero-links">
-    <li><a th:href="@{/gia-su}">Gia sư</a></li>
-    <li><a th:href="@{/tro-giup}">Trợ giúp</a></li>
-    <li><a th:href="@{/phap-ly/bao-mat}">Bảo mật</a></li>
-  </ul>
-  <a class="hero-more" href="#kham-pha">↓ Khám phá</a>
-  <div class="hero-side">
-    <h2>CoreLink Tutor.</h2>
-    <p>Gia sư được xác minh danh tính, lịch học rõ ràng và báo cáo sau mỗi buổi cho phụ huynh.</p>
-    <a class="btn" th:href="@{/gia-su}">Tìm gia sư ngay →</a>
+<div class="welcome">
+  <div class="welcome-top">
+    <img class="mascot" th:src="@{/css/linko.svg}" alt="Linh vật Linko" width="240" height="240">
+    <div class="center">
+      <h1 class="headline big-title">Tìm gia sư chuẩn chất lượng <span>ngay quanh bạn</span></h1>
+      <p class="muted" style="font-size:14.5px">Hồ sơ gia sư được duyệt trước khi nhận lớp. Huy hiệu “Đã xác minh” dành cho gia sư đã được đối chiếu CCCD.</p>
+      <a class="btn wide" th:href="@{/gia-su}">Bắt đầu tìm gia sư →</a>
+      <a class="btn wide soft" th:href="@{/dang-ky(role='TUTOR')}" style="margin-top:10px">Đăng ký làm gia sư</a>
+    </div>
   </div>
-</section>
-<section class="section" id="kham-pha">
-  <h2>Một nơi cho phụ huynh và gia sư.</h2>
-  <div class="features">
-    <div class="feature"><small>001 · PHỤ HUYNH</small><h3>Chọn đúng người dạy</h3>
-      <p>Đăng yêu cầu, lọc theo môn, cấp, khu vực, học phí. Học thử rồi theo dõi từng buổi.</p></div>
-    <div class="feature"><small>002 · GIA SƯ</small><h3>Tìm lớp gần bạn</h3>
-      <p>Tạo hồ sơ, xem lớp trên bản đồ, quản lý lịch dạy, thu nhập và phiếu thu.</p></div>
-    <div class="feature"><small>003 · AN TOÀN</small><h3>Yên tâm mỗi buổi</h3>
-      <p>Xác minh CCCD, điểm danh GPS, trò chuyện trong web mà không lộ số điện thoại.</p></div>
+  <h2>Ưu điểm nổi bật</h2>
+  <div class="features-list">
+    <div class="feature-card"><i>📍</i><div><b>Quét GPS lân cận</b><small>Gia sư tìm lớp quanh mình trên bản đồ</small></div></div>
+    <div class="feature-card"><i class="green">✅</i><div><b>Gia sư được kiểm duyệt</b><small>Duyệt hồ sơ, CCCD và bằng cấp</small></div></div>
+    <div class="feature-card"><i>✨</i><div><b>Trợ lý Linko</b><small>Gợi ý gia sư và theo dõi từng buổi học</small></div></div>
   </div>
-  <p style="margin-top:48px"><a class="btn" th:href="@{/dang-ky}">Đăng ký miễn phí</a></p>
-</section>
-<script th:src="@{/js/hero.js}" defer></script>
+</div>
 </main></body></html>
