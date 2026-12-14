@@ -12,7 +12,7 @@
   <meta name="_csrf" th:if="${me != null}" th:content="${_csrf?.token}">
 </head>
 <body th:with="tutor=${me != null and me.role.name() == 'TUTOR'}, admin=${me != null and me.role.name() == 'ADMIN'}, parent=${me != null and me.role.name() == 'PARENT'}"
-      th:classappend="${landing == true} ? 'landing' : ('tutor-app' + (${admin} ? ' admin-app' : '') + (${parent} ? ' parent-app' : '') + (${me == null} ? ' no-tabs' : ''))">
+      th:classappend="${landing == true} ? 'landing' : ('tutor-app' + (${admin} ? ' admin-app' : '') + (${tutor or admin} ? ' glass' : '') + (${parent} ? ' parent-app' : '') + (${me == null} ? ' no-tabs' : ''))">
 <header class="noprint" th:if="${landing == true}">
   <div class="bar">
     <a class="logo" th:href="@{/}"><img th:src="@{/css/linko.svg}" alt="" width="40" height="40">CoreLink<i>.</i></a>
