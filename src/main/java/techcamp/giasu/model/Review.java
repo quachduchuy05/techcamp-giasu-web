@@ -1,0 +1,19 @@
+package techcamp.giasu.model;
+
+import jakarta.persistence.*;
+import java.time.LocalDateTime;
+import lombok.Getter;
+import lombok.Setter;
+import techcamp.giasu.model.Types.*;
+
+@Entity @Getter @Setter
+public class Review {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    @ManyToOne(optional = false) private Account parent;
+    @ManyToOne(optional = false) private TutorProfile tutor;
+    private int stars;
+    @Column(length = 1000) private String comment;
+    private boolean hidden;
+    private LocalDateTime createdAt = LocalDateTime.now();
+}
