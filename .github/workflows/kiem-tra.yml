@@ -47,10 +47,17 @@ jobs:
           token=$(curl -sf -c jar -b jar -H 'X-Forwarded-Proto: https' http://localhost:8080/login | grep -o 'name="_csrf" value="[^"]*"' | head -1 | cut -d'"' -f4)
           # cookie phiên có cờ Secure nên gửi lại bằng tay qua HTTP
           session=$(awk '$6=="SESSION"{print $7}' jar)
-          location=$(curl -s -o /dev/null -w '%{redirect_url}' -H 'X-Forwarded-Proto: https' -H "Cookie: SESSION=$session" \
-            -d username=admin -d password=thu-nghiem-CI-123 --data-urlencode "_csrf=$token" http://localhost:8080/login)
-          echo "chuyển tới: $location"
-          case "$location" in https://*/) ;; *) docker logs giasu > app.log 2>&1; echo "::error::sai địa chỉ: $location token=${#token} session=${#session}%0A$(grep -E 'ERROR|Exception|Caused by' app.log | head -20 | cut -c1-300 | awk '{printf "%s%%0A", $0}')"; exit 1 ;; esac
+          curl -s -D headers -o /dev/null -H 'X-Forwarded-Proto: https' -H "Cookie: SESSION=$session" \
+            -d username=admin -d password=thu-nghiem-CI-123 --data-urlencode "_csrf=$token" http://localhost:8080/login
+          # đăng nhập xong phải mở được trang quản trị bằng phiên mới
+          session=$(grep -i '^set-cookie: SESSION=' headers | head -1 | sed 's/^[^=]*=//; s/;.*//')
+          admin=$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-Proto: https' -H "Cookie: SESSION=$session" http://localhost:8080/admin)
+          echo "trang quản trị: $admin"
+          if [ "$admin" != 200 ]; then
+            docker logs giasu > app.log 2>&1
+            echo "::error::trang quản trị trả về $admin%0A$(grep -iE '^location' headers)%0A$(grep -E 'ERROR|Exception|Caused by' app.log | head -20 | cut -c1-300 | awk '{printf "%s%%0A", $0}')"
+            exit 1
+          fi
       - name: Nhật ký khi lỗi
         if: failure()
         run: docker logs giasu || true
