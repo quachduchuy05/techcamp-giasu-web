@@ -1,0 +1,415 @@
+package techcamp.giasu.controller;
+
+import java.security.Principal;
+import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.stereotype.Controller;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import techcamp.giasu.model.*;
+import techcamp.giasu.model.Types.*;
+import techcamp.giasu.repo.Repos.*;
+import techcamp.giasu.service.Core;
+import techcamp.giasu.service.Matching;
+
+@Controller
+@RequestMapping("/gs")
+@Transactional
+public class TutorController {
+    private final Certificates certificates;
+    private final Requests requests;
+    private final Invitations invitations;
+    private final Lessons lessons;
+    private final Students students;
+    private final Receipts receipts;
+    private final Parents parents;
+    private final Core core;
+    private final Matching matching;
+
+    public TutorController(Certificates certificates, Requests requests, Invitations invitations, Lessons lessons,
+                           Students students, Receipts receipts, Parents parents, Core core, Matching matching) {
+        this.certificates = certificates; this.requests = requests; this.invitations = invitations;
+        this.lessons = lessons; this.students = students; this.receipts = receipts; this.parents = parents;
+        this.core = core; this.matching = matching;
+    }
+
+    @GetMapping
+    String home(Principal principal, Model model) {
+        TutorProfile t = core.tutor(principal);
+        List<Invitation> invites = invitations.findByTutorOrderByCreatedAtDesc(t);
+        var asked = invites.stream().map(i -> i.getRequest().getId()).collect(Collectors.toSet());
+        model.addAttribute("t", t);
+        model.addAttribute("invites", invites.stream().filter(i -> i.getStatus() == InviteStatus.PENDING).toList());
+        model.addAttribute("items", classes(t).stream().filter(i -> !asked.contains(i.id())).toList());
+        model.addAttribute("subjects", split(t.getSubjects()));
+        return "gs/home";
+    }
+
+    @PostMapping("/vi-tri")
+    String location(Principal principal, @RequestParam double lat, @RequestParam double lng) {
+        Core.require(Math.abs(lat) <= 90 && Math.abs(lng) <= 180, "Vị trí không hợp lệ.");
+        TutorProfile t = core.tutor(principal);
+        t.setLat(lat); t.setLng(lng);
+        return "redirect:/gs/tim-lop";
+    }
+
+    private static boolean fits(TutorRequest r, TutorProfile t) {
+        return Matching.contains(t.getSubjects(), r.getSubject()) && (r.getTutorRank() == null || r.getTutorRank() == t.getTutorRank());
+    }
+
+    @PostMapping("/san-sang")
+    String toggleAvailable(Principal principal) {
+        TutorProfile t = core.tutor(principal);
+        t.setAvailable(!t.isAvailable());
+        return "redirect:/gs";
+    }
+
+    // ----- Hồ sơ -----
+
+    @GetMapping("/ho-so")
+    String profile(Principal principal, Model model) {
+        TutorProfile t = core.tutor(principal);
+        model.addAttribute("t", t);
+        model.addAttribute("certs", certificates.findByTutor(t));
+        model.addAttribute("subjects", core.names(CatalogType.SUBJECT));
+        model.addAttribute("grades", core.names(CatalogType.GRADE));
+        model.addAttribute("areas", core.names(CatalogType.AREA));
+        model.addAttribute("slots", Core.SLOTS);
+        model.addAttribute("mySubjects", split(t.getSubjects()));
+        model.addAttribute("myGrades", split(t.getGrades()));
+        model.addAttribute("mySlots", split(t.getSchedule()));
+        model.addAttribute("heading", "Chỉnh sửa hồ sơ");
+        model.addAttribute("back", "/gs");
+        return "gs/profile";
+    }
+
+    private static List<String> split(String csv) {
+        return csv == null || csv.isBlank() ? List.of() : List.of(csv.split(",\\s*"));
+    }
+
+    @PostMapping("/ho-so")
+    String saveProfile(Principal principal, @RequestParam String fullName, @RequestParam String area,
+                       @RequestParam String bio, @RequestParam(required = false) Double lat,
+                       @RequestParam(required = false) Double lng, @RequestParam(required = false) MultipartFile avatar,
+                       @RequestParam(required = false) List<String> subjects, @RequestParam(required = false) List<String> grades,
+                       @RequestParam(defaultValue = "0") long fee, @RequestParam(defaultValue = "0") int experienceYears,
+                       @RequestParam(defaultValue = "") String achievements, @RequestParam(defaultValue = "2") int radiusKm,
+                       @RequestParam(required = false) List<String> slots,
+                       @RequestParam(defaultValue = "false") boolean acceptTrial,
+                       @RequestParam(defaultValue = "false") boolean publicOnGoogle,
+                       @RequestParam(defaultValue = "") String school, RedirectAttributes ra) {
+        TutorProfile t = core.tutor(principal);
+        Core.require(!fullName.isBlank(), "Vui lòng nhập họ tên.");
+        Core.require(subjects != null && grades != null, "Chọn ít nhất một môn và một cấp.");
+        Core.require(fee > 0 && experienceYears >= 0 && experienceYears < 60, "Học phí hoặc kinh nghiệm không hợp lệ.");
+        Core.require(radiusKm >= 1 && radiusKm <= 30, "Bán kính từ 1 đến 30 km.");
+        t.getAccount().setFullName(Core.text(fullName, 80));
+        t.setArea(area); t.setBio(Core.text(bio, 2000)); t.setLat(lat); t.setLng(lng);
+        t.setSubjects(String.join(", ", subjects)); t.setGrades(String.join(", ", grades)); t.setFee(fee);
+        t.setExperienceYears(experienceYears); t.setAchievements(Core.text(achievements, 2000));
+        t.setSchool(Core.text(school, 150)); t.setRadiusKm(radiusKm); t.setAcceptTrial(acceptTrial); t.setPublicOnGoogle(publicOnGoogle);
+        t.setSchedule(slots == null ? "" : String.join(", ", slots.stream().filter(Core.SLOTS::contains).toList()));
+        String file = core.saveImage(avatar, false);
+        if (file != null) t.setAvatar(file);
+        return saved(ra);
+    }
+
+    @PostMapping("/ho-so/gui-duyet")
+    String submit(Principal principal, @RequestParam(defaultValue = "false") boolean commit, RedirectAttributes ra) {
+        TutorProfile t = core.tutor(principal);
+        Core.require(commit, "Bạn cần xác nhận cam kết trước khi gửi duyệt.");
+        t.setCommittedAt(LocalDateTime.now());
+        Core.require(!split(t.getSubjects()).isEmpty() && t.getFee() > 0 && t.getArea() != null && !t.getArea().isBlank(),
+                "Hãy điền khu vực, môn dạy và học phí trước khi gửi duyệt.");
+        Core.require(t.getProfileStatus() != Approval.APPROVED, "Hồ sơ đã được duyệt.");
+        t.setProfileStatus(Approval.PENDING);
+        ra.addFlashAttribute("ok", "Đã gửi hồ sơ, chờ quản trị viên duyệt.");
+        return "redirect:/gs/ho-so";
+    }
+
+    @PostMapping("/ho-so/bang-cap")
+    String addCertificate(Principal principal, @RequestParam String title, @RequestParam MultipartFile file, RedirectAttributes ra) {
+        Core.require(!title.isBlank() && !file.isEmpty(), "Nhập tên bằng cấp và chọn ảnh.");
+        Certificate c = new Certificate();
+        c.setTutor(core.tutor(principal)); c.setTitle(Core.text(title, 200)); c.setFile(core.saveImage(file, true));
+        certificates.save(c);
+        return saved(ra);
+    }
+
+    @PostMapping("/ho-so/bang-cap/{id}/xoa")
+    String removeCertificate(@PathVariable Long id, Principal principal) {
+        Certificate c = certificates.findById(id).orElseThrow(Core::notFound);
+        Core.own(c.getTutor().getId().equals(core.tutor(principal).getId()));
+        certificates.delete(c);
+        return "redirect:/gs/ho-so";
+    }
+
+    @PostMapping("/ho-so/cccd")
+    String identity(Principal principal, @RequestParam MultipartFile front, @RequestParam MultipartFile back,
+                    @RequestParam MultipartFile portrait, RedirectAttributes ra) {
+        TutorProfile t = core.tutor(principal);
+        Core.require(!front.isEmpty() && !back.isEmpty() && !portrait.isEmpty(), "Cần đủ 3 ảnh.");
+        t.setIdFront(core.saveImage(front, true)); t.setIdBack(core.saveImage(back, true));
+        t.setPortrait(core.saveImage(portrait, true)); t.setIdentityStatus(Approval.PENDING);
+        ra.addFlashAttribute("ok", "Đã gửi CCCD, chờ xác minh.");
+        return "redirect:/gs/ho-so";
+    }
+
+    private static String saved(RedirectAttributes ra) {
+        ra.addFlashAttribute("ok", "Đã lưu.");
+        return "redirect:/gs/ho-so";
+    }
+
+    // ----- Tìm lớp & kết nối -----
+
+    public record ClassItem(Long id, boolean instant, String type, String subject, String grade, String school, String area,
+                            long fee, String schedule, boolean trial, String note, Double distance, Double lat, Double lng) {
+        public String distanceText() {
+            if (distance == null) return null;
+            return distance < 1 ? Math.round(distance * 10) * 100 + "m" : distance + " km";
+        }
+    }
+
+    /** Lớp đang mở, gần nhất xếp trước. Học ngay chỉ hiện khi gia sư đang sẵn sàng và phù hợp. */
+    private List<ClassItem> classes(TutorProfile t) {
+        LocalDateTime since = LocalDateTime.now().minusMinutes(core.number("INSTANT_WAIT_MINUTES", 30));
+        return requests.findByStatusOrderByCreatedAtDesc(RequestStatus.OPEN).stream()
+                .filter(r -> r.getType() != RequestType.INSTANT
+                        || (t.isListed() && t.isAvailable() && r.getCreatedAt().isAfter(since) && fits(r, t)))
+                .map(r -> {
+                    ParentProfile p = parents.findByAccount(r.getParent()).orElse(null);
+                    if (p != null && !p.isAcceptingInvites()) return null;
+                    return new ClassItem(r.getId(), r.getType() == RequestType.INSTANT, r.getType().getLabel(), r.getSubject(),
+                            r.getGrade(), t.isListed() && p != null ? p.getSchool() : null, r.isOnline() ? "Online" : r.getArea(),
+                            r.getFee(), r.getSchedule(), r.isTrial(), r.getNote(), distance(t, r), approx(r.getLat()), approx(r.getLng()));
+                })
+                .filter(java.util.Objects::nonNull)
+                .sorted(Comparator.comparing((ClassItem i) -> i.distance() == null ? Double.MAX_VALUE : i.distance()))
+                .toList();
+    }
+
+    @GetMapping("/tim-lop")
+    String find(Principal principal, @RequestParam(defaultValue = "0") int r, Model model) {
+        TutorProfile t = core.tutor(principal);
+        model.addAttribute("t", t);
+        model.addAttribute("items", classes(t).stream()
+                .filter(i -> r <= 0 || (i.distance() != null && i.distance() * 1000 <= r)).toList());
+        model.addAttribute("r", r);
+        model.addAttribute("heading", "Tìm lớp quanh đây");
+        model.addAttribute("back", "/gs");
+        return "gs/find";
+    }
+
+    @GetMapping("/lop/{id}")
+    String classDetail(@PathVariable Long id, Principal principal, Model model) {
+        TutorProfile t = core.tutor(principal);
+        TutorRequest r = requests.findById(id).orElseThrow(Core::notFound);
+        Invitation invite = invitations.findByRequestAndTutor(r, t).orElse(null);
+        Core.own(invite != null || r.getStatus() == RequestStatus.OPEN);
+        model.addAttribute("t", t);
+        model.addAttribute("r", r);
+        model.addAttribute("invite", invite);
+        // chỉ gia sư đã được duyệt mới thấy thông tin của học sinh
+        model.addAttribute("p", t.isListed() ? parents.findByAccount(r.getParent()).orElse(null) : null);
+        model.addAttribute("distance", distance(t, r));
+        model.addAttribute("heading", "Chi tiết học sinh");
+        model.addAttribute("back", "/gs");
+        model.addAttribute("hideTabs", true);
+        return "gs/class";
+    }
+
+    /** Làm tròn ~200m để không lộ địa chỉ nhà trước khi ghép lớp. */
+    private static Double approx(Double v) { return v == null ? null : Math.round(v * 500) / 500.0; }
+
+    private static Double distance(TutorProfile t, TutorRequest r) {
+        if (r.isOnline() || t.getLat() == null || t.getLng() == null || r.getLat() == null || r.getLng() == null) return null;
+        double dLat = Math.toRadians(r.getLat() - t.getLat()), dLng = Math.toRadians(r.getLng() - t.getLng());
+        double a = Math.pow(Math.sin(dLat / 2), 2) + Math.cos(Math.toRadians(t.getLat()))
+                * Math.cos(Math.toRadians(r.getLat())) * Math.pow(Math.sin(dLng / 2), 2);
+        return Math.round(12742 * Math.asin(Math.sqrt(a)) * 10) / 10.0;
+    }
+
+    @PostMapping("/yeu-cau/{id}/de-nghi")
+    String offer(@PathVariable Long id, @RequestParam(defaultValue = "false") boolean commit, Principal principal,
+                 RedirectAttributes ra) {
+        Core.require(commit, "Bạn cần cam kết không dạy thêm học sinh chính khóa của mình.");
+        TutorProfile t = core.tutor(principal);
+        matching.invite(requests.findById(id).orElseThrow(Core::notFound), t, true);
+        t.setCommittedAt(LocalDateTime.now());
+        ra.addFlashAttribute("ok", "Đã gửi đề nghị dạy.");
+        return "redirect:/gs";
+    }
+
+    @PostMapping("/yeu-cau/{id}/nhan-ngay")
+    String takeInstant(@PathVariable Long id, Principal principal) {
+        TutorProfile t = core.tutor(principal);
+        TutorRequest r = requests.findById(id).orElseThrow(Core::notFound);
+        Core.require(t.isListed() && t.isAvailable(), "Hãy bật trạng thái sẵn sàng (hồ sơ cần được duyệt).");
+        Core.require(r.getType() == RequestType.INSTANT && fits(r, t), "Yêu cầu này không phù hợp với hồ sơ của bạn.");
+        matching.match(r, t);
+        return "redirect:/gs";
+    }
+
+    @PostMapping("/loi-moi/{id}")
+    String answer(@PathVariable Long id, @RequestParam boolean accept, Principal principal) {
+        Invitation i = invitations.findById(id).orElseThrow(Core::notFound);
+        Core.own(i.getTutor().getId().equals(core.tutor(principal).getId()) && !i.isFromTutor());
+        Core.require(i.getStatus() == InviteStatus.PENDING, "Lời mời này đã được trả lời.");
+        if (accept) matching.match(i.getRequest(), i.getTutor());
+        else {
+            i.setStatus(InviteStatus.DECLINED);
+            core.notify(i.getRequest().getParent(), "Gia sư " + i.getTutor().getAccount().getFullName() + " đã từ chối lời mời.",
+                    "/ph/yeu-cau/" + i.getRequest().getId());
+        }
+        return "redirect:/gs";
+    }
+
+    // ----- Học sinh, lịch dạy, thu nhập, phiếu thu -----
+
+    /** Phụ huynh đã ghép với gia sư qua ứng dụng. */
+    private Map<Long, Account> linkedParents(TutorProfile t) {
+        Map<Long, Account> map = new LinkedHashMap<>();
+        lessons.findByTutorOrderByStartAtDesc(t).stream()
+                .filter(l -> l.getParent() != null && l.getStatus() != LessonStatus.REQUESTED)
+                .forEach(l -> map.putIfAbsent(l.getParent().getId(), l.getParent()));
+        return map;
+    }
+
+    @GetMapping("/lich-day")
+    String schedule(Principal principal, @RequestParam(required = false) LessonType type,
+                    @RequestParam(defaultValue = "next") String tab, Model model) {
+        TutorProfile t = core.tutor(principal);
+        List<Lesson> list = lessons.findByTutorOrderByStartAtDesc(t).stream()
+                .filter(l -> type == null || l.getType() == type)
+                .filter(l -> switch (tab) {
+                    case "live" -> l.getStatus() == LessonStatus.ONGOING;
+                    case "wait" -> l.getStatus() == LessonStatus.DONE && l.getReportedAt() != null && !l.isParentConfirmed();
+                    case "done" -> l.getStatus() == LessonStatus.DONE && (l.getReportedAt() == null || l.isParentConfirmed());
+                    case "cancelled" -> l.getStatus() == LessonStatus.CANCELLED;
+                    default -> l.getStatus() == LessonStatus.UPCOMING || l.getStatus() == LessonStatus.REQUESTED;
+                }).toList();
+        model.addAttribute("t", t);
+        model.addAttribute("lessons", "next".equals(tab) ? list.reversed() : list);
+        model.addAttribute("students", students.findByTutor(t));
+        model.addAttribute("parents", linkedParents(t).values());
+        model.addAttribute("tab", tab);
+        model.addAttribute("type", type);
+        model.addAttribute("soon", LocalDateTime.now().plusHours(1));
+        model.addAttribute("radius", core.number("CHECKIN_RADIUS_M", 100));
+        model.addAttribute("heading", "Lịch dạy của tôi");
+        model.addAttribute("back", "/gs");
+        return "gs/schedule";
+    }
+
+    @PostMapping("/hoc-sinh")
+    String addStudent(Principal principal, @RequestParam String name, @RequestParam String contact,
+                      @RequestParam String subject, @RequestParam long fee) {
+        Core.require(!name.isBlank() && fee >= 0, "Nhập tên học sinh và học phí hợp lệ.");
+        Student s = new Student();
+        s.setTutor(core.tutor(principal)); s.setName(Core.text(name, 80)); s.setContact(Core.text(contact, 100));
+        s.setSubject(Core.text(subject, 100)); s.setFee(fee);
+        students.save(s);
+        return "redirect:/gs/lich-day";
+    }
+
+    /** who = "s:{id học sinh tự thêm}" hoặc "p:{id phụ huynh đã ghép}". */
+    @PostMapping("/buoi-hoc")
+    String addLesson(Principal principal, @RequestParam String who, @RequestParam String subject,
+                     @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startAt,
+                     @RequestParam int minutes, @RequestParam(defaultValue = "1") int weeks, RedirectAttributes ra) {
+        TutorProfile t = core.tutor(principal);
+        Core.require(who.matches("[sp]:\\d{1,18}"), "Chọn học sinh.");
+        Core.require(minutes >= 30 && minutes <= 300 && weeks >= 1 && weeks <= 12, "Thời lượng hoặc số tuần không hợp lệ.");
+        Core.require(startAt.isAfter(LocalDateTime.now().minusDays(31)), "Thời gian không hợp lệ.");
+        Long id = Long.valueOf(who.substring(2));
+        Account parent = null;
+        String name;
+        long fee = t.getFee();
+        if (who.startsWith("s:")) {
+            Student s = students.findById(id).orElseThrow(Core::notFound);
+            Core.own(s.getTutor().getId().equals(t.getId()));
+            name = s.getName(); fee = s.getFee();
+        } else {
+            parent = linkedParents(t).get(id);
+            Core.own(parent != null);
+            name = parents.findByAccount(parent).map(ParentProfile::getStudentName).orElse(parent.getFullName());
+            fee = lessons.findByTutorOrderByStartAtDesc(t).stream()
+                    .filter(l -> l.getParent() != null && l.getParent().getId().equals(id))
+                    .map(Lesson::getFee).findFirst().orElse(fee);
+        }
+        List<Lesson> busy = new ArrayList<>(lessons.findByTutorOrderByStartAtDesc(t).stream()
+                .filter(l -> l.getStatus() == LessonStatus.UPCOMING || l.getStatus() == LessonStatus.ONGOING).toList());
+        for (int w = 0; w < weeks; w++) {
+            LocalDateTime from = startAt.plusWeeks(w), to = from.plusMinutes(minutes);
+            Core.require(busy.stream().noneMatch(l -> l.getStartAt().isBefore(to) && l.getStartAt().plusMinutes(l.getMinutes()).isAfter(from)),
+                    "Trùng lịch với một buổi khác.");
+            Lesson l = new Lesson();
+            l.setTutor(t); l.setParent(parent); l.setStudentName(name); l.setSubject(Core.text(subject, 100));
+            l.setType(LessonType.ROUTE); l.setStartAt(from); l.setMinutes(minutes); l.setFee(fee);
+            lessons.save(l);
+        }
+        if (parent != null) core.notify(parent, t.getAccount().getFullName() + " đã thêm lịch học mới.", "/buoi-hoc");
+        ra.addFlashAttribute("ok", "Đã thêm lịch.");
+        return "redirect:/gs/lich-day";
+    }
+
+    public record IncomeRow(String student, String key, int sessions, long amount) {}
+
+    @GetMapping("/thu-nhap")
+    String income(Principal principal, @RequestParam(required = false) String period, Model model) {
+        TutorProfile t = core.tutor(principal);
+        YearMonth month = month(period);
+        List<IncomeRow> rows = rows(t, month);
+        model.addAttribute("period", month.toString());
+        model.addAttribute("rows", rows);
+        model.addAttribute("sessions", rows.stream().mapToInt(IncomeRow::sessions).sum());
+        model.addAttribute("total", rows.stream().mapToLong(IncomeRow::amount).sum());
+        model.addAttribute("receipts", receipts.findByTutorOrderByCreatedAtDesc(t));
+        model.addAttribute("heading", "Thu nhập");
+        model.addAttribute("back", "/gs/ho-so");
+        return "gs/income";
+    }
+
+    private static YearMonth month(String period) {
+        try { return period == null || period.isBlank() ? YearMonth.now() : YearMonth.parse(period); }
+        catch (java.time.format.DateTimeParseException e) { return YearMonth.now(); }
+    }
+
+    private List<IncomeRow> rows(TutorProfile t, YearMonth month) {
+        Map<String, IncomeRow> map = new LinkedHashMap<>();
+        lessons.findByTutorOrderByStartAtDesc(t).stream()
+                .filter(l -> l.getStatus() == LessonStatus.DONE && YearMonth.from(l.getStartAt()).equals(month))
+                .forEach(l -> {
+                    String key = (l.getParent() == null ? "s:" : "p:" + l.getParent().getId() + ":") + l.getStudentName();
+                    map.merge(key, new IncomeRow(l.getStudentName(), key, 1, l.getFee()),
+                            (a, b) -> new IncomeRow(a.student(), a.key(), a.sessions() + 1, a.amount() + b.amount()));
+                });
+        return List.copyOf(map.values());
+    }
+
+    @PostMapping("/phieu-thu")
+    String receipt(Principal principal, @RequestParam String period, @RequestParam String key,
+                   @RequestParam(defaultValue = "") String note, RedirectAttributes ra) {
+        TutorProfile t = core.tutor(principal);
+        IncomeRow row = rows(t, month(period)).stream().filter(x -> x.key().equals(key)).findFirst().orElseThrow(Core::notFound);
+        Receipt r = new Receipt();
+        r.setTutor(t); r.setStudentName(row.student()); r.setPeriod(month(period).toString());
+        r.setSessions(row.sessions()); r.setAmount(row.amount()); r.setNote(Core.text(note, 250));
+        if (key.startsWith("p:")) r.setParent(linkedParents(t).get(Long.valueOf(key.split(":")[1])));
+        receipts.save(r);
+        if (r.getParent() != null)
+            core.notify(r.getParent(), "Phiếu thu học phí tháng " + r.getPeriod() + " từ " + t.getAccount().getFullName(), "/ph");
+        ra.addFlashAttribute("ok", r.getParent() != null ? "Đã gửi phiếu thu cho phụ huynh." : "Đã tạo phiếu thu.");
+        return "redirect:/gs/thu-nhap?period=" + r.getPeriod();
+    }
+}

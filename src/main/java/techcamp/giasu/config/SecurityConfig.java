@@ -1,0 +1,90 @@
+package techcamp.giasu.config;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.servlet.HandlerInterceptor;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import techcamp.giasu.model.Account;
+import techcamp.giasu.repo.Repos.Accounts;
+
+@Configuration
+public class SecurityConfig implements WebMvcConfigurer {
+    private final Accounts accounts;
+
+    public SecurityConfig(Accounts accounts) { this.accounts = accounts; }
+
+    @Bean
+    SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+        return http
+                .authorizeHttpRequests(a -> a
+                        .requestMatchers("/", "/login", "/dang-ky", "/css/**", "/js/**", "/error", "/gia-su/**", "/phap-ly/**",
+                                "/tro-giup", "/anh/**", "/qr-login/**", "/qr/ho-so/**").permitAll()
+                        .requestMatchers("/ph/**").hasRole("PARENT")
+                        .requestMatchers("/gs/**").hasRole("TUTOR")
+                        .requestMatchers("/admin/quan-tri-vien/**", "/admin/nhat-ky/**", "/admin/cau-hinh/**").hasAuthority("ADM_SUPER")
+                        .requestMatchers("/admin/duyet/**").hasAnyAuthority("ADM_SUPER", "ADM_REVIEWER")
+                        .requestMatchers("/admin/nguoi-dung/**", "/admin/lop/**", "/admin/yeu-cau/**", "/admin/buoi-hoc/**",
+                                "/admin/phieu/**", "/admin/danh-gia/**").hasAnyAuthority("ADM_SUPER", "ADM_SUPPORT")
+                        .requestMatchers("/admin/**").hasRole("ADMIN")
+                        .anyRequest().authenticated())
+                .formLogin(f -> f.loginPage("/login").defaultSuccessUrl("/", false).permitAll())
+                .logout(l -> l.logoutSuccessUrl("/login?logout"))
+                .build();
+    }
+
+    @Bean
+    PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(); }
+
+    @Bean
+    UserDetailsService userDetailsService() {
+        return username -> accounts.findByUsername(username.strip())
+                .map(SecurityConfig::toUser)
+                .orElseThrow(() -> new UsernameNotFoundException(username));
+    }
+
+    public static UserDetails toUser(Account a) {
+        return User.withUsername(a.getUsername()).password(a.getPassword())
+                .disabled(a.isLocked()).authorities(authorities(a)).build();
+    }
+
+    static List<GrantedAuthority> authorities(Account a) {
+        List<GrantedAuthority> list = new ArrayList<>();
+        list.add(new SimpleGrantedAuthority("ROLE_" + a.getRole()));
+        if (a.getAdminRole() != null) list.add(new SimpleGrantedAuthority("ADM_" + a.getAdminRole()));
+        return list;
+    }
+
+    /** Tài khoản bị khóa hoặc đổi quyền thì phiên đang mở bị đăng xuất ngay. */
+    @Override
+    public void addInterceptors(InterceptorRegistry registry) {
+        registry.addInterceptor(new HandlerInterceptor() {
+            @Override
+            public boolean preHandle(HttpServletRequest req, HttpServletResponse res, Object handler) throws Exception {
+                var auth = SecurityContextHolder.getContext().getAuthentication();
+                if (auth == null || !(auth.getPrincipal() instanceof UserDetails)) return true;
+                Account a = accounts.findByUsername(auth.getName()).orElse(null);
+                if (a != null && !a.isLocked() && auth.getAuthorities().containsAll(authorities(a))) return true;
+                SecurityContextHolder.clearContext();
+                if (req.getSession(false) != null) req.getSession(false).invalidate();
+                res.sendRedirect(req.getContextPath() + "/login?locked");
+                return false;
+            }
+        }).excludePathPatterns("/css/**", "/js/**", "/error");
+    }
+}
