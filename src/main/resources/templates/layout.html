@@ -8,7 +8,18 @@
   <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body th:with="tutor=${me != null and me.role.name() == 'TUTOR'}, admin=${me != null and me.role.name() == 'ADMIN'}, parent=${me != null and me.role.name() == 'PARENT'}"
-      th:classappend="'tutor-app' + (${admin} ? ' admin-app' : '') + (${parent} ? ' parent-app' : '') + (${me == null} ? ' no-tabs' : '')">
+      th:classappend="${landing == true} ? 'landing' : ('tutor-app' + (${admin} ? ' admin-app' : '') + (${parent} ? ' parent-app' : '') + (${me == null} ? ' no-tabs' : ''))">
+<header class="noprint" th:if="${landing == true}">
+  <div class="bar">
+    <a class="logo" th:href="@{/}"><img th:src="@{/css/linko.svg}" alt="" width="40" height="40">CoreLink<i>.</i></a>
+    <nav th:if="${me == null}">
+      <a th:href="@{/gia-su}">Tìm gia sư</a>
+      <a th:href="@{/tro-giup}">Trợ giúp</a>
+      <a th:href="@{/login}">Đăng nhập</a>
+      <a class="cta" th:href="@{/dang-ky}">Đăng ký ngay</a>
+    </nav>
+  </div>
+</header>
 <header class="app-bar noprint" th:if="${parent}">
   <div class="bar">
     <a class="back" th:if="${path != '/ph' and path != '/gia-su'}" th:href="@{/ph}" aria-label="Quay lại">←</a>
@@ -16,7 +27,7 @@
     <a class="bell" th:href="@{/thong-bao}" aria-label="Thông báo">🔔<i th:if="${newNotes > 0}"></i></a>
   </div>
 </header>
-<header class="app-bar noprint" th:if="${me == null}">
+<header class="app-bar noprint" th:if="${me == null and landing != true}">
   <div class="bar" th:if="${path == '/login' or path == '/quen-mat-khau'}">
     <a class="back" th:href="${path == '/login'} ? @{/} : @{/login}" aria-label="Quay lại">←</a>
   </div>
