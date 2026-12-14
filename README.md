@@ -51,14 +51,15 @@ Giao diện ở `src/main/resources/templates`, màu sắc ở `static/css/app.c
 | Xác thực hai lớp cho admin | Chưa làm |
 | Thông báo đẩy | Mới có thông báo trong web |
 | Gợi ý gia sư bằng AI | Chấm điểm theo quy tắc |
-| Điểm danh GPS | Ghi lại vị trí, chưa kiểm tra bán kính |
+| Điểm danh GPS | Chặn ngoài bán kính 100 m (chỉnh được), chỉ khi nơi học có toạ độ |
 | Xuất báo cáo | CSV (mở bằng Excel), chưa có PDF |
 
 ## Trước khi đưa lên mạng
 
 - Đặt `app.demo-data=false` và đổi mật khẩu admin.
 - Chạy sau HTTPS: trình duyệt trên điện thoại chỉ cho lấy GPS khi có HTTPS.
-- Thêm giới hạn số lần đăng nhập sai.
+- Đăng nhập sai 5 lần bị khóa 15 phút; bộ đếm nằm trong bộ nhớ, chạy nhiều máy chủ cần kho chung.
+- Đặt `app.public-url` là tên miền thật để mã QR và link chia sẻ trỏ đúng.
 - Điều khoản và chính sách bảo mật đang là bản nháp, cần người có chuyên môn duyệt.
 - Ảnh CCCD đang lưu dạng file thường trên máy chủ, nên mã hóa và giới hạn quyền truy cập ổ đĩa.
 
