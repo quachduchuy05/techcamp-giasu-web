@@ -1,0 +1,349 @@
+package techcamp.giasu.controller;
+
+import java.security.Principal;
+import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Controller;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import techcamp.giasu.model.*;
+import techcamp.giasu.model.Types.*;
+import techcamp.giasu.repo.Repos.*;
+import techcamp.giasu.service.Core;
+
+/** Chức năng dùng chung cho phụ huynh và gia sư: buổi học, tin nhắn, hỗ trợ, thông báo, tài khoản. */
+@Controller
+@Transactional
+public class SharedController {
+    private final Lessons lessons;
+    private final Requests requests;
+    private final Parents parents;
+    private final Messages messages;
+    private final Accounts accounts;
+    private final Tutors tutors;
+    private final Invitations invitations;
+    private final Tickets tickets;
+    private final Notifications notifications;
+    private final Certificates certificates;
+    private final Core core;
+    private final PasswordEncoder encoder;
+
+    public SharedController(Requests requests, Parents parents, Lessons lessons, Messages messages, Accounts accounts, Tutors tutors, Invitations invitations,
+                            Tickets tickets, Notifications notifications, Certificates certificates, Core core,
+                            PasswordEncoder encoder) {
+        this.requests = requests; this.parents = parents; this.lessons = lessons; this.messages = messages; this.accounts = accounts; this.tutors = tutors;
+        this.invitations = invitations; this.tickets = tickets; this.notifications = notifications;
+        this.certificates = certificates; this.core = core; this.encoder = encoder;
+    }
+
+    // ----- Buổi học -----
+
+    @GetMapping("/buoi-hoc")
+    String list(Principal principal, @RequestParam(required = false) LessonType type,
+                @RequestParam(required = false) LessonStatus status, Model model) {
+        Account me = core.me(principal);
+        if (me.getRole() == Role.TUTOR) return "redirect:/gs/lich-day";
+        List<Lesson> all = lessons.findByParentOrderByStartAtDesc(me);
+        model.addAttribute("lessons", all.stream()
+                .filter(l -> type == null || l.getType() == type)
+                .filter(l -> status == null || l.getStatus() == status).toList());
+        model.addAttribute("type", type);
+        model.addAttribute("status", status);
+        model.addAttribute("types", LessonType.values());
+        model.addAttribute("statuses", LessonStatus.values());
+        return "lessons";
+    }
+
+    private Lesson mine(Long id, Account me) {
+        Lesson l = lessons.findById(id).orElseThrow(Core::notFound);
+        Core.own(isTutor(l, me) || isParent(l, me));
+        return l;
+    }
+
+    private static boolean isTutor(Lesson l, Account a) { return l.getTutor().getAccount().getId().equals(a.getId()); }
+
+    private static boolean isParent(Lesson l, Account a) { return l.getParent() != null && l.getParent().getId().equals(a.getId()); }
+
+    private void tellOther(Lesson l, Account me, String body) {
+        Account other = isTutor(l, me) ? l.getParent() : l.getTutor().getAccount();
+        if (other != null) core.notify(other, body, "/buoi-hoc/" + l.getId());
+    }
+
+    @GetMapping("/buoi-hoc/{id}")
+    String detail(@PathVariable Long id, Principal principal, Model model) {
+        Account me = core.me(principal);
+        Lesson l = mine(id, me);
+        model.addAttribute("l", l);
+        model.addAttribute("isTutor", isTutor(l, me));
+        model.addAttribute("canReport", isTutor(l, me) && canReport(l));
+        if (!isTutor(l, me)) return "lesson";
+        model.addAttribute("number", lessons.findByTutorOrderByStartAtDesc(l.getTutor()).stream()
+                .filter(x -> x.getStatus() != LessonStatus.CANCELLED && java.util.Objects.equals(x.getStudentName(), l.getStudentName())
+                        && !x.getStartAt().isAfter(l.getStartAt())).count());
+        model.addAttribute("radius", core.number("CHECKIN_RADIUS_M", 100));
+        model.addAttribute("heading", l.getStatus() == LessonStatus.DONE ? "Báo cáo buổi học" : "Chi tiết buổi học");
+        model.addAttribute("back", "/gs/lich-day");
+        return "gs/lesson";
+    }
+
+    private boolean canReport(Lesson l) {
+        if (l.getStatus() != LessonStatus.DONE || l.getCheckOutAt() == null || l.isParentConfirmed()) return false;
+        LocalDateTime now = LocalDateTime.now();
+        return l.getReportedAt() == null
+                ? now.isBefore(l.getCheckOutAt().plusHours(core.number("REPORT_DEADLINE_HOURS", 24)))
+                : now.isBefore(l.getReportedAt().plusHours(core.number("REPORT_EDIT_HOURS", 2)));
+    }
+
+    @PostMapping("/buoi-hoc/{id}/xac-nhan")
+    String confirmTrial(@PathVariable Long id, @RequestParam boolean accept, Principal principal) {
+        Account me = core.me(principal);
+        Lesson l = mine(id, me);
+        Core.own(isTutor(l, me));
+        Core.require(l.getStatus() == LessonStatus.REQUESTED, "Buổi này không chờ xác nhận.");
+        l.setStatus(accept ? LessonStatus.UPCOMING : LessonStatus.CANCELLED);
+        tellOther(l, me, accept ? "Gia sư đã nhận lịch học thử." : "Gia sư đã từ chối lịch học thử.");
+        return "redirect:/buoi-hoc/" + id;
+    }
+
+    @PostMapping("/buoi-hoc/{id}/huy")
+    String cancel(@PathVariable Long id, @RequestParam String reason, Principal principal) {
+        Account me = core.me(principal);
+        Lesson l = mine(id, me);
+        Core.require(l.getStatus() == LessonStatus.UPCOMING || l.getStatus() == LessonStatus.REQUESTED, "Không hủy được buổi này.");
+        Core.require(!reason.isBlank(), "Vui lòng nhập lý do.");
+        l.setStatus(LessonStatus.CANCELLED);
+        l.setAdminNote(Core.text(me.getFullName() + " hủy: " + reason, 250));
+        tellOther(l, me, me.getFullName() + " đã hủy buổi học: " + reason);
+        return "redirect:/buoi-hoc/" + id;
+    }
+
+    @PostMapping("/buoi-hoc/{id}/doi-lich")
+    String propose(@PathVariable Long id, @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime time,
+                   Principal principal) {
+        Account me = core.me(principal);
+        Lesson l = mine(id, me);
+        Core.require(l.getStatus() == LessonStatus.UPCOMING && l.getParent() != null, "Không đổi lịch được buổi này.");
+        Core.require(time.isAfter(LocalDateTime.now()), "Giờ mới phải ở tương lai.");
+        Core.require(l.getProposedAt() == null, "Đang có một đề nghị đổi lịch chờ phản hồi.");
+        l.setProposedAt(time); l.setProposedBy(me);
+        tellOther(l, me, me.getFullName() + " đề nghị đổi lịch học.");
+        return "redirect:/buoi-hoc/" + id;
+    }
+
+    @PostMapping("/buoi-hoc/{id}/doi-lich/tra-loi")
+    String answerProposal(@PathVariable Long id, @RequestParam boolean accept, Principal principal) {
+        Account me = core.me(principal);
+        Lesson l = mine(id, me);
+        Core.require(l.getProposedAt() != null && l.getStatus() == LessonStatus.UPCOMING, "Không có đề nghị đổi lịch.");
+        Core.own(!l.getProposedBy().getId().equals(me.getId()));
+        if (accept) l.setStartAt(l.getProposedAt());
+        l.setProposedAt(null); l.setProposedBy(null);
+        tellOther(l, me, accept ? "Đề nghị đổi lịch đã được đồng ý." : "Đề nghị đổi lịch bị từ chối, giữ lịch cũ.");
+        return "redirect:/buoi-hoc/" + id;
+    }
+
+    /** Bấm lần 1 là check-in, lần 2 là check-out. */
+    @PostMapping("/buoi-hoc/{id}/diem-danh")
+    String checkIn(@PathVariable Long id, @RequestParam Double lat, @RequestParam Double lng, Principal principal) {
+        Account me = core.me(principal);
+        Lesson l = mine(id, me);
+        Core.own(isTutor(l, me));
+        Core.require(Math.abs(lat) <= 90 && Math.abs(lng) <= 180, "Vị trí không hợp lệ.");
+        if (l.getStatus() == LessonStatus.UPCOMING) {
+            Core.require(LocalDateTime.now().isAfter(l.getStartAt().minusHours(1)), "Chỉ điểm danh được từ 1 giờ trước giờ học.");
+            l.setStatus(LessonStatus.ONGOING); l.setCheckInAt(LocalDateTime.now()); l.setCheckInLat(lat); l.setCheckInLng(lng);
+            l.setProposedAt(null); l.setProposedBy(null);
+            tellOther(l, me, "Gia sư đã đến và bắt đầu buổi học.");
+        } else {
+            Core.require(l.getStatus() == LessonStatus.ONGOING, "Buổi học này không điểm danh được.");
+            l.setStatus(LessonStatus.DONE); l.setCheckOutAt(LocalDateTime.now()); l.setCheckOutLat(lat); l.setCheckOutLng(lng);
+            tellOther(l, me, "Buổi học đã kết thúc.");
+        }
+        return "redirect:/buoi-hoc/" + id;
+    }
+
+    @PostMapping("/buoi-hoc/{id}/bao-cao")
+    String report(@PathVariable Long id, @RequestParam String content, @RequestParam String comprehension,
+                  @RequestParam String homework, @RequestParam String nextPlan,
+                  @RequestParam(defaultValue = "") String focus, @RequestParam(required = false) MultipartFile photo,
+                  Principal principal) {
+        Account me = core.me(principal);
+        Lesson l = mine(id, me);
+        Core.own(isTutor(l, me));
+        Core.require(canReport(l), "Đã hết hạn nộp/sửa báo cáo cho buổi này.");
+        Core.require(!content.isBlank(), "Nhập nội dung đã dạy.");
+        l.setReportContent(Core.text(content, 2000)); l.setComprehension(Core.text(comprehension, 1000));
+        l.setHomework(Core.text(homework, 1000)); l.setNextPlan(Core.text(nextPlan, 1000));
+        l.setFocus(Core.text(focus, 50));
+        String file = core.saveImage(photo, true);
+        if (file != null) l.setReportPhoto(file);
+        if (l.getReportedAt() == null) l.setReportedAt(LocalDateTime.now());
+        tellOther(l, me, "Gia sư đã gửi báo cáo buổi học.");
+        return "redirect:/buoi-hoc/" + id;
+    }
+
+    @PostMapping("/buoi-hoc/{id}/xac-nhan-bao-cao")
+    String confirmReport(@PathVariable Long id, Principal principal) {
+        Account me = core.me(principal);
+        Lesson l = mine(id, me);
+        Core.own(isParent(l, me));
+        Core.require(l.getReportedAt() != null, "Chưa có báo cáo.");
+        l.setParentConfirmed(true);
+        tellOther(l, me, "Phụ huynh đã xác nhận buổi học.");
+        return "redirect:/buoi-hoc/" + id;
+    }
+
+    /** Ảnh vở ghi: chỉ hai bên của buổi học và bộ phận CSKH. */
+    @GetMapping("/buoi-hoc/{id}/anh")
+    ResponseEntity<Resource> reportPhoto(@PathVariable Long id, Principal principal) {
+        Account me = core.me(principal);
+        Lesson l = lessons.findById(id).orElseThrow(Core::notFound);
+        Core.own(isTutor(l, me) || isParent(l, me) || me.getAdminRole() == AdminRole.SUPER || me.getAdminRole() == AdminRole.SUPPORT);
+        String name = l.getReportPhoto();
+        var path = core.file(name, true);
+        return ResponseEntity.ok().contentType(name.endsWith("png") ? MediaType.IMAGE_PNG : MediaType.IMAGE_JPEG)
+                .header("Cache-Control", "no-store").body(new FileSystemResource(path));
+    }
+
+    // ----- Tin nhắn -----
+
+    public record ChatThread(Account other, Message last, boolean unread) {}
+
+    @GetMapping("/tin-nhan")
+    String inbox(Principal principal, Model model) {
+        Account me = core.me(principal);
+        Map<Long, ChatThread> threads = new LinkedHashMap<>();
+        for (Message m : messages.involving(me)) {
+            Account other = m.getSender().getId().equals(me.getId()) ? m.getReceiver() : m.getSender();
+            boolean unread = m.getReceiver().getId().equals(me.getId()) && !m.isSeen();
+            threads.merge(other.getId(), new ChatThread(other, m, unread),
+                    (a, b) -> new ChatThread(a.other(), a.last(), a.unread() || b.unread()));
+        }
+        model.addAttribute("threads", threads.values());
+        return "messages";
+    }
+
+    /** Chỉ phụ huynh <-> gia sư; gia sư chỉ nhắn trước khi đã có kết nối với phụ huynh. */
+    private Account partner(Account me, Long id) {
+        Account other = accounts.findById(id).orElseThrow(Core::notFound);
+        if (!messages.between(me, other).isEmpty()) return other;
+        if (me.getRole() == Role.PARENT) {
+            Core.own(other.getRole() == Role.TUTOR && tutors.findByAccount(other).map(TutorProfile::isListed).orElse(false));
+        } else {
+            Core.own(me.getRole() == Role.TUTOR && other.getRole() == Role.PARENT);
+            TutorProfile t = tutors.findByAccount(me).orElseThrow(Core::notFound);
+            boolean openClass = t.isListed() && requests.findByParentOrderByCreatedAtDesc(other).stream()
+                    .anyMatch(r -> r.getStatus() == RequestStatus.OPEN)
+                    && parents.findByAccount(other).map(ParentProfile::isAcceptingInvites).orElse(true);
+            Core.own(openClass || invitations.findByTutorOrderByCreatedAtDesc(t).stream()
+                    .anyMatch(i -> i.getRequest().getParent().getId().equals(id))
+                    || lessons.findByTutorOrderByStartAtDesc(t).stream().anyMatch(l -> isParent(l, other)));
+        }
+        return other;
+    }
+
+    @GetMapping("/tin-nhan/{id}")
+    String chat(@PathVariable Long id, Principal principal, Model model) {
+        Account me = core.me(principal);
+        Account other = partner(me, id);
+        List<Message> list = messages.between(me, other);
+        list.stream().filter(m -> m.getReceiver().getId().equals(me.getId())).forEach(m -> m.setSeen(true));
+        model.addAttribute("other", other);
+        model.addAttribute("messages", list);
+        return "chat";
+    }
+
+    @PostMapping("/tin-nhan/{id}")
+    String send(@PathVariable Long id, @RequestParam String body, Principal principal) {
+        Account me = core.me(principal);
+        Account other = partner(me, id);
+        if (!body.isBlank()) {
+            Message m = new Message();
+            m.setSender(me); m.setReceiver(other); m.setBody(Core.text(body, 2000));
+            messages.save(m);
+        }
+        return "redirect:/tin-nhan/" + id;
+    }
+
+    // ----- Hỗ trợ, báo cáo vi phạm -----
+
+    @GetMapping("/ho-tro")
+    String support(Principal principal, @RequestParam(required = false) Long about,
+                   @RequestParam(required = false) Long lesson, Model model) {
+        model.addAttribute("tickets", tickets.findByAuthorOrderByCreatedAtDesc(core.me(principal)));
+        model.addAttribute("types", TicketType.values());
+        model.addAttribute("about", about == null ? null
+                : accounts.findById(about).filter(a -> a.getRole() != Role.ADMIN).orElse(null));
+        model.addAttribute("lessonId", lesson);
+        return "support";
+    }
+
+    @PostMapping("/ho-tro")
+    String createTicket(Principal principal, @RequestParam TicketType type, @RequestParam String subject,
+                        @RequestParam String content, @RequestParam(required = false) Long targetId,
+                        @RequestParam(required = false) Long lessonId,
+                        @RequestParam(defaultValue = "false") boolean changeTutor, RedirectAttributes ra) {
+        Core.require(!subject.isBlank() && !content.isBlank(), "Nhập tiêu đề và nội dung.");
+        Account me = core.me(principal);
+        Ticket t = new Ticket();
+        t.setAuthor(me); t.setType(type); t.setSubject(Core.text(subject, 200)); t.setContent(Core.text(content, 2000));
+        if (targetId != null) t.setTarget(accounts.findById(targetId).filter(a -> a.getRole() != Role.ADMIN).orElseThrow(Core::notFound));
+        if (lessonId != null) {
+            Lesson l = mine(lessonId, me);
+            t.setLesson(l);
+            if (t.getTarget() == null) t.setTarget(isTutor(l, me) ? l.getParent() : l.getTutor().getAccount());
+        }
+        t.setChangeTutor(changeTutor && me.getRole() == Role.PARENT && t.getLesson() != null);
+        tickets.save(t);
+        ra.addFlashAttribute("ok", "Đã gửi yêu cầu, chúng tôi sẽ phản hồi sớm.");
+        return "redirect:/ho-tro";
+    }
+
+    // ----- Thông báo, tài khoản, tệp riêng tư -----
+
+    @GetMapping("/thong-bao")
+    String notices(Principal principal, Model model) {
+        var list = notifications.findTop50ByAccountOrderByCreatedAtDesc(core.me(principal));
+        model.addAttribute("fresh", list.stream().filter(n -> !n.isSeen()).map(Notification::getId).toList());
+        model.addAttribute("notes", list);
+        list.forEach(n -> n.setSeen(true));
+        model.addAttribute("newNotes", 0);
+        return "notifications";
+    }
+
+    @GetMapping("/tai-khoan")
+    String account() { return "account"; }
+
+    @PostMapping("/tai-khoan/mat-khau")
+    String password(Principal principal, @RequestParam String current, @RequestParam String next, RedirectAttributes ra) {
+        Account me = core.me(principal);
+        Core.require(encoder.matches(current, me.getPassword()), "Mật khẩu hiện tại không đúng.");
+        Core.require(next.length() >= 6 && next.length() <= 60, "Mật khẩu mới từ 6 đến 60 ký tự.");
+        me.setPassword(encoder.encode(next));
+        ra.addFlashAttribute("ok", "Đã đổi mật khẩu.");
+        return "redirect:/tai-khoan";
+    }
+
+    /** Ảnh CCCD và bằng cấp: chỉ chính gia sư, người duyệt hồ sơ và super admin. */
+    @GetMapping("/tep/{name}")
+    ResponseEntity<Resource> privateFile(@PathVariable String name, Principal principal) {
+        Account me = core.me(principal);
+        boolean reviewer = me.getAdminRole() == AdminRole.SUPER || me.getAdminRole() == AdminRole.REVIEWER;
+        boolean owner = tutors.findByAccount(me).map(t -> name.equals(t.getIdFront()) || name.equals(t.getIdBack())
+                || name.equals(t.getPortrait()) || certificates.findByTutor(t).stream().anyMatch(c -> name.equals(c.getFile()))).orElse(false);
+        Core.own(reviewer || owner);
+        return ResponseEntity.ok().contentType(name.endsWith("png") ? MediaType.IMAGE_PNG : MediaType.IMAGE_JPEG)
+                .header("Cache-Control", "no-store").body(new FileSystemResource(core.file(name, true)));
+    }
+}
