@@ -35,6 +35,8 @@ public class Seeder implements CommandLineRunner {
     public void run(String... args) {
         if (settings.findByCode("CHECKIN_RADIUS_M").isEmpty()) setting("CHECKIN_RADIUS_M", "100");
         if (accounts.count() > 0) return;
+        if (!demo && adminPassword.length() < 10)
+            throw new IllegalStateException("Đặt ADMIN_PASSWORD từ 10 ký tự trở lên trước khi chạy thật.");
         Account admin = account("admin", "Quản trị viên", Role.ADMIN, adminPassword);
         admin.setAdminRole(AdminRole.SUPER);
         for (String s : "Toán,Tiếng Việt,Ngữ văn,Tiếng Anh,Vật lý,Hóa học,Sinh học,Tin học".split(",")) item(CatalogType.SUBJECT, s);

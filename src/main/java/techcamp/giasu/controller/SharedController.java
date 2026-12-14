@@ -5,7 +5,6 @@ import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.MediaType;
@@ -22,6 +21,7 @@ import techcamp.giasu.model.Types.*;
 import techcamp.giasu.repo.Repos.*;
 import techcamp.giasu.service.Core;
 import techcamp.giasu.service.Matching;
+import techcamp.giasu.service.PushService;
 
 /** Chức năng dùng chung cho phụ huynh và gia sư: buổi học, tin nhắn, hỗ trợ, thông báo, tài khoản. */
 @Controller
@@ -38,12 +38,13 @@ public class SharedController {
     private final Notifications notifications;
     private final Certificates certificates;
     private final Core core;
+    private final PushService push;
     private final PasswordEncoder encoder;
 
-    public SharedController(Requests requests, Parents parents, Lessons lessons, Messages messages, Accounts accounts, Tutors tutors, Invitations invitations,
+    public SharedController(PushService push, Requests requests, Parents parents, Lessons lessons, Messages messages, Accounts accounts, Tutors tutors, Invitations invitations,
                             Tickets tickets, Notifications notifications, Certificates certificates, Core core,
                             PasswordEncoder encoder) {
-        this.requests = requests; this.parents = parents; this.lessons = lessons; this.messages = messages; this.accounts = accounts; this.tutors = tutors;
+        this.push = push; this.requests = requests; this.parents = parents; this.lessons = lessons; this.messages = messages; this.accounts = accounts; this.tutors = tutors;
         this.invitations = invitations; this.tickets = tickets; this.notifications = notifications;
         this.certificates = certificates; this.core = core; this.encoder = encoder;
     }
@@ -223,9 +224,9 @@ public class SharedController {
         Lesson l = lessons.findById(id).orElseThrow(Core::notFound);
         Core.own(isTutor(l, me) || isParent(l, me) || me.getAdminRole() == AdminRole.SUPER || me.getAdminRole() == AdminRole.SUPPORT);
         String name = l.getReportPhoto();
-        var path = core.file(name, true);
+        var image = core.load(name, true);
         return ResponseEntity.ok().contentType(name.endsWith("png") ? MediaType.IMAGE_PNG : MediaType.IMAGE_JPEG)
-                .header("Cache-Control", "no-store").body(new FileSystemResource(path));
+                .header("Cache-Control", "no-store").body(image);
     }
 
     // ----- Tin nhắn -----
@@ -284,6 +285,7 @@ public class SharedController {
             Message m = new Message();
             m.setSender(me); m.setReceiver(other); m.setBody(Core.text(body, 2000));
             messages.save(m);
+            push.send(other, "Tin nhắn mới từ " + me.getFullName(), "/tin-nhan/" + me.getId());
         }
         return "redirect:/tin-nhan/" + id;
     }
@@ -356,6 +358,6 @@ public class SharedController {
                 || name.equals(t.getPortrait()) || certificates.findByTutor(t).stream().anyMatch(c -> name.equals(c.getFile()))).orElse(false);
         Core.own(reviewer || owner);
         return ResponseEntity.ok().contentType(name.endsWith("png") ? MediaType.IMAGE_PNG : MediaType.IMAGE_JPEG)
-                .header("Cache-Control", "no-store").body(new FileSystemResource(core.file(name, true)));
+                .header("Cache-Control", "no-store").body(core.load(name, true));
     }
 }

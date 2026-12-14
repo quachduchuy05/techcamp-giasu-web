@@ -20,7 +20,8 @@ import techcamp.giasu.model.Types.*;
 import techcamp.giasu.repo.Repos.*;
 
 @SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:test;DB_CLOSE_DELAY=-1", "app.upload-dir=target/test-uploads",
-		"app.public-url=https://vidu.test/"})
+		"app.public-url=https://vidu.test/",
+		"app.push.allowed-hosts=localhost", "app.push.key-file=target/test-data/vapid.txt"})
 @AutoConfigureMockMvc
 class GiasuApplicationTests {
 	@Autowired MockMvc mvc;
@@ -32,6 +33,7 @@ class GiasuApplicationTests {
 	@Autowired Tickets tickets;
 	@Autowired Certificates certificates;
 	@Autowired Receipts receipts;
+	@Autowired PushDevices pushDevices;
 
 	final RequestPostProcessor parent = user("0900000001").roles("PARENT");
 	final RequestPostProcessor tutor = user("0900000002").roles("TUTOR");
@@ -238,6 +240,44 @@ class GiasuApplicationTests {
 		page("/login?wait", null);
 		assertEquals("/", call(post("/login").param("username", "0900000002").param("password", "123456")
 				.with(r -> { r.setRemoteAddr("10.0.0.9"); return r; }), null).getResponse().getRedirectedUrl());
+
+		// Thông báo đẩy: chỉ nhận địa chỉ máy chủ đẩy được phép, và gửi thật khi có tin nhắn
+		var received = new java.util.concurrent.LinkedBlockingQueue<String>();
+		var fake = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("localhost", 0), 0);
+		fake.createContext("/push", x -> {
+			received.add(x.getRequestHeaders().getFirst("Content-Encoding") + "|" + x.getRequestHeaders().getFirst("Authorization")
+					+ "|" + x.getRequestBody().readAllBytes().length);
+			x.sendResponseHeaders(410, -1); // báo thiết bị đã hủy: app phải xóa đăng ký
+			x.close();
+		});
+		fake.start();
+		var device = techcamp.giasu.service.WebPush.newKeyPair();
+		String p256dh = techcamp.giasu.service.WebPush.encode(techcamp.giasu.service.WebPush.point((java.security.interfaces.ECPublicKey) device.getPublic()));
+		String auth = techcamp.giasu.service.WebPush.encode(new byte[16]);
+		assertEquals(400, call(post("/push/dang-ky").param("endpoint", "http://169.254.169.254/x").param("p256dh", p256dh).param("auth", auth), tutor)
+				.getResponse().getStatus());
+		assertEquals(204, call(post("/push/dang-ky").param("endpoint", "http://localhost:" + fake.getAddress().getPort() + "/push")
+				.param("p256dh", p256dh).param("auth", auth), tutor).getResponse().getStatus());
+		ok(post("/tin-nhan/" + tutorAccountId).param("body", "Thử đẩy"), parent);
+		String push = received.poll(10, java.util.concurrent.TimeUnit.SECONDS);
+		assertEquals(true, push != null && push.startsWith("aes128gcm|vapid t="));
+		for (int i = 0; i < 50 && pushDevices.count() > 0; i++) Thread.sleep(100);
+		assertEquals(0, pushDevices.count());
+		fake.stop(0);
+		page("/sw.js", null);
+		page("/manifest.webmanifest", null);
+		assertEquals(200, call(get("/push/khoa"), tutor).getResponse().getStatus());
+
+		// Đăng nhập máy tính bằng mã QR: chỉ phiên đã tạo mã mới được đăng nhập
+		var desktop = mvc.perform(get("/qr-login")).andReturn().getResponse().getCookie("SESSION");
+		byte[] png = mvc.perform(get("/qr-login/anh").cookie(desktop)).andReturn().getResponse().getContentAsByteArray();
+		String link = new com.google.zxing.MultiFormatReader().decode(new com.google.zxing.BinaryBitmap(new com.google.zxing.common.HybridBinarizer(
+				new com.google.zxing.client.j2se.BufferedImageLuminanceSource(javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png)))))).getText();
+		ok(post("/qr-xac-nhan").param("t", link.substring(link.indexOf("t=") + 2)), tutor);
+		var status = mvc.perform(get("/qr-login/trang-thai").cookie(desktop)).andReturn().getResponse();
+		assertEquals(true, status.getContentAsString().contains("ok"));
+		var signedIn = status.getCookie("SESSION") != null ? status.getCookie("SESSION") : desktop;
+		assertEquals(200, mvc.perform(get("/gs").cookie(signedIn)).andReturn().getResponse().getStatus());
 
 		// Khóa tài khoản thì phiên đang mở bị chặn
 		ok(post("/admin/nguoi-dung/" + parentId + "/khoa").param("locked", "true").param("reason", "Thử"), admin);

@@ -85,3 +85,12 @@ Một bản app mở hai cổng, dùng chung dữ liệu:
 | `https://<IP máy>:8443` | Điện thoại cùng Wi-Fi. Script in ra địa chỉ. |
 
 Chứng chỉ tự ký nên điện thoại sẽ cảnh báo, chỉ dùng để thử trong mạng nhà.
+
+## Thông báo đẩy
+
+Bấm **Bật thông báo** ở trang chính (phụ huynh, gia sư). Máy chủ cần ra được Internet.
+
+- Hoạt động trên `http://localhost` và trên web có HTTPS **chứng chỉ hợp lệ**. Chứng chỉ tự ký thì không được.
+- iPhone: phải bấm Chia sẻ → Thêm vào màn hình chính, rồi bật từ biểu tượng đó.
+- Trình duyệt Brave: bật "Use Google services for push messaging".
+- Khóa máy chủ tự sinh ở `data/vapid.txt`. Giữ lại khi chuyển máy, đổi khóa thì mọi thiết bị phải bật lại.

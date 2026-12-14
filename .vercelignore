@@ -1,0 +1,6 @@
+.git
+target
+data
+uploads
+certs
+*.log

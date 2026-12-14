@@ -7,6 +7,9 @@ import java.security.Principal;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -25,10 +28,13 @@ public class Core {
     private final Settings settings;
     private final Catalog catalog;
     private final Path uploadRoot;
+    private final StoredFiles files;
+    private final boolean inDatabase;
+    private final PushService push;
 
-    public Core(Accounts accounts, Tutors tutors, Parents parents, Notifications notifications,
+    public Core(StoredFiles files, @Value("${app.storage}") String storage, PushService push, Accounts accounts, Tutors tutors, Parents parents, Notifications notifications,
                 AuditLogs audits, Settings settings, Catalog catalog, @Value("${app.upload-dir}") String dir) {
-        this.accounts = accounts; this.tutors = tutors; this.parents = parents;
+        this.files = files; this.inDatabase = "db".equals(storage); this.push = push; this.accounts = accounts; this.tutors = tutors; this.parents = parents;
         this.notifications = notifications; this.audits = audits; this.settings = settings;
         this.catalog = catalog; this.uploadRoot = Path.of(dir).toAbsolutePath().normalize();
     }
@@ -68,6 +74,7 @@ public class Core {
         Notification n = new Notification();
         n.setAccount(to); n.setBody(text(body, 1000)); n.setLink(link);
         notifications.save(n);
+        push.send(to, n.getBody(), link);
     }
 
     public void audit(Principal admin, String action) {
@@ -98,20 +105,45 @@ public class Core {
                     : data.length > 4 && (data[0] & 0xff) == 0x89 && data[1] == 'P' && data[2] == 'N' ? ".png" : null;
             require(ext != null, "Chỉ nhận ảnh JPG hoặc PNG (tối đa 5MB).");
             String name = UUID.randomUUID() + ext;
-            Path folder = uploadRoot.resolve(isPrivate ? "private" : "public");
-            Files.createDirectories(folder);
-            Files.write(folder.resolve(name), data);
+            if (inDatabase) {
+                StoredFile stored = new StoredFile();
+                stored.setName(name); stored.setRestricted(isPrivate); stored.setContent(data);
+                files.save(stored);
+            } else {
+                Path folder = uploadRoot.resolve(isPrivate ? "private" : "public");
+                Files.createDirectories(folder);
+                Files.write(folder.resolve(name), data);
+            }
             return name;
         } catch (IOException e) {
             throw new BizException("Không lưu được tệp, vui lòng thử lại.");
         }
     }
 
-    public Path file(String name, boolean isPrivate) {
-        own(name != null && name.matches("[0-9a-f\\-]{36}\\.(jpg|png)"));
-        Path p = uploadRoot.resolve(isPrivate ? "private" : "public").resolve(name);
+    public Resource load(String name, boolean isPrivate) {
+        own(validName(name));
+        if (inDatabase) return new ByteArrayResource(files.findByNameAndRestricted(name, isPrivate).orElseThrow(Core::notFound).getContent());
+        Path p = path(name, isPrivate);
         own(Files.exists(p));
-        return p;
+        return new FileSystemResource(p);
+    }
+
+    public void delete(String name, boolean isPrivate) {
+        if (!validName(name)) return;
+        if (inDatabase) {
+            files.findByNameAndRestricted(name, isPrivate).ifPresent(files::delete);
+            return;
+        }
+        try { Files.deleteIfExists(path(name, isPrivate)); }
+        catch (IOException ignored) { }
+    }
+
+    private static boolean validName(String name) {
+        return name != null && name.matches("[0-9a-f\\-]{36}\\.(jpg|png)");
+    }
+
+    private Path path(String name, boolean isPrivate) {
+        return uploadRoot.resolve(isPrivate ? "private" : "public").resolve(name);
     }
 
     public static final Set<String> SLOTS = slots();

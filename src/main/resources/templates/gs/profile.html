@@ -63,6 +63,7 @@
     <button class="wide">Gửi xác minh</button>
   </form>
 </div>
+<th:block th:replace="~{push :: card}"></th:block>
 <div class="card menu">
   <a th:href="@{/gia-su/{id}(id=${t.id})}">Xem hồ sơ công khai <span>›</span></a>
   <a th:href="@{/gia-su/{id}/danh-thiep(id=${t.id})}">Danh thiếp &amp; mã QR <span>›</span></a>
