@@ -11,7 +11,7 @@
   <label>Khu vực</label><select name="area"><option th:each="s : ${areas}" th:value="${s}" th:text="${s}" th:selected="${s == p.area}"></option></select>
   <label>Địa chỉ học</label><input name="address" th:value="${p.address}" maxlength="250">
   <input type="hidden" name="lat"><input type="hidden" name="lng">
-  <button type="button" class="ghost" data-geo>📍 Gắn vị trí hiện tại (để gia sư gần bạn tìm thấy)</button>
+  <button type="button" class="ghost" data-geo th:attr="data-geo-auto=${type.name() == 'INSTANT'} ? '1'">📍 Gắn vị trí hiện tại (để gia sư gần bạn tìm thấy)</button>
   <th:block th:if="${type.name() == 'ROUTE'}">
     <label>Lịch mong muốn</label><input name="schedule" placeholder="VD: Tối thứ 3, thứ 5" maxlength="200">
     <label>Buổi đầu tiên</label><input type="datetime-local" name="startAt" required>

@@ -128,6 +128,8 @@ public class ParentController {
     String detail(@PathVariable Long id, Principal principal, Model model) {
         TutorRequest r = mine(id, principal);
         model.addAttribute("r", r);
+        model.addAttribute("searching", r.getType() == RequestType.INSTANT && r.getStatus() == RequestStatus.OPEN && r.getLat() != null);
+        model.addAttribute("startedAt", r.getCreatedAt().atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli());
         model.addAttribute("invites", invitations.findByRequest(r));
         model.addAttribute("suggested", r.getStatus() == RequestStatus.OPEN
                 ? matching.suggest(r.getSubject(), r.getGrade(), r.getArea(), r.getFee()) : List.of());
@@ -167,6 +169,50 @@ public class ParentController {
             core.notify(i.getTutor().getAccount(), "Yêu cầu học " + r.getSubject() + " đã bị hủy.", "/gs");
         });
         return "redirect:/ph/yeu-cau/" + id;
+    }
+
+    // ----- Radar tìm gia sư -----
+
+    /** Toạ độ đã làm mờ (~350m): không lộ nhà gia sư, kể cả khi đo khoảng cách từ nhiều điểm. */
+    public record TutorPin(Long id, String name, String subjects, long fee, boolean verified, Double distance, double lat, double lng) {}
+
+    private static double blur(double v) { return Math.round(v * 300) / 300.0; }
+
+    private List<TutorPin> around(Double lat, Double lng, int radius, String subject) {
+        return tutors.findAll().stream()
+                .filter(t -> t.isListed() && t.isAvailable() && t.getLat() != null && t.getLng() != null)
+                .filter(t -> Matching.contains(t.getSubjects(), subject))
+                .map(t -> {
+                    double tLat = blur(t.getLat()), tLng = blur(t.getLng());
+                    Double km = Matching.km(lat, lng, tLat, tLng);
+                    return new TutorPin(t.getId(), t.getAccount().getFullName(), t.getSubjects(), t.getFee(), t.isVerified(),
+                            km == null ? null : Math.round(km * 10) / 10.0, tLat, tLng);
+                })
+                .filter(p -> radius <= 0 || (p.distance() != null && p.distance() * 1000 <= radius))
+                .sorted(java.util.Comparator.comparing((TutorPin p) -> p.distance() == null ? Double.MAX_VALUE : p.distance()))
+                .limit(30).toList();
+    }
+
+    @GetMapping("/quet")
+    String scan() { return "ph/scan"; }
+
+    @GetMapping("/quet/gia-su")
+    @ResponseBody
+    List<TutorPin> scanData(@RequestParam(required = false) Double lat, @RequestParam(required = false) Double lng,
+                            @RequestParam(defaultValue = "0") int r) {
+        return around(lat, lng, r, "");
+    }
+
+    public record Waiting(String status, String tutor, List<TutorPin> tutors) {}
+
+    @GetMapping("/yeu-cau/{id}/radar")
+    @ResponseBody
+    Waiting waiting(@PathVariable Long id, Principal principal) {
+        TutorRequest r = mine(id, principal);
+        String tutor = invitations.findByRequest(r).stream().filter(i -> i.getStatus() == InviteStatus.ACCEPTED)
+                .map(i -> i.getTutor().getAccount().getFullName()).findFirst().orElse("");
+        return new Waiting(r.getStatus().name(), tutor,
+                r.getStatus() == RequestStatus.OPEN ? around(r.getLat(), r.getLng(), 10000, r.getSubject()) : List.of());
     }
 
     @GetMapping("/goi-y")

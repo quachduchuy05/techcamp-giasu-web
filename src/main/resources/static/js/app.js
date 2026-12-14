@@ -114,3 +114,6 @@ document.querySelectorAll('[data-eye]').forEach(b => b.addEventListener('click',
   b.textContent = show ? '🙈' : '👁';
   b.setAttribute('aria-label', show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
 }));
+
+// Yêu cầu học ngay: tự gắn vị trí như ứng dụng gọi xe
+if (window.isSecureContext) document.querySelectorAll('[data-geo-auto]').forEach(b => b.click());
