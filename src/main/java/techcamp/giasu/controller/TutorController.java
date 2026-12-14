@@ -186,10 +186,10 @@ public class TutorController {
     }
 
     private List<ClassItem> classes(TutorProfile t, Double lat, Double lng) {
-        LocalDateTime since = LocalDateTime.now().minusMinutes(core.number("INSTANT_WAIT_MINUTES", 30));
+        int wait = core.number("INSTANT_WAIT_MINUTES", 30);
         return requests.findByStatusOrderByCreatedAtDesc(RequestStatus.OPEN).stream()
                 .filter(r -> r.getType() != RequestType.INSTANT
-                        || (t.isListed() && t.isAvailable() && r.getCreatedAt().isAfter(since) && fits(r, t)))
+                        || (t.isListed() && t.isAvailable() && !r.expired(wait) && fits(r, t)))
                 .map(r -> {
                     ParentProfile p = parents.findByAccount(r.getParent()).orElse(null);
                     if (p != null && !p.isAcceptingInvites()) return null;
@@ -274,6 +274,7 @@ public class TutorController {
         TutorRequest r = requests.findById(id).orElseThrow(Core::notFound);
         Core.require(t.isListed() && t.isAvailable(), "Hãy bật trạng thái sẵn sàng (hồ sơ cần được duyệt).");
         Core.require(r.getType() == RequestType.INSTANT && fits(r, t), "Yêu cầu này không phù hợp với hồ sơ của bạn.");
+        Core.require(!r.expired(core.number("INSTANT_WAIT_MINUTES", 30)), "Yêu cầu học ngay này đã hết thời gian chờ.");
         matching.match(r, t);
         return "redirect:/gs";
     }

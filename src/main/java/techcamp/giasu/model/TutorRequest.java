@@ -30,4 +30,12 @@ public class TutorRequest {
     @Enumerated(EnumType.STRING) private RequestStatus status = RequestStatus.OPEN;
     private String cancelReason;
     private LocalDateTime createdAt = LocalDateTime.now();
+    /** Lần gần nhất phụ huynh bấm "Tìm lại" (null = tính từ lúc tạo). */
+    private LocalDateTime searchAt;
+
+    /** Yêu cầu học ngay quá thời gian chờ thì không còn gửi tới gia sư nữa. */
+    public boolean expired(int waitMinutes) {
+        LocalDateTime from = searchAt != null ? searchAt : createdAt;
+        return type == RequestType.INSTANT && status == RequestStatus.OPEN && from.isBefore(LocalDateTime.now().minusMinutes(waitMinutes));
+    }
 }

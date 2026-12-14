@@ -110,12 +110,25 @@ public class ParentController {
         r.setAddress(Core.text(address, 250)); r.setLat(lat); r.setLng(lng); r.setFee(fee); r.setTrial(trial);
         r.setStudentCount(studentCount); r.setTutorRank(tutorRank); r.setNote(Core.text(note, 1000));
         requests.save(r);
-        if (type == RequestType.INSTANT)
-            tutors.findAll().stream()
-                    .filter(t -> t.isListed() && t.isAvailable() && Matching.contains(t.getSubjects(), subject))
-                    .filter(t -> tutorRank == null || t.getTutorRank() == tutorRank)
-                    .forEach(t -> core.notify(t.getAccount(), "Yêu cầu học ngay: " + subject + " " + grade + " tại " + (online ? "online" : area), "/gs"));
+        if (type == RequestType.INSTANT) announce(r);
         return "redirect:/ph/yeu-cau/" + r.getId();
+    }
+
+    private void announce(TutorRequest r) {
+        tutors.findAll().stream()
+                .filter(t -> t.isListed() && t.isAvailable() && Matching.contains(t.getSubjects(), r.getSubject()))
+                .filter(t -> r.getTutorRank() == null || t.getTutorRank() == r.getTutorRank())
+                .forEach(t -> core.notify(t.getAccount(), "Yêu cầu học ngay: " + r.getSubject() + " " + r.getGrade()
+                        + " tại " + (r.isOnline() ? "online" : r.getArea()), "/gs"));
+    }
+
+    @PostMapping("/yeu-cau/{id}/tim-lai")
+    String searchAgain(@PathVariable Long id, Principal principal) {
+        TutorRequest r = mine(id, principal);
+        Core.require(r.expired(core.number("INSTANT_WAIT_MINUTES", 30)), "Yêu cầu này đang được tìm hoặc đã đóng.");
+        r.setSearchAt(LocalDateTime.now());
+        announce(r);
+        return "redirect:/ph/yeu-cau/" + id;
     }
 
     private TutorRequest mine(Long id, Principal principal) {
@@ -128,8 +141,10 @@ public class ParentController {
     String detail(@PathVariable Long id, Principal principal, Model model) {
         TutorRequest r = mine(id, principal);
         model.addAttribute("r", r);
-        model.addAttribute("searching", r.getType() == RequestType.INSTANT && r.getStatus() == RequestStatus.OPEN && r.getLat() != null);
-        model.addAttribute("startedAt", r.getCreatedAt().atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli());
+        boolean expired = r.expired(core.number("INSTANT_WAIT_MINUTES", 30));
+        model.addAttribute("expired", expired);
+        model.addAttribute("searching", !expired && r.getType() == RequestType.INSTANT && r.getStatus() == RequestStatus.OPEN && r.getLat() != null);
+        model.addAttribute("startedAt", (r.getSearchAt() != null ? r.getSearchAt() : r.getCreatedAt()).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli());
         model.addAttribute("invites", invitations.findByRequest(r));
         model.addAttribute("suggested", r.getStatus() == RequestStatus.OPEN
                 ? matching.suggest(r.getSubject(), r.getGrade(), r.getArea(), r.getFee()) : List.of());
@@ -211,8 +226,9 @@ public class ParentController {
         TutorRequest r = mine(id, principal);
         String tutor = invitations.findByRequest(r).stream().filter(i -> i.getStatus() == InviteStatus.ACCEPTED)
                 .map(i -> i.getTutor().getAccount().getFullName()).findFirst().orElse("");
-        return new Waiting(r.getStatus().name(), tutor,
-                r.getStatus() == RequestStatus.OPEN ? around(r.getLat(), r.getLng(), 10000, r.getSubject()) : List.of());
+        boolean expired = r.expired(core.number("INSTANT_WAIT_MINUTES", 30));
+        return new Waiting(expired ? "EXPIRED" : r.getStatus().name(), tutor,
+                r.getStatus() == RequestStatus.OPEN && !expired ? around(r.getLat(), r.getLng(), 10000, r.getSubject()) : List.of());
     }
 
     @GetMapping("/goi-y")
