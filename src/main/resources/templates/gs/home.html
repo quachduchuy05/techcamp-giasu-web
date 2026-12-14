@@ -12,6 +12,7 @@
   </div>
   <span class="tag ok-tag" th:if="${t.verified}" style="margin-top:10px">✔ Đã xác minh</span>
 </div>
+<th:block th:replace="~{push :: card}"></th:block>
 <div class="alert err" th:unless="${t.listed}">Hồ sơ: <span th:text="${t.profileStatus.label}"></span>. <a th:href="@{/gs/ho-so}">Hoàn thiện và gửi duyệt</a> để nhận lớp.</div>
 <div class="search">
   <input data-search placeholder="Tìm môn, lớp, khu vực…" aria-label="Tìm lớp">

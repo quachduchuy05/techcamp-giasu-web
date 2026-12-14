@@ -12,6 +12,7 @@
     <form th:action="@{/ph/nhan-loi-moi}" method="post"><button class="switch" th:classappend="${p.acceptingInvites} ? 'on'" aria-label="Bật tắt nhận lời mời"></button></form>
   </div>
 </div>
+<th:block th:replace="~{push :: card}"></th:block>
 <form class="search" th:action="@{/gia-su}" method="get"><input name="q" placeholder="Tìm môn, tên gia sư…" aria-label="Tìm gia sư"><button style="margin:0">Tìm</button></form>
 <div class="actions-grid">
   <a class="tile" th:href="@{/ph/quet}"><i>📡</i><b>Quét quanh đây</b><small>Gia sư đang sẵn sàng</small></a>

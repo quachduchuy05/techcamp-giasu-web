@@ -56,7 +56,7 @@ public class SecurityConfig implements WebMvcConfigurer {
         return http
                 .addFilterBefore(limit, UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(a -> a
-                        .requestMatchers("/", "/login", "/dang-ky", "/quen-mat-khau", "/css/**", "/js/**", "/error", "/gia-su/**", "/phap-ly/**",
+                        .requestMatchers("/", "/login", "/dang-ky", "/quen-mat-khau", "/css/**", "/js/**", "/sw.js", "/manifest.webmanifest", "/error", "/gia-su/**", "/phap-ly/**",
                                 "/tro-giup", "/anh/**", "/qr-login/**", "/qr/ho-so/**").permitAll()
                         .requestMatchers("/ph/**").hasRole("PARENT")
                         .requestMatchers("/gs/**").hasRole("TUTOR")
@@ -117,6 +117,6 @@ public class SecurityConfig implements WebMvcConfigurer {
                 res.sendRedirect(req.getContextPath() + "/login?locked");
                 return false;
             }
-        }).excludePathPatterns("/css/**", "/js/**", "/error");
+        }).excludePathPatterns("/css/**", "/js/**", "/sw.js", "/manifest.webmanifest", "/error");
     }
 }

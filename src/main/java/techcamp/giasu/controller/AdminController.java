@@ -29,6 +29,7 @@ import techcamp.giasu.service.Matching;
 @Transactional
 public class AdminController {
     private final Accounts accounts;
+    private final PushDevices devices;
     private final Parents parents;
     private final Tutors tutors;
     private final Certificates certificates;
@@ -45,11 +46,11 @@ public class AdminController {
     private final Matching matching;
     private final PasswordEncoder encoder;
 
-    public AdminController(Accounts accounts, Parents parents, Tutors tutors, Certificates certificates, Requests requests,
+    public AdminController(PushDevices devices, Accounts accounts, Parents parents, Tutors tutors, Certificates certificates, Requests requests,
                            Invitations invitations, Lessons lessons, Tickets tickets, Messages messages, Reviews reviews,
                            AuditLogs audits, Catalog catalog, Settings settings, Core core, Matching matching,
                            PasswordEncoder encoder) {
-        this.accounts = accounts; this.parents = parents; this.tutors = tutors; this.certificates = certificates;
+        this.devices = devices; this.accounts = accounts; this.parents = parents; this.tutors = tutors; this.certificates = certificates;
         this.requests = requests; this.invitations = invitations; this.lessons = lessons; this.tickets = tickets;
         this.messages = messages; this.reviews = reviews; this.audits = audits; this.catalog = catalog;
         this.settings = settings; this.core = core; this.matching = matching; this.encoder = encoder;
@@ -182,6 +183,7 @@ public class AdminController {
     @PostMapping("/nguoi-dung/{id}/an-danh")
     String anonymize(@PathVariable Long id, Principal principal, RedirectAttributes ra) {
         Account u = user(id);
+        devices.findByAccount(u).forEach(devices::delete);
         u.setFullName("Người dùng đã xóa"); u.setUsername("deleted-" + u.getId()); u.setLocked(true);
         u.setLockReason("Đã xóa theo yêu cầu");
         parents.findByAccount(u).ifPresent(p -> {

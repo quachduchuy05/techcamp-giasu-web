@@ -9,6 +9,10 @@ import techcamp.giasu.model.*;
 import techcamp.giasu.model.Types.*;
 
 public interface Repos {
+    interface PushDevices extends JpaRepository<PushDevice, Long> {
+        List<PushDevice> findByAccount(Account account);
+        void deleteByEndpoint(String endpoint);
+    }
     interface Accounts extends JpaRepository<Account, Long> {
         Optional<Account> findByUsername(String username);
         List<Account> findByRoleOrderByCreatedAtDesc(Role role);
