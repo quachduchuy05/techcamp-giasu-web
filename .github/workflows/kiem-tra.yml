@@ -16,10 +16,13 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: maven
+      # dùng Maven có sẵn trên máy chạy để không phụ thuộc việc mvnw tải Maven mỗi lần
       - name: Biên dịch và chạy test
         run: |
-          report(){ echo "::error::$(grep -E "ERROR|FAIL|Exception|Caused by|error:" build.log | head -25 | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; }
-          ./mvnw -B test > build.log 2>&1 || { report; tail -40 build.log; exit 1; }
+          mvn -B test > build.log 2>&1 && exit 0
+          echo "::error::$( (grep -E "ERROR|FAIL|Caused by" build.log | head -15; tail -8 build.log) | cut -c1-250 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+          tail -60 build.log
+          exit 1
 
   # Build đúng file sẽ đưa lên Vercel rồi chạy thử với PostgreSQL
   container:
