@@ -8,6 +8,11 @@
   </div>
   <th:block th:replace="~{radar :: scripts}"></th:block>
 </th:block>
+<div class="card tint" th:if="${expired}">
+  <h2>Chưa có gia sư nhận</h2>
+  <p>Đã hết thời gian chờ. Bạn có thể tìm lại, mời trực tiếp gia sư bên dưới, hoặc hủy yêu cầu.</p>
+  <form th:action="@{/ph/yeu-cau/{id}/tim-lai(id=${r.id})}" method="post"><button class="wide">📡 Tìm lại</button></form>
+</div>
 <div class="card tint">
   <div class="top"><span class="tag" th:text="${r.type.label}"></span><span class="tag" th:classappend="${r.status.name() == 'OPEN'} ? 'warn' : (${r.status.name() == 'MATCHED'} ? 'ok-tag' : 'danger')" th:text="${r.status.label}"></span></div>
   <h2 style="margin-top:12px" th:text="${r.subject} + ' ' + ${r.grade}"></h2>

@@ -145,6 +145,14 @@ class GiasuApplicationTests {
 		page("/ph/yeu-cau/" + instant.getId() + "/radar", parent);
 		assertEquals(200, call(post("/gs/radar").param("lat", "21.03").param("lng", "105.79").param("r", "3000"), tutor).getResponse().getStatus());
 		assertEquals(403, call(get("/ph/quet/gia-su"), tutor).getResponse().getStatus());
+		// Quá thời gian chờ: radar báo hết hạn, gia sư không nhận được, phụ huynh bấm tìm lại
+		instant.setSearchAt(LocalDateTime.now().minusMinutes(31));
+		requests.save(instant);
+		assertEquals(true, mvc.perform(get("/ph/yeu-cau/" + instant.getId() + "/radar").with(parent)).andReturn()
+				.getResponse().getContentAsString().contains("EXPIRED"));
+		page("/ph/yeu-cau/" + instant.getId(), parent);
+		assertEquals(true, call(post("/gs/yeu-cau/" + instant.getId() + "/nhan-ngay"), tutor).getFlashMap().get("error") != null);
+		ok(post("/ph/yeu-cau/" + instant.getId() + "/tim-lai"), parent);
 		ok(post("/gs/yeu-cau/" + instant.getId() + "/nhan-ngay"), tutor);
 
 		// Tin nhắn, hỗ trợ
