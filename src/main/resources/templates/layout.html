@@ -9,12 +9,35 @@
 </head>
 <body th:with="tutor=${me != null and me.role.name() == 'TUTOR'}, admin=${me != null and me.role.name() == 'ADMIN'}, parent=${me != null and me.role.name() == 'PARENT'}"
       th:classappend="${landing == true} ? 'landing' : ('tutor-app' + (${admin} ? ' admin-app' : '') + (${parent} ? ' parent-app' : '') + (${me == null} ? ' no-tabs' : ''))">
-<header class="app-bar noprint" th:if="${landing != true and (parent or me == null)}">
+<header class="noprint" th:if="${landing == true}">
   <div class="bar">
-    <a class="back" th:if="${path != '/ph' and path != '/gia-su' and path != '/login'}" th:href="${parent} ? @{/ph} : @{/}" aria-label="Quay lại">←</a>
-    <a class="brand" th:href="@{/}"><img th:src="@{/css/mascot.svg}" alt="" width="42" height="42"><span><b>CoreLink</b><small th:text="${parent} ? 'Phụ huynh' : 'Gia sư 1 kèm 1'"></small></span></a>
-    <a class="bell" th:if="${parent}" th:href="@{/thong-bao}" aria-label="Thông báo">🔔<i th:if="${newNotes > 0}"></i></a>
-    <th:block th:if="${me == null}"><a class="nav-link" th:href="@{/gia-su}">Tìm gia sư</a><a class="nav-link" th:href="@{/login}">Đăng nhập</a><a class="nav-link strong" th:href="@{/dang-ky}">Đăng ký</a></th:block>
+    <a class="logo" th:href="@{/}"><img th:src="@{/css/linko.svg}" alt="" width="40" height="40">CoreLink<i>.</i></a>
+    <nav th:if="${me == null}">
+      <a th:href="@{/gia-su}">Tìm gia sư</a>
+      <a th:href="@{/tro-giup}">Trợ giúp</a>
+      <a th:href="@{/login}">Đăng nhập</a>
+      <a class="cta" th:href="@{/dang-ky}">Đăng ký ngay</a>
+    </nav>
+  </div>
+</header>
+<header class="app-bar noprint" th:if="${parent}">
+  <div class="bar">
+    <a class="back" th:if="${path != '/ph' and path != '/gia-su'}" th:href="@{/ph}" aria-label="Quay lại">←</a>
+    <a class="brand" th:href="@{/}"><img th:src="@{/css/mascot.svg}" alt="" width="42" height="42"><span><b>CoreLink</b><small>Phụ huynh</small></span></a>
+    <a class="bell" th:href="@{/thong-bao}" aria-label="Thông báo">🔔<i th:if="${newNotes > 0}"></i></a>
+  </div>
+</header>
+<header class="app-bar noprint" th:if="${me == null and landing != true}">
+  <div class="bar" th:if="${path == '/login' or path == '/quen-mat-khau'}">
+    <a class="back" th:href="${path == '/login'} ? @{/} : @{/login}" aria-label="Quay lại">←</a>
+  </div>
+  <div class="bar" th:if="${path == '/dang-ky'}">
+    <a class="back" th:href="@{/}" aria-label="Quay lại">←</a><span class="title-center">Tạo tài khoản</span>
+    <img th:src="@{/css/mascot.svg}" alt="" width="36" height="36">
+  </div>
+  <div class="bar" th:if="${path != '/login' and path != '/quen-mat-khau' and path != '/dang-ky'}">
+    <a class="brand" th:href="@{/}"><img th:src="@{/css/mascot.svg}" alt="" width="42" height="42"><span><b>CoreLink</b><small>Tutor</small></span></a>
+    <a class="btn login-pill" th:href="@{/login}">Đăng nhập</a>
   </div>
 </header>
 <nav class="tabs noprint" th:if="${parent}">
@@ -55,23 +78,12 @@
   <a th:href="@{/tin-nhan}" th:classappend="${#strings.startsWith(path, '/tin-nhan')} ? 'on'"><svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 0 0-7 12l-1 4 4-1a8 8 0 1 0 4-15z"/><path d="M8.5 12h.1M12 12h.1M15.5 12h.1"/></svg>Trò chuyện<em th:if="${newMessages > 0}" th:text="${newMessages}"></em></a>
   <a th:href="@{/gs/ho-so}" th:classappend="${#strings.startsWith(path, '/gs/ho-so') or path == '/gs/thu-nhap' or path == '/ho-tro' or path == '/tai-khoan'} ? 'on'"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M5 21c0-4 3-6 7-6s7 2 7 6"/></svg>Hồ sơ</a>
 </nav>
-<header class="noprint" th:if="${landing == true}">
-  <div class="bar">
-    <a class="logo" th:href="@{/}">CoreLink<i>.</i></a>
-    <nav th:if="${me == null}">
-      <a th:href="@{/gia-su}">Tìm gia sư</a>
-      <a th:href="@{/tro-giup}">Trợ giúp</a>
-      <a th:href="@{/login}">Đăng nhập</a>
-      <a class="cta" th:href="@{/dang-ky}">Đăng ký ngay</a>
-    </nav>
-  </div>
-</header>
 <main>
   <div class="alert ok" th:if="${ok}" th:text="${ok}"></div>
   <div class="alert err" th:if="${error}" th:text="${error}"></div>
   <th:block th:replace="${content}"></th:block>
 </main>
-<footer class="noprint" th:if="${me == null}">
+<footer class="noprint" th:if="${me == null and path != '/login' and path != '/dang-ky' and path != '/quen-mat-khau'}">
   <a th:href="@{/phap-ly/dieu-khoan}">Điều khoản</a> ·
   <a th:href="@{/phap-ly/bao-mat}">Bảo mật</a> ·
   <a th:href="@{/phap-ly/thong-tin}">Thông tin pháp lý</a> ·

@@ -105,3 +105,12 @@ document.querySelectorAll('input[type=file][data-preview]').forEach(i => i.addEv
     if (target.nextElementSibling?.classList.contains('avatar')) target.nextElementSibling.hidden = true;
   } else target.textContent = '📷 ' + file.name;
 }));
+
+// Hiện/ẩn mật khẩu
+document.querySelectorAll('[data-eye]').forEach(b => b.addEventListener('click', () => {
+  const input = b.parentElement.querySelector('input');
+  const show = input.type === 'password';
+  input.type = show ? 'text' : 'password';
+  b.textContent = show ? '🙈' : '👁';
+  b.setAttribute('aria-label', show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+}));

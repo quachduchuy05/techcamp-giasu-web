@@ -73,11 +73,11 @@ class GiasuApplicationTests {
 
 		for (String url : new String[]{"/", "/login", "/dang-ky", "/gia-su", "/gia-su?subject=Toán&verified=true",
 				"/gia-su/" + t.getId(), "/gia-su/" + t.getId() + "/danh-thiep", "/qr/ho-so/" + t.getId(), "/tro-giup",
-				"/phap-ly/dieu-khoan", "/qr-login"})
+				"/phap-ly/dieu-khoan", "/qr-login", "/dang-ky?role=TUTOR", "/quen-mat-khau"})
 			page(url, null);
 
 		// Đăng ký
-		ok(post("/dang-ky").param("fullName", "Người Mới").param("username", "0911111111").param("password", "123456")
+		ok(post("/dang-ky").param("fullName", "Người Mới").param("username", "0911 111 111").param("password", "12345678")
 				.param("role", "TUTOR").param("agree", "true"), null);
 
 		// Gia sư đề nghị, phụ huynh chọn
@@ -137,7 +137,7 @@ class GiasuApplicationTests {
 		page("/tin-nhan", tutor);
 		ok(post("/ho-tro").param("type", "DISPUTE").param("subject", "Buổi học").param("content", "Nội dung")
 				.param("lessonId", lesson.getId().toString()).param("changeTutor", "true"), parent);
-		ok(post("/tai-khoan/mat-khau").param("current", "123456").param("next", "123456"), parent);
+		ok(post("/tai-khoan/mat-khau").param("current", "123456").param("next", "12345678"), parent);
 
 		// Hồ sơ, bằng cấp, CCCD của gia sư mới duyệt
 		var bao = user("0900000004").roles("TUTOR");
@@ -193,6 +193,17 @@ class GiasuApplicationTests {
 		assertEquals(403, call(get("/admin/lop"), tutor).getResponse().getStatus());
 		ok(post("/admin/phieu/" + ticket.getId()).param("status", "DONE").param("reply", "Đã xử lý"), admin);
 		ok(post("/admin/thong-bao").param("group", "ALL").param("body", "Bảo trì"), admin);
+
+		// Quên mật khẩu: tạo một phiếu duy nhất, quản trị cấp mật khẩu tạm
+		long before = tickets.count();
+		ok(post("/quen-mat-khau").param("username", "0900000003"), null);
+		ok(post("/quen-mat-khau").param("username", "0900000003"), null);
+		ok(post("/quen-mat-khau").param("username", "0999999999"), null);
+		assertEquals(before + 1, tickets.count());
+		Long third = accounts.findByUsername("0900000003").orElseThrow().getId();
+		String oldHash = accounts.findById(third).orElseThrow().getPassword();
+		ok(post("/admin/nguoi-dung/" + third + "/mat-khau"), admin);
+		assertEquals(false, oldHash.equals(accounts.findById(third).orElseThrow().getPassword()));
 
 		// Khóa tài khoản thì phiên đang mở bị chặn
 		ok(post("/admin/nguoi-dung/" + parentId + "/khoa").param("locked", "true").param("reason", "Thử"), admin);

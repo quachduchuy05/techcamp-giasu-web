@@ -329,7 +329,7 @@ public class SharedController {
     String password(Principal principal, @RequestParam String current, @RequestParam String next, RedirectAttributes ra) {
         Account me = core.me(principal);
         Core.require(encoder.matches(current, me.getPassword()), "Mật khẩu hiện tại không đúng.");
-        Core.require(next.length() >= 6 && next.length() <= 60, "Mật khẩu mới từ 6 đến 60 ký tự.");
+        Core.require(next.length() >= 8 && next.length() <= 60, "Mật khẩu mới từ 8 đến 60 ký tự.");
         me.setPassword(encoder.encode(next));
         ra.addFlashAttribute("ok", "Đã đổi mật khẩu.");
         return "redirect:/tai-khoan";

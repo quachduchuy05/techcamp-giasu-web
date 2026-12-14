@@ -33,7 +33,7 @@ public class SecurityConfig implements WebMvcConfigurer {
     SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         return http
                 .authorizeHttpRequests(a -> a
-                        .requestMatchers("/", "/login", "/dang-ky", "/css/**", "/js/**", "/error", "/gia-su/**", "/phap-ly/**",
+                        .requestMatchers("/", "/login", "/dang-ky", "/quen-mat-khau", "/css/**", "/js/**", "/error", "/gia-su/**", "/phap-ly/**",
                                 "/tro-giup", "/anh/**", "/qr-login/**", "/qr/ho-so/**").permitAll()
                         .requestMatchers("/ph/**").hasRole("PARENT")
                         .requestMatchers("/gs/**").hasRole("TUTOR")
@@ -53,7 +53,7 @@ public class SecurityConfig implements WebMvcConfigurer {
 
     @Bean
     UserDetailsService userDetailsService() {
-        return username -> accounts.findByUsername(username.strip())
+        return username -> accounts.findByUsername(username.replaceAll("\\s", ""))
                 .map(SecurityConfig::toUser)
                 .orElseThrow(() -> new UsernameNotFoundException(username));
     }
