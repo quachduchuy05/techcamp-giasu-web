@@ -53,8 +53,11 @@ public class PublicController {
     }
 
     @GetMapping("/")
-    String home(Principal principal) {
-        if (principal == null) return "home";
+    String home(Principal principal, Model model) {
+        if (principal == null) {
+            model.addAttribute("landing", true);
+            return "home";
+        }
         return switch (core.me(principal).getRole()) {
             case PARENT -> "redirect:/ph";
             case TUTOR -> "redirect:/gs";
