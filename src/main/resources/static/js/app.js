@@ -143,3 +143,18 @@ document.querySelectorAll('input[type=file][accept^="image/"]').forEach(input =>
   } catch { /* không đọc được thì giữ tệp gốc */ }
   buttons.forEach(b => b.disabled = false);
 }));
+
+// Trang quản trị: số liệu đếm tăng dần khi mở trang
+if (document.body.classList.contains('admin-app') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  document.querySelectorAll('.stat b').forEach(el => {
+    const match = el.textContent.trim().match(/^(\d+)(.*)$/);
+    if (!match || match[1] === '0') return;
+    const target = +match[1], suffix = match[2], start = performance.now();
+    const step = now => {
+      const t = Math.min(1, (now - start) / 900);
+      el.textContent = Math.round(target * (1 - (1 - t) ** 3)) + suffix;
+      if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+}
