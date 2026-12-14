@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="map">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <div class="radar-box">
+    <div id="radar-map" style="height:380px"></div>
+    <div class="radar-status" id="radar-status" aria-live="polite">Đang xác định vị trí…</div>
+    <th:block th:if="${mode != 'waiting'}">
+      <div class="radar-tools">
+        <button type="button" id="rescan" title="Quét lại" aria-label="Quét lại">⟳</button>
+        <button type="button" id="locate" title="Về vị trí của tôi" aria-label="Về vị trí của tôi">◎</button>
+        <button type="button" id="pick" title="Chọn vị trí trên bản đồ" aria-label="Chọn vị trí trên bản đồ">✥</button>
+      </div>
+    </th:block>
+  </div>
+</th:block>
+<th:block th:fragment="scripts">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script th:src="@{/js/radar.js}"></script>
+</th:block>
+</body>
+</html>

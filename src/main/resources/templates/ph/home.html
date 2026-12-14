@@ -14,6 +14,7 @@
 </div>
 <form class="search" th:action="@{/gia-su}" method="get"><input name="q" placeholder="Tìm môn, tên gia sư…" aria-label="Tìm gia sư"><button style="margin:0">Tìm</button></form>
 <div class="actions-grid">
+  <a class="tile" th:href="@{/ph/quet}"><i>📡</i><b>Quét quanh đây</b><small>Gia sư đang sẵn sàng</small></a>
   <a class="tile" th:href="@{/ph/yeu-cau/moi(type='ROUTE')}"><i>📚</i><b>Học theo lộ trình</b><small>Lâu dài, có học thử</small></a>
   <a class="tile" th:href="@{/ph/yeu-cau/moi(type='INSTANT')}"><i>⚡</i><b>Học ngay</b><small>Cần gia sư gấp</small></a>
   <a class="tile" th:href="@{/ph/goi-y}"><i>✨</i><b>Gợi ý phù hợp</b><small>Theo hồ sơ của con</small></a>

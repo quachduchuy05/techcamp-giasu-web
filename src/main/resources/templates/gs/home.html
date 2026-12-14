@@ -15,7 +15,7 @@
 <div class="alert err" th:unless="${t.listed}">Hồ sơ: <span th:text="${t.profileStatus.label}"></span>. <a th:href="@{/gs/ho-so}">Hoàn thiện và gửi duyệt</a> để nhận lớp.</div>
 <div class="search">
   <input data-search placeholder="Tìm môn, lớp, khu vực…" aria-label="Tìm lớp">
-  <form th:action="@{/gs/vi-tri}" method="post" data-geo-submit><input type="hidden" name="lat"><input type="hidden" name="lng"><button>◎ Quét lớp GPS</button></form>
+  <a class="btn" th:href="@{/gs/tim-lop}" style="margin:0;white-space:nowrap">◎ Quét lớp GPS</a>
 </div>
 <div class="chips">
   <button type="button" th:each="s : ${subjects}" th:attr="data-chip=${s}" th:text="${s}"></button>

@@ -135,6 +135,11 @@ class GiasuApplicationTests {
 				.param("address", "Số 1").param("fee", "200000").param("tutorRank", "").param("lat", "").param("lng", ""), parent);
 		page("/gs", tutor);
 		var instant = requests.findAll().stream().filter(r -> r.getType() == RequestType.INSTANT).findFirst().orElseThrow();
+		page("/ph/quet", parent);
+		page("/ph/quet/gia-su?lat=21.03&lng=105.79&r=5000", parent);
+		page("/ph/yeu-cau/" + instant.getId() + "/radar", parent);
+		assertEquals(200, call(post("/gs/radar").param("lat", "21.03").param("lng", "105.79").param("r", "3000"), tutor).getResponse().getStatus());
+		assertEquals(403, call(get("/ph/quet/gia-su"), tutor).getResponse().getStatus());
 		ok(post("/gs/yeu-cau/" + instant.getId() + "/nhan-ngay"), tutor);
 
 		// Tin nhắn, hỗ trợ
