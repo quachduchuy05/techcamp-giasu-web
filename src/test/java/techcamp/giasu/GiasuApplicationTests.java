@@ -1,0 +1,202 @@
+package techcamp.giasu;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import techcamp.giasu.model.Types.*;
+import techcamp.giasu.repo.Repos.*;
+
+@SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:test;DB_CLOSE_DELAY=-1", "app.upload-dir=target/test-uploads"})
+@AutoConfigureMockMvc
+class GiasuApplicationTests {
+	@Autowired MockMvc mvc;
+	@Autowired Accounts accounts;
+	@Autowired Tutors tutors;
+	@Autowired Requests requests;
+	@Autowired Invitations invitations;
+	@Autowired Lessons lessons;
+	@Autowired Tickets tickets;
+	@Autowired Certificates certificates;
+	@Autowired Receipts receipts;
+
+	final RequestPostProcessor parent = user("0900000001").roles("PARENT");
+	final RequestPostProcessor tutor = user("0900000002").roles("TUTOR");
+	final RequestPostProcessor other = user("0900000003").roles("TUTOR");
+	final RequestPostProcessor admin = user("admin").authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_ADMIN"),
+			new org.springframework.security.core.authority.SimpleGrantedAuthority("ADM_SUPER"));
+
+	private MvcResult call(AbstractMockHttpServletRequestBuilder<?> req, RequestPostProcessor who) throws Exception {
+		if (who != null) req.with(who);
+		return mvc.perform(req.with(csrf())).andReturn();
+	}
+
+	private void page(String url, RequestPostProcessor who) throws Exception {
+		var req = get(url);
+		if (who != null) req.with(who);
+		var res = mvc.perform(req).andReturn().getResponse();
+		assertEquals(200, res.getStatus(), url + " -> " + res.getRedirectedUrl());
+	}
+
+	/** Gửi form và yêu cầu thành công (chuyển hướng, không có thông báo lỗi). */
+	private String ok(AbstractMockHttpServletRequestBuilder<?> req, RequestPostProcessor who) throws Exception {
+		var res = call(req, who);
+		assertEquals(302, res.getResponse().getStatus(), res.getRequest().getRequestURI());
+		assertEquals(null, res.getFlashMap().get("error"), res.getRequest().getRequestURI());
+		return res.getResponse().getRedirectedUrl();
+	}
+
+	private static String at(LocalDateTime t) { return t.format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm")); }
+
+	private static MockMultipartFile png(String name) {
+		return new MockMultipartFile(name, name + ".png", "image/png", new byte[]{(byte) 0x89, 'P', 'N', 'G', 13, 10});
+	}
+
+	@Test
+	void fullFlow() throws Exception {
+		var t = tutors.findByAccount(accounts.findByUsername("0900000002").orElseThrow()).orElseThrow();
+		var request = requests.findAll().getFirst();
+		Long parentId = accounts.findByUsername("0900000001").orElseThrow().getId();
+		Long tutorAccountId = t.getAccount().getId();
+
+		for (String url : new String[]{"/", "/login", "/dang-ky", "/gia-su", "/gia-su?subject=Toán&verified=true",
+				"/gia-su/" + t.getId(), "/gia-su/" + t.getId() + "/danh-thiep", "/qr/ho-so/" + t.getId(), "/tro-giup",
+				"/phap-ly/dieu-khoan", "/qr-login"})
+			page(url, null);
+
+		// Đăng ký
+		ok(post("/dang-ky").param("fullName", "Người Mới").param("username", "0911111111").param("password", "123456")
+				.param("role", "TUTOR").param("agree", "true"), null);
+
+		// Gia sư đề nghị, phụ huynh chọn
+		page("/gs/tim-lop", tutor);
+		page("/gs", tutor);
+		page("/gs/lop/" + request.getId(), tutor);
+		ok(post("/gs/yeu-cau/" + request.getId() + "/de-nghi").param("commit", "true"), tutor);
+		page("/ph/yeu-cau/" + request.getId(), parent);
+		var invite = invitations.findAll().getFirst();
+		ok(post("/ph/yeu-cau/" + request.getId() + "/tra-loi").param("inviteId", invite.getId().toString()).param("accept", "true"), parent);
+		var lesson = lessons.findAll().getFirst();
+		String base = "/buoi-hoc/" + lesson.getId();
+
+		// Người không liên quan không xem được
+		assertEquals(404, call(get(base), other).getResponse().getStatus());
+		assertEquals(403, call(get("/admin"), parent).getResponse().getStatus());
+		assertEquals(403, call(get("/gs"), parent).getResponse().getStatus());
+
+		// Đổi lịch, điểm danh, báo cáo, xác nhận
+		ok(post(base + "/doi-lich").param("time", at(LocalDateTime.now().plusMinutes(10))), parent);
+		ok(post(base + "/doi-lich/tra-loi").param("accept", "true"), tutor);
+		ok(post(base + "/diem-danh").param("lat", "21.03").param("lng", "105.79"), tutor);
+		ok(post(base + "/diem-danh").param("lat", "21.03").param("lng", "105.79"), tutor);
+		page(base, tutor);
+		page(base, tutor);
+		ok(multipart(base + "/bao-cao").file(png("photo")).param("focus", "Tốt").param("content", "Phương trình").param("comprehension", "Tốt")
+				.param("homework", "Bài 1").param("nextPlan", "Ôn tập"), tutor);
+		ok(post(base + "/xac-nhan-bao-cao"), parent);
+		page(base, parent);
+		page(base + "/anh", parent);
+		page(base + "/anh", tutor);
+		assertEquals(404, call(get(base + "/anh"), other).getResponse().getStatus());
+		for (String tab : new String[]{"next", "live", "wait", "done", "cancelled"}) page("/gs/lich-day?tab=" + tab + "&type=", tutor);
+		ok(post("/ph/danh-gia").param("tutorId", t.getId().toString()).param("stars", "5").param("comment", "Tốt"), parent);
+
+		// Thu nhập & phiếu thu
+		page("/gs/thu-nhap", tutor);
+		String month = java.time.YearMonth.from(lessons.findById(lesson.getId()).orElseThrow().getStartAt()).toString();
+		ok(post("/gs/phieu-thu").param("period", month).param("key", "p:" + parentId + ":Minh An"), tutor);
+		assertEquals(200000, receipts.findAll().getFirst().getAmount());
+
+		// Lịch dạy, học sinh tự thêm, học thử, học ngay
+		ok(post("/gs/hoc-sinh").param("name", "Bé Na").param("contact", "").param("subject", "Toán").param("fee", "150000"), tutor);
+		ok(post("/gs/buoi-hoc").param("who", "p:" + parentId).param("subject", "Toán")
+				.param("startAt", at(LocalDateTime.now().plusDays(3))).param("minutes", "90").param("weeks", "2"), tutor);
+		ok(post("/ph/hoc-thu").param("tutorId", t.getId().toString()).param("subject", "Toán")
+				.param("startAt", at(LocalDateTime.now().plusDays(20))), parent);
+		ok(post("/ph/yeu-cau").param("type", "INSTANT").param("subject", "Toán").param("grade", "THCS").param("area", "Cầu Giấy")
+				.param("address", "Số 1").param("fee", "200000").param("tutorRank", "").param("lat", "").param("lng", ""), parent);
+		page("/gs", tutor);
+		var instant = requests.findAll().stream().filter(r -> r.getType() == RequestType.INSTANT).findFirst().orElseThrow();
+		ok(post("/gs/yeu-cau/" + instant.getId() + "/nhan-ngay"), tutor);
+
+		// Tin nhắn, hỗ trợ
+		ok(post("/tin-nhan/" + tutorAccountId).param("body", "Chào thầy"), parent);
+		page("/tin-nhan/" + parentId, tutor);
+		page("/tin-nhan", tutor);
+		ok(post("/ho-tro").param("type", "DISPUTE").param("subject", "Buổi học").param("content", "Nội dung")
+				.param("lessonId", lesson.getId().toString()).param("changeTutor", "true"), parent);
+		ok(post("/tai-khoan/mat-khau").param("current", "123456").param("next", "123456"), parent);
+
+		// Hồ sơ, bằng cấp, CCCD của gia sư mới duyệt
+		var bao = user("0900000004").roles("TUTOR");
+		ok(multipart("/gs/ho-so").file(png("avatar")).param("fullName", "Phạm Quốc Bảo").param("area", "Thanh Xuân")
+				.param("bio", "x").param("lat", "").param("lng", "").param("subjects", "Hóa học").param("grades", "THPT")
+				.param("fee", "180000").param("experienceYears", "1").param("slots", "T2 Tối"), bao);
+		ok(post("/gs/vi-tri").param("lat", "21.0").param("lng", "105.8"), bao);
+		page("/gs", bao);
+		ok(multipart("/gs/ho-so/cccd").file(png("front")).file(png("back")).file(png("portrait")), bao);
+		ok(multipart("/gs/ho-so/bang-cap").file(png("file")).param("title", "Cử nhân Hóa"), bao);
+		page("/gs/ho-so", bao);
+		var t4 = tutors.findByAccount(accounts.findByUsername("0900000004").orElseThrow()).orElseThrow();
+		String secret = "/tep/" + t4.getIdFront();
+		page(secret, bao);
+		page(secret, admin);
+		assertEquals(404, call(get(secret), parent).getResponse().getStatus());
+		page("/admin/duyet", admin);
+		page("/admin/duyet/gia-su/" + t4.getId(), admin);
+		ok(post("/admin/duyet/gia-su/" + t4.getId() + "/phong-van").param("score", "9"), admin);
+		ok(post("/admin/duyet/gia-su/" + t4.getId()).param("kind", "identity").param("approve", "true"), admin);
+		ok(post("/admin/duyet/gia-su/" + t4.getId()).param("kind", "profile").param("approve", "true"), admin);
+		ok(post("/admin/duyet/bang-cap/" + certificates.findAll().getFirst().getId()).param("approve", "true"), admin);
+
+		var t5 = tutors.findByAccount(accounts.findByUsername("0911111111").orElseThrow()).orElseThrow();
+		var fresh = user("0911111111").roles("TUTOR");
+		ok(multipart("/gs/ho-so/cccd").file(png("front")).file(png("back")).file(png("portrait")), fresh);
+		ok(post("/admin/duyet/gia-su/" + t5.getId() + "/bo-sung").param("reason", "Ảnh mờ"), admin);
+		ok(multipart("/gs/ho-so/cccd").file(png("front")).file(png("back")).file(png("portrait")), fresh);
+		ok(post("/admin/duyet/gia-su/" + t5.getId() + "/phe-duyet"), admin);
+		assertEquals(true, tutors.findById(t5.getId()).orElseThrow().isVerified());
+
+		// Mọi trang còn lại
+		for (String url : new String[]{"/ph", "/ph/ho-so", "/ph/yeu-cau", "/ph/yeu-cau/moi", "/ph/yeu-cau/moi?type=INSTANT",
+				"/ph/goi-y?subject=Toán", "/buoi-hoc", "/buoi-hoc?status=DONE&type=", "/tin-nhan", "/ho-tro", "/thong-bao",
+				"/tai-khoan", "/gia-su/" + t.getId()})
+			page(url, parent);
+		for (String url : new String[]{"/gs", "/gs/tim-lop?r=1000", "/gs/lich-day", "/gs/thu-nhap", "/thong-bao", "/tin-nhan", "/ho-tro", "/tai-khoan"})
+			page(url, tutor);
+		var ticket = tickets.findAll().getFirst();
+		for (String url : new String[]{"/admin", "/admin/nguoi-dung", "/admin/nguoi-dung?role=TUTOR&locked=",
+				"/admin/nguoi-dung/" + parentId, "/admin/nguoi-dung/" + tutorAccountId, "/admin/nguoi-dung/xuat-csv",
+				"/admin/yeu-cau", "/admin/yeu-cau/" + request.getId(), "/admin/buoi-hoc", "/admin/buoi-hoc?late=true",
+				"/admin/buoi-hoc/" + lesson.getId(), "/admin/phieu", "/admin/phieu/" + ticket.getId() + "?chat=true",
+				"/admin/danh-gia", "/admin/danh-muc", "/admin/thong-bao", "/admin/cau-hinh", "/admin/quan-tri-vien",
+				"/admin/nhat-ky"})
+			page(url, admin);
+		for (String url : new String[]{"/admin/duyet?tab=ok", "/admin/duyet?tab=more", "/admin/lop", "/admin/lop?tab=live", "/admin/lop?tab=next",
+				"/admin/lop?tab=done", "/admin/phieu?tab=change", "/admin/phieu?tab=done"})
+			page(url, admin);
+		ok(post("/admin/phieu/" + ticket.getId() + "/nhac"), admin);
+		String replacement = ok(post("/admin/phieu/" + ticket.getId() + "/doi-gia-su"), admin);
+		page(replacement, admin);
+		assertEquals(403, call(get("/admin/lop"), tutor).getResponse().getStatus());
+		ok(post("/admin/phieu/" + ticket.getId()).param("status", "DONE").param("reply", "Đã xử lý"), admin);
+		ok(post("/admin/thong-bao").param("group", "ALL").param("body", "Bảo trì"), admin);
+
+		// Khóa tài khoản thì phiên đang mở bị chặn
+		ok(post("/admin/nguoi-dung/" + parentId + "/khoa").param("locked", "true").param("reason", "Thử"), admin);
+		assertEquals("/login?locked", call(get("/ph"), parent).getResponse().getRedirectedUrl());
+	}
+
+}

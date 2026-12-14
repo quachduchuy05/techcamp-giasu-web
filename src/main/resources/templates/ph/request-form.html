@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Tạo yêu cầu - CoreLink</title></head>
+<body><main>
+<form class="card" th:action="@{/ph/yeu-cau}" method="post">
+  <h1 th:text="${type.label}"></h1>
+  <input type="hidden" name="type" th:value="${type}">
+  <label>Môn học</label><select name="subject" required><option th:each="s : ${subjects}" th:value="${s}" th:text="${s}"></option></select>
+  <label>Cấp học</label><select name="grade" required><option th:each="s : ${grades}" th:value="${s}" th:text="${s}" th:selected="${s == p.grade}"></option></select>
+  <label>Hình thức</label><select name="online"><option value="false">Tại nhà</option><option value="true">Online</option></select>
+  <label>Khu vực</label><select name="area"><option th:each="s : ${areas}" th:value="${s}" th:text="${s}" th:selected="${s == p.area}"></option></select>
+  <label>Địa chỉ học</label><input name="address" th:value="${p.address}" maxlength="250">
+  <input type="hidden" name="lat"><input type="hidden" name="lng">
+  <button type="button" class="ghost" data-geo>📍 Gắn vị trí hiện tại (để gia sư gần bạn tìm thấy)</button>
+  <th:block th:if="${type.name() == 'ROUTE'}">
+    <label>Lịch mong muốn</label><input name="schedule" placeholder="VD: Tối thứ 3, thứ 5" maxlength="200">
+    <label>Buổi đầu tiên</label><input type="datetime-local" name="startAt" required>
+    <label>Học phí mong muốn (đ/buổi)</label><input type="number" name="fee" min="0" step="10000">
+    <p><label style="font-weight:400"><input type="checkbox" name="trial" value="true"> Học thử trước (có phí)</label></p>
+  </th:block>
+  <th:block th:if="${type.name() == 'INSTANT'}">
+    <label>Số người học</label><input type="number" name="studentCount" min="1" max="20" value="1">
+    <label>Hạng gia sư</label><select name="tutorRank"><option value="">Bất kỳ</option><option th:each="x : ${ranks}" th:value="${x}" th:text="${x.label}"></option></select>
+    <label>Học phí (đ/buổi)</label><input type="number" name="fee" min="0" step="10000" required>
+  </th:block>
+  <label>Ghi chú</label><textarea name="note" maxlength="1000"></textarea>
+  <button>Gửi yêu cầu</button>
+</form>
+</main></body></html>

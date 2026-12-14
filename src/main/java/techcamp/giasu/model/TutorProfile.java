@@ -1,0 +1,45 @@
+package techcamp.giasu.model;
+
+import jakarta.persistence.*;
+import java.time.LocalDateTime;
+import lombok.Getter;
+import lombok.Setter;
+import techcamp.giasu.model.Types.*;
+
+@Entity @Getter @Setter
+public class TutorProfile {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    @OneToOne(optional = false) private Account account;
+    @Column(length = 2000) private String bio;
+    private String area;
+    private Double lat;
+    private Double lng;
+    private String subjects;
+    private String grades;
+    private long fee;
+    private int experienceYears;
+    @Column(length = 2000) private String achievements;
+    private String schedule;
+    private String avatar;
+    private String idFront;
+    private String idBack;
+    private String portrait;
+    @Enumerated(EnumType.STRING) private Approval identityStatus = Approval.NONE;
+    @Enumerated(EnumType.STRING) private Approval profileStatus = Approval.NONE;
+    private String rejectReason;
+    private boolean publicOnGoogle;
+    private boolean available;
+    private Boolean acceptTrial;
+    private Integer radiusKm;
+    private String school;
+    private java.time.LocalDateTime committedAt;
+    private Double interviewScore;
+
+    public boolean isTrialAccepted() { return acceptTrial == null || acceptTrial; }
+    public int getRadius() { return radiusKm == null ? 2 : radiusKm; }
+    @Enumerated(EnumType.STRING) private TutorRank tutorRank = TutorRank.STANDARD;
+
+    public boolean isVerified() { return identityStatus == Approval.APPROVED; }
+    public boolean isListed() { return profileStatus == Approval.APPROVED && !account.isLocked(); }
+}

@@ -1,0 +1,611 @@
+package techcamp.giasu.controller;
+
+import java.nio.charset.StandardCharsets;
+import java.security.Principal;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Objects;
+import java.util.stream.Collectors;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Controller;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import techcamp.giasu.model.*;
+import techcamp.giasu.model.Types.*;
+import techcamp.giasu.repo.Repos.*;
+import techcamp.giasu.service.Core;
+import techcamp.giasu.service.Matching;
+
+@Controller
+@RequestMapping("/admin")
+@Transactional
+public class AdminController {
+    private final Accounts accounts;
+    private final Parents parents;
+    private final Tutors tutors;
+    private final Certificates certificates;
+    private final Requests requests;
+    private final Invitations invitations;
+    private final Lessons lessons;
+    private final Tickets tickets;
+    private final Messages messages;
+    private final Reviews reviews;
+    private final AuditLogs audits;
+    private final Catalog catalog;
+    private final Settings settings;
+    private final Core core;
+    private final Matching matching;
+    private final PasswordEncoder encoder;
+
+    public AdminController(Accounts accounts, Parents parents, Tutors tutors, Certificates certificates, Requests requests,
+                           Invitations invitations, Lessons lessons, Tickets tickets, Messages messages, Reviews reviews,
+                           AuditLogs audits, Catalog catalog, Settings settings, Core core, Matching matching,
+                           PasswordEncoder encoder) {
+        this.accounts = accounts; this.parents = parents; this.tutors = tutors; this.certificates = certificates;
+        this.requests = requests; this.invitations = invitations; this.lessons = lessons; this.tickets = tickets;
+        this.messages = messages; this.reviews = reviews; this.audits = audits; this.catalog = catalog;
+        this.settings = settings; this.core = core; this.matching = matching; this.encoder = encoder;
+    }
+
+    public record Stat(String label, Object value) {}
+
+    public record TutorStat(TutorProfile tutor, long done, long cancelled, double rating) {}
+
+    @GetMapping
+    String dashboard(Model model) {
+        List<TutorRequest> all = requests.findAll();
+        long matched = all.stream().filter(r -> r.getStatus() == RequestStatus.MATCHED).count();
+        var week = LocalDateTime.now().minusDays(7);
+        model.addAttribute("stats", List.of(
+                new Stat("Phụ huynh", accounts.findByRoleOrderByCreatedAtDesc(Role.PARENT).size()),
+                new Stat("Gia sư", accounts.findByRoleOrderByCreatedAtDesc(Role.TUTOR).size()),
+                new Stat("Người dùng mới (7 ngày)", accounts.findAll().stream()
+                        .filter(a -> a.getRole() != Role.ADMIN && a.getCreatedAt().isAfter(week)).count()),
+                new Stat("Hồ sơ chờ duyệt", tutors.findAll().stream().filter(t -> t.getProfileStatus() == Approval.PENDING).count()),
+                new Stat("Yêu cầu đang mở", all.stream().filter(r -> r.getStatus() == RequestStatus.OPEN).count()),
+                new Stat("Tỷ lệ ghép thành công", all.isEmpty() ? "-" : (matched * 100 / all.size()) + "%"),
+                new Stat("Buổi học", lessons.count()),
+                new Stat("Phiếu chưa xử lý", tickets.findAll().stream().filter(t -> t.getStatus() != TicketStatus.DONE).count())));
+        model.addAttribute("cancelReasons", all.stream().filter(r -> r.getStatus() == RequestStatus.CANCELLED)
+                .collect(Collectors.groupingBy(TutorRequest::getCancelReason, Collectors.counting())).entrySet());
+        var lessonList = lessons.findAll();
+        model.addAttribute("quality", tutors.findAll().stream().map(t -> new TutorStat(t,
+                lessonList.stream().filter(l -> l.getTutor().getId().equals(t.getId()) && l.getStatus() == LessonStatus.DONE).count(),
+                lessonList.stream().filter(l -> l.getTutor().getId().equals(t.getId()) && l.getStatus() == LessonStatus.CANCELLED).count(),
+                reviews.findByTutorAndHiddenFalseOrderByCreatedAtDesc(t).stream().mapToInt(Review::getStars).average().orElse(0))).toList());
+        return "admin/dashboard";
+    }
+
+    /** Xuất CSV (mở được bằng Excel). */
+    @GetMapping("/nguoi-dung/xuat-csv")
+    ResponseEntity<byte[]> export(Principal principal) {
+        var out = new StringBuilder("﻿Họ tên,Vai trò,Ngày tạo,Trạng thái\n");
+        accounts.findAll().stream().filter(a -> a.getRole() != Role.ADMIN).forEach(a -> out.append(csv(a.getFullName())).append(',')
+                .append(a.getRole().getLabel()).append(',').append(a.getCreatedAt().toLocalDate()).append(',')
+                .append(a.isLocked() ? "Bị khóa" : "Hoạt động").append('\n'));
+        core.audit(principal, "Xuất danh sách người dùng");
+        return ResponseEntity.ok().header("Content-Type", "text/csv; charset=UTF-8")
+                .header("Content-Disposition", "attachment; filename=nguoi-dung.csv")
+                .body(out.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Chặn công thức Excel chèn qua tên người dùng. */
+    private static String csv(String s) {
+        if (s.matches("(?s)^[=+\\-@\\t\\r].*")) s = "'" + s;
+        return "\"" + s.replace("\"", "\"\"") + "\"";
+    }
+
+    // ----- Người dùng -----
+
+    @GetMapping("/nguoi-dung")
+    String users(@RequestParam(defaultValue = "PARENT") Role role, @RequestParam(defaultValue = "") String q,
+                 @RequestParam(required = false) Boolean locked, Model model) {
+        Core.own(role != Role.ADMIN);
+        String key = q.strip().toLowerCase();
+        model.addAttribute("users", accounts.findByRoleOrderByCreatedAtDesc(role).stream()
+                .filter(a -> key.isEmpty() || (a.getFullName() + " " + a.getUsername()).toLowerCase().contains(key))
+                .filter(a -> locked == null || a.isLocked() == locked).toList());
+        model.addAttribute("role", role);
+        model.addAttribute("q", q);
+        model.addAttribute("locked", locked);
+        return "admin/users";
+    }
+
+    private Account user(Long id) {
+        return accounts.findById(id).filter(a -> a.getRole() != Role.ADMIN).orElseThrow(Core::notFound);
+    }
+
+    @GetMapping("/nguoi-dung/{id}")
+    String userDetail(@PathVariable Long id, Model model, Principal principal) {
+        Account u = user(id);
+        model.addAttribute("u", u);
+        model.addAttribute("parent", parents.findByAccount(u).orElse(null));
+        TutorProfile t = tutors.findByAccount(u).orElse(null);
+        model.addAttribute("tutor", t);
+        model.addAttribute("lessons", t != null ? lessons.findByTutorOrderByStartAtDesc(t) : lessons.findByParentOrderByStartAtDesc(u));
+        model.addAttribute("ranks", TutorRank.values());
+        core.audit(principal, "Xem hồ sơ người dùng #" + id);
+        return "admin/user";
+    }
+
+    @PostMapping("/nguoi-dung/{id}/khoa")
+    String lock(@PathVariable Long id, @RequestParam boolean locked, @RequestParam(defaultValue = "") String reason, Principal principal) {
+        Account u = user(id);
+        Core.require(!locked || !reason.isBlank(), "Vui lòng ghi lý do khóa.");
+        u.setLocked(locked);
+        u.setLockReason(locked ? Core.text(reason, 250) : null);
+        core.audit(principal, (locked ? "Khóa" : "Mở khóa") + " tài khoản #" + id + " " + reason);
+        return "redirect:/admin/nguoi-dung/" + id;
+    }
+
+    @PostMapping("/nguoi-dung/{id}/canh-cao")
+    String warn(@PathVariable Long id, @RequestParam String reason, Principal principal) {
+        Account u = user(id);
+        Core.require(!reason.isBlank(), "Vui lòng ghi lý do.");
+        u.setWarnings(u.getWarnings() + 1);
+        core.notify(u, "Cảnh cáo vi phạm: " + reason, "/ho-tro");
+        core.audit(principal, "Cảnh cáo tài khoản #" + id + ": " + reason);
+        return "redirect:/admin/nguoi-dung/" + id;
+    }
+
+    @PostMapping("/nguoi-dung/{id}/hang")
+    String rank(@PathVariable Long id, @RequestParam TutorRank tutorRank, Principal principal) {
+        TutorProfile t = tutors.findByAccount(user(id)).orElseThrow(Core::notFound);
+        t.setTutorRank(tutorRank);
+        core.audit(principal, "Đổi hạng gia sư #" + id + " thành " + tutorRank.getLabel());
+        return "redirect:/admin/nguoi-dung/" + id;
+    }
+
+    /** Xóa dữ liệu cá nhân nhưng giữ bản ghi buổi học (ẩn danh). */
+    @PostMapping("/nguoi-dung/{id}/an-danh")
+    String anonymize(@PathVariable Long id, Principal principal, RedirectAttributes ra) {
+        Account u = user(id);
+        u.setFullName("Người dùng đã xóa"); u.setUsername("deleted-" + u.getId()); u.setLocked(true);
+        u.setLockReason("Đã xóa theo yêu cầu");
+        parents.findByAccount(u).ifPresent(p -> {
+            p.setStudentName(""); p.setAddress(""); p.setSchool(""); p.setGoal("");
+        });
+        lessons.findByParentOrderByStartAtDesc(u).stream().filter(l -> l.getReportPhoto() != null).forEach(l -> {
+            deleteFile(l.getReportPhoto(), true); l.setReportPhoto(null);
+        });
+        tutors.findByAccount(u).ifPresent(t -> {
+            var files = new ArrayList<>(Arrays.asList(t.getIdFront(), t.getIdBack(), t.getPortrait()));
+            certificates.findByTutor(t).forEach(c -> { files.add(c.getFile()); certificates.delete(c); });
+            files.stream().filter(Objects::nonNull).forEach(f -> deleteFile(f, true));
+            if (t.getAvatar() != null) deleteFile(t.getAvatar(), false);
+            t.setBio(""); t.setAchievements(""); t.setAvatar(null); t.setIdFront(null); t.setIdBack(null); t.setPortrait(null);
+            t.setLat(null); t.setLng(null); t.setProfileStatus(Approval.NONE); t.setIdentityStatus(Approval.NONE);
+        });
+        core.audit(principal, "Xóa dữ liệu cá nhân tài khoản #" + id);
+        ra.addFlashAttribute("ok", "Đã xóa dữ liệu cá nhân.");
+        return "redirect:/admin/nguoi-dung/" + id;
+    }
+
+    private void deleteFile(String name, boolean isPrivate) {
+        try { java.nio.file.Files.delete(core.file(name, isPrivate)); }
+        catch (java.io.IOException | ResponseStatusException ignored) { }
+    }
+
+    // ----- Duyệt & xác minh -----
+
+    public record Applicant(TutorProfile t, boolean hasCertificate, String state) {}
+
+    /** wait: còn mục chờ duyệt; more: bị trả lại; ok: đã xác minh. */
+    private String state(TutorProfile t, boolean pendingCertificate) {
+        if (t.getProfileStatus() == Approval.PENDING || t.getIdentityStatus() == Approval.PENDING || pendingCertificate) return "wait";
+        if (t.getProfileStatus() == Approval.REJECTED || t.getIdentityStatus() == Approval.REJECTED) return "more";
+        return t.getProfileStatus() == Approval.APPROVED && t.isVerified() ? "ok" : "";
+    }
+
+    @GetMapping("/duyet")
+    String review(@RequestParam(defaultValue = "wait") String tab, Model model) {
+        var certs = certificates.findAll();
+        List<Applicant> all = tutors.findAll().stream().map(t -> {
+            var own = certs.stream().filter(c -> c.getTutor().getId().equals(t.getId())).toList();
+            return new Applicant(t, own.stream().anyMatch(c -> c.getStatus() == Approval.APPROVED),
+                    state(t, own.stream().anyMatch(c -> c.getStatus() == Approval.PENDING)));
+        }).toList();
+        model.addAttribute("list", all.stream().filter(a -> a.state().equals(tab)).toList());
+        model.addAttribute("waiting", all.stream().filter(a -> a.state().equals("wait")).count());
+        model.addAttribute("ongoing", lessons.findAll().stream().filter(l -> l.getStatus() == LessonStatus.ONGOING).count());
+        model.addAttribute("openTickets", tickets.findAll().stream().filter(x -> x.getStatus() != TicketStatus.DONE).count());
+        model.addAttribute("tab", tab);
+        return "admin/review";
+    }
+
+    @GetMapping("/duyet/gia-su/{id}")
+    String reviewDetail(@PathVariable Long id, Model model, Principal principal) {
+        TutorProfile t = tutors.findById(id).orElseThrow(Core::notFound);
+        var certs = certificates.findByTutor(t);
+        model.addAttribute("x", t);
+        model.addAttribute("certs", certs);
+        model.addAttribute("state", state(t, certs.stream().anyMatch(c -> c.getStatus() == Approval.PENDING)));
+        model.addAttribute("phone", t.getAccount().getUsername().replaceAll("(?<=^.{3}).(?=.{4})", "*"));
+        model.addAttribute("heading", "Thẩm định hồ sơ");
+        model.addAttribute("back", "/admin/duyet");
+        model.addAttribute("hideTabs", true);
+        core.audit(principal, "Xem hồ sơ thẩm định #" + id);
+        return "admin/review-detail";
+    }
+
+    /** Duyệt một lần mọi mục đang chờ (hồ sơ giảng dạy và danh tính). Bằng cấp duyệt riêng từng tấm. */
+    @PostMapping("/duyet/gia-su/{id}/phe-duyet")
+    String approveAll(@PathVariable Long id, Principal principal, RedirectAttributes ra) {
+        TutorProfile t = tutors.findById(id).orElseThrow(Core::notFound);
+        Core.require(t.getProfileStatus() == Approval.PENDING || t.getIdentityStatus() == Approval.PENDING, "Không có mục nào chờ duyệt.");
+        if (t.getProfileStatus() == Approval.PENDING) t.setProfileStatus(Approval.APPROVED);
+        if (t.getIdentityStatus() == Approval.PENDING) t.setIdentityStatus(Approval.APPROVED);
+        t.setRejectReason(null);
+        core.notify(t.getAccount(), t.isVerified() ? "Hồ sơ đã được duyệt và gắn tích xanh." : "Hồ sơ đã được duyệt.", "/gs/ho-so");
+        core.audit(principal, "Phê duyệt gia sư #" + t.getAccount().getId());
+        ra.addFlashAttribute("ok", "Đã phê duyệt.");
+        return "redirect:/admin/duyet/gia-su/" + id;
+    }
+
+    @PostMapping("/duyet/gia-su/{id}/bo-sung")
+    String askMore(@PathVariable Long id, @RequestParam String reason, Principal principal, RedirectAttributes ra) {
+        TutorProfile t = tutors.findById(id).orElseThrow(Core::notFound);
+        Core.require(!reason.isBlank(), "Vui lòng ghi rõ cần bổ sung gì.");
+        Core.require(t.getProfileStatus() == Approval.PENDING || t.getIdentityStatus() == Approval.PENDING, "Không có mục nào chờ duyệt.");
+        if (t.getProfileStatus() == Approval.PENDING) t.setProfileStatus(Approval.REJECTED);
+        if (t.getIdentityStatus() == Approval.PENDING) t.setIdentityStatus(Approval.REJECTED);
+        t.setRejectReason(Core.text(reason, 250));
+        core.notify(t.getAccount(), "Hồ sơ cần bổ sung: " + reason, "/gs/ho-so");
+        core.audit(principal, "Yêu cầu bổ sung hồ sơ gia sư #" + t.getAccount().getId() + ": " + reason);
+        ra.addFlashAttribute("ok", "Đã gửi yêu cầu bổ sung.");
+        return "redirect:/admin/duyet/gia-su/" + id;
+    }
+
+    @PostMapping("/duyet/gia-su/{id}/phong-van")
+    String interview(@PathVariable Long id, @RequestParam double score, Principal principal) {
+        Core.require(score >= 0 && score <= 10, "Điểm từ 0 đến 10.");
+        tutors.findById(id).orElseThrow(Core::notFound).setInterviewScore(score);
+        core.audit(principal, "Chấm phỏng vấn hồ sơ #" + id + ": " + score);
+        return "redirect:/admin/duyet/gia-su/" + id;
+    }
+
+    @PostMapping("/duyet/gia-su/{id}")
+    String decide(@PathVariable Long id, @RequestParam String kind, @RequestParam boolean approve,
+                  @RequestParam(defaultValue = "") String reason, Principal principal) {
+        TutorProfile t = tutors.findById(id).orElseThrow(Core::notFound);
+        Core.require(approve || !reason.isBlank(), "Từ chối phải ghi lý do.");
+        Approval result = approve ? Approval.APPROVED : Approval.REJECTED;
+        boolean identity = "identity".equals(kind);
+        Core.require((identity ? t.getIdentityStatus() : t.getProfileStatus()) == Approval.PENDING, "Mục này không còn chờ duyệt.");
+        if (identity) t.setIdentityStatus(result); else t.setProfileStatus(result);
+        t.setRejectReason(approve ? null : Core.text(reason, 250));
+        String what = identity ? "Xác minh danh tính" : "Hồ sơ giảng dạy";
+        core.notify(t.getAccount(), what + (approve ? " đã được duyệt." : " bị từ chối: " + reason), "/gs/ho-so");
+        core.audit(principal, what + " gia sư #" + t.getAccount().getId() + ": " + result.getLabel() + " " + reason);
+        return "redirect:/admin/duyet/gia-su/" + id;
+    }
+
+    @PostMapping("/duyet/bang-cap/{id}")
+    String decideCert(@PathVariable Long id, @RequestParam boolean approve, @RequestParam(defaultValue = "") String reason, Principal principal) {
+        Certificate c = certificates.findById(id).orElseThrow(Core::notFound);
+        Core.require(approve || !reason.isBlank(), "Từ chối phải ghi lý do.");
+        c.setStatus(approve ? Approval.APPROVED : Approval.REJECTED);
+        c.setNote(approve ? null : Core.text(reason, 250));
+        core.notify(c.getTutor().getAccount(), "Bằng cấp \"" + c.getTitle() + "\" " + (approve ? "đã được duyệt." : "bị từ chối: " + reason), "/gs/ho-so");
+        core.audit(principal, "Duyệt bằng cấp #" + id + ": " + c.getStatus().getLabel());
+        return "redirect:/admin/duyet/gia-su/" + c.getTutor().getId();
+    }
+
+    // ----- Yêu cầu & ghép -----
+
+    @GetMapping("/yeu-cau")
+    String requestList(@RequestParam(required = false) RequestStatus status, Model model) {
+        model.addAttribute("requests", requests.findAll().stream()
+                .filter(r -> status == null || r.getStatus() == status)
+                .sorted(Comparator.comparing(TutorRequest::getCreatedAt).reversed()).toList());
+        model.addAttribute("status", status);
+        model.addAttribute("statuses", RequestStatus.values());
+        model.addAttribute("instantLimit", LocalDateTime.now().minusMinutes(core.number("INSTANT_WAIT_MINUTES", 30)));
+        model.addAttribute("routeLimit", LocalDateTime.now().minusDays(2));
+        return "admin/requests";
+    }
+
+    @GetMapping("/yeu-cau/{id}")
+    String requestDetail(@PathVariable Long id, Model model) {
+        TutorRequest r = requests.findById(id).orElseThrow(Core::notFound);
+        model.addAttribute("r", r);
+        model.addAttribute("invites", invitations.findByRequest(r));
+        model.addAttribute("suggested", matching.suggest(r.getSubject(), r.getGrade(), r.getArea(), r.getFee()));
+        return "admin/request";
+    }
+
+    @PostMapping("/yeu-cau/{id}/moi")
+    String manualInvite(@PathVariable Long id, @RequestParam Long tutorId, Principal principal, RedirectAttributes ra) {
+        matching.invite(requests.findById(id).orElseThrow(Core::notFound), tutors.findById(tutorId).orElseThrow(Core::notFound), false);
+        core.audit(principal, "Mời thủ công gia sư hồ sơ #" + tutorId + " cho yêu cầu #" + id);
+        ra.addFlashAttribute("ok", "Đã gửi lời mời cho gia sư.");
+        return "redirect:/admin/yeu-cau/" + id;
+    }
+
+    // ----- Buổi học -----
+
+    @GetMapping("/buoi-hoc")
+    String lessonList(@RequestParam(required = false) LessonStatus status,
+                      @RequestParam(defaultValue = "false") boolean late, Model model) {
+        var limit = LocalDateTime.now().minusHours(core.number("REPORT_DEADLINE_HOURS", 24));
+        model.addAttribute("lessons", lessons.findAllByOrderByStartAtDesc().stream()
+                .filter(l -> status == null || l.getStatus() == status)
+                .filter(l -> !late || (l.getStatus() == LessonStatus.DONE && l.getReportedAt() == null
+                        && l.getCheckOutAt() != null && l.getCheckOutAt().isBefore(limit))).toList());
+        model.addAttribute("status", status);
+        model.addAttribute("late", late);
+        model.addAttribute("statuses", LessonStatus.values());
+        return "admin/lessons";
+    }
+
+    @GetMapping("/buoi-hoc/{id}")
+    String lesson(@PathVariable Long id, Model model) {
+        model.addAttribute("l", lessons.findById(id).orElseThrow(Core::notFound));
+        model.addAttribute("statuses", LessonStatus.values());
+        return "admin/lesson";
+    }
+
+    @PostMapping("/buoi-hoc/{id}/trang-thai")
+    String adjust(@PathVariable Long id, @RequestParam LessonStatus status, @RequestParam String reason, Principal principal) {
+        Lesson l = lessons.findById(id).orElseThrow(Core::notFound);
+        Core.require(!reason.isBlank(), "Bắt buộc ghi lý do.");
+        core.audit(principal, "Đổi buổi học #" + id + " từ " + l.getStatus().getLabel() + " sang " + status.getLabel() + ": " + reason);
+        l.setStatus(status);
+        l.setAdminNote(Core.text("Quản trị điều chỉnh: " + reason, 250));
+        core.notify(l.getTutor().getAccount(), "Buổi học đã được điều chỉnh: " + status.getLabel(), "/buoi-hoc/" + id);
+        if (l.getParent() != null) core.notify(l.getParent(), "Buổi học đã được điều chỉnh: " + status.getLabel(), "/buoi-hoc/" + id);
+        return "redirect:/admin/buoi-hoc/" + id;
+    }
+
+    @PostMapping("/buoi-hoc/{id}/nhac")
+    String remind(@PathVariable Long id, Principal principal, RedirectAttributes ra) {
+        Lesson l = lessons.findById(id).orElseThrow(Core::notFound);
+        core.notify(l.getTutor().getAccount(), "Bạn chưa nộp báo cáo buổi học ngày " + l.getStartAt().toLocalDate(), "/buoi-hoc/" + id);
+        core.audit(principal, "Nhắc nộp báo cáo buổi #" + id);
+        ra.addFlashAttribute("ok", "Đã gửi nhắc.");
+        return "redirect:/admin/buoi-hoc?late=true";
+    }
+
+    // ----- Quản lý lớp học -----
+
+    public record OpenClass(TutorRequest r, String school, boolean urgent, long nearby) {}
+
+    public record LiveClass(Lesson l, long number, Double meters, boolean valid) {}
+
+    @GetMapping("/lop")
+    String classes(@RequestParam(defaultValue = "match") String tab, Model model) {
+        var instantLimit = LocalDateTime.now().minusMinutes(core.number("INSTANT_WAIT_MINUTES", 30));
+        var routeLimit = LocalDateTime.now().minusDays(2);
+        double radius = core.number("CHECKIN_RADIUS_M", 100);
+        List<TutorRequest> open = requests.findByStatusOrderByCreatedAtDesc(RequestStatus.OPEN);
+        List<Lesson> all = lessons.findAllByOrderByStartAtDesc();
+        model.addAttribute("open", open.stream().map(r -> new OpenClass(r,
+                        parents.findByAccount(r.getParent()).map(ParentProfile::getSchool).orElse(null),
+                        r.getType() == RequestType.INSTANT || r.getCreatedAt().isBefore(r.getType() == RequestType.INSTANT ? instantLimit : routeLimit),
+                        matching.suggest(r.getSubject(), r.getGrade(), r.getArea(), r.getFee()).stream()
+                                .filter(t -> t.isVerified() && near(t, r)).count()))
+                .sorted(Comparator.comparing((OpenClass c) -> !c.urgent())).toList());
+        LessonStatus wanted = "done".equals(tab) ? LessonStatus.DONE : "next".equals(tab) ? LessonStatus.UPCOMING : LessonStatus.ONGOING;
+        model.addAttribute("live", "match".equals(tab) ? List.of() : all.stream().filter(l -> l.getStatus() == wanted).map(l -> {
+            Double km = Matching.km(l.getLat(), l.getLng(), l.getCheckInLat(), l.getCheckInLng());
+            long number = all.stream().filter(x -> x.getStatus() != LessonStatus.CANCELLED && x.getTutor().getId().equals(l.getTutor().getId())
+                    && Objects.equals(x.getStudentName(), l.getStudentName()) && !x.getStartAt().isAfter(l.getStartAt())).count();
+            return new LiveClass(l, number, km == null ? null : (double) Math.round(km * 1000), km != null && km * 1000 <= radius);
+        }).toList());
+        model.addAttribute("openCount", open.size());
+        model.addAttribute("ongoingCount", all.stream().filter(l -> l.getStatus() == LessonStatus.ONGOING).count());
+        model.addAttribute("tab", tab);
+        return "admin/classes";
+    }
+
+    private static boolean near(TutorProfile t, TutorRequest r) {
+        Double km = Matching.km(t.getLat(), t.getLng(), r.getLat(), r.getLng());
+        return km != null && km <= 2;
+    }
+
+    // ----- Khiếu nại, vi phạm, hỗ trợ -----
+
+    public record Case(Ticket x, Account tutor) {}
+
+    private Account tutorOf(Ticket x) {
+        if (x.getLesson() != null) return x.getLesson().getTutor().getAccount();
+        if (x.getTarget() != null && x.getTarget().getRole() == Role.TUTOR) return x.getTarget();
+        return x.getAuthor().getRole() == Role.TUTOR ? x.getAuthor() : null;
+    }
+
+    @GetMapping("/phieu")
+    String ticketList(@RequestParam(defaultValue = "wait") String tab, Model model) {
+        var all = tickets.findAllByOrderByCreatedAtDesc();
+        var week = LocalDateTime.now().minusDays(7);
+        model.addAttribute("cases", all.stream().filter(x -> switch (tab) {
+            case "change" -> Boolean.TRUE.equals(x.getChangeTutor()) && x.getStatus() != TicketStatus.DONE;
+            case "done" -> x.getStatus() == TicketStatus.DONE;
+            default -> x.getStatus() != TicketStatus.DONE;
+        }).map(x -> new Case(x, tutorOf(x))).toList());
+        model.addAttribute("waiting", all.stream().filter(x -> x.getStatus() != TicketStatus.DONE).count());
+        model.addAttribute("solved", all.stream().filter(x -> x.getResolvedAt() != null && x.getResolvedAt().isAfter(week)).count());
+        model.addAttribute("tab", tab);
+        return "admin/tickets";
+    }
+
+    @PostMapping("/phieu/{id}/nhac")
+    String remindTutor(@PathVariable Long id, Principal principal, RedirectAttributes ra) {
+        Ticket x = tickets.findById(id).orElseThrow(Core::notFound);
+        Account tutor = tutorOf(x);
+        Core.require(tutor != null && x.getStatus() != TicketStatus.DONE, "Phiếu này không có gia sư để nhắc.");
+        core.notify(tutor, "Nhắc nhở từ quản trị: có phản ánh \"" + x.getSubject() + "\". Vui lòng đúng giờ và đúng cam kết.",
+                x.getLesson() != null ? "/buoi-hoc/" + x.getLesson().getId() : "/ho-tro");
+        x.setStatus(TicketStatus.PROCESSING); x.setHandler(core.me(principal));
+        core.audit(principal, "Nhắc nhở gia sư theo phiếu #" + id);
+        ra.addFlashAttribute("ok", "Đã gửi nhắc nhở cho gia sư.");
+        return "redirect:/admin/phieu";
+    }
+
+    /** Mở yêu cầu mới thay mặt phụ huynh để điều phối gia sư khác. */
+    @PostMapping("/phieu/{id}/doi-gia-su")
+    String replaceTutor(@PathVariable Long id, Principal principal) {
+        Ticket x = tickets.findById(id).orElseThrow(Core::notFound);
+        Lesson l = x.getLesson();
+        Core.require(l != null && l.getParent() != null, "Phiếu này không gắn với buổi học của phụ huynh trong ứng dụng.");
+        if (x.getReplacementId() != null) return "redirect:/admin/yeu-cau/" + x.getReplacementId();
+        var p = parents.findByAccount(l.getParent()).orElse(null);
+        String[] subject = l.getSubject().split(" - ", 2);
+        TutorRequest r = new TutorRequest();
+        r.setParent(l.getParent()); r.setType(RequestType.ROUTE); r.setSubject(subject[0]);
+        r.setGrade(subject.length > 1 ? subject[1] : p != null && p.getGrade() != null ? p.getGrade() : "");
+        r.setArea(p != null ? p.getArea() : null); r.setAddress(l.getLocation()); r.setLat(l.getLat()); r.setLng(l.getLng());
+        r.setFee(l.getFee()); r.setNote("Đổi gia sư theo phiếu hỗ trợ #" + id);
+        requests.save(r);
+        x.setReplacementId(r.getId()); x.setStatus(TicketStatus.PROCESSING); x.setHandler(core.me(principal));
+        core.notify(l.getParent(), "Chúng tôi đã mở yêu cầu tìm gia sư mới cho bạn.", "/ph/yeu-cau/" + r.getId());
+        core.audit(principal, "Mở yêu cầu đổi gia sư theo phiếu #" + id);
+        return "redirect:/admin/yeu-cau/" + r.getId();
+    }
+
+    @GetMapping("/phieu/{id}")
+    String ticket(@PathVariable Long id, @RequestParam(defaultValue = "false") boolean chat, Principal principal, Model model) {
+        Ticket t = tickets.findById(id).orElseThrow(Core::notFound);
+        model.addAttribute("x", t);
+        model.addAttribute("statuses", TicketStatus.values());
+        if (chat && t.getTarget() != null) {
+            Core.require(t.getType() == TicketType.DISPUTE || t.getType() == TicketType.VIOLATION,
+                    "Chỉ xem tin nhắn khi có khiếu nại hoặc báo cáo vi phạm.");
+            core.audit(principal, "Xem tin nhắn theo phiếu #" + id);
+            model.addAttribute("history", messages.between(t.getAuthor(), t.getTarget()));
+        }
+        return "admin/ticket";
+    }
+
+    @PostMapping("/phieu/{id}")
+    String handle(@PathVariable Long id, @RequestParam TicketStatus status, @RequestParam String reply, Principal principal) {
+        Ticket t = tickets.findById(id).orElseThrow(Core::notFound);
+        t.setStatus(status); t.setReply(Core.text(reply, 2000)); t.setHandler(core.me(principal));
+        t.setResolvedAt(status == TicketStatus.DONE ? LocalDateTime.now() : null);
+        core.notify(t.getAuthor(), "Phiếu \"" + t.getSubject() + "\": " + status.getLabel(), "/ho-tro");
+        core.audit(principal, "Xử lý phiếu #" + id + ": " + status.getLabel());
+        return "redirect:/admin/phieu/" + id;
+    }
+
+    // ----- Đánh giá -----
+
+    @GetMapping("/danh-gia")
+    String reviewList(Model model) {
+        model.addAttribute("reviews", reviews.findAllByOrderByCreatedAtDesc());
+        return "admin/reviews";
+    }
+
+    @PostMapping("/danh-gia/{id}")
+    String hide(@PathVariable Long id, @RequestParam boolean hidden, Principal principal) {
+        reviews.findById(id).orElseThrow(Core::notFound).setHidden(hidden);
+        core.audit(principal, (hidden ? "Ẩn" : "Hiện") + " đánh giá #" + id);
+        return "redirect:/admin/danh-gia";
+    }
+
+    // ----- Danh mục, thông báo, cấu hình -----
+
+    @GetMapping("/danh-muc")
+    String catalogPage(Model model) {
+        model.addAttribute("types", CatalogType.values());
+        model.addAttribute("items", catalog.findAll(Sort.by("id")));
+        return "admin/catalog";
+    }
+
+    @PostMapping("/danh-muc")
+    String addItem(@RequestParam CatalogType type, @RequestParam String name, Principal principal) {
+        String value = Core.text(name, 80);
+        Core.require(!value.isEmpty() && !value.contains(","), "Tên không được trống hoặc chứa dấu phẩy.");
+        Core.require(!core.names(type).contains(value), "Mục này đã có.");
+        CatalogItem c = new CatalogItem();
+        c.setType(type); c.setName(value);
+        catalog.save(c);
+        core.audit(principal, "Thêm danh mục " + type.getLabel() + ": " + value);
+        return "redirect:/admin/danh-muc";
+    }
+
+    @PostMapping("/danh-muc/{id}/xoa")
+    String removeItem(@PathVariable Long id, Principal principal) {
+        CatalogItem c = catalog.findById(id).orElseThrow(Core::notFound);
+        core.audit(principal, "Xóa danh mục " + c.getName());
+        catalog.delete(c);
+        return "redirect:/admin/danh-muc";
+    }
+
+    @GetMapping("/thong-bao")
+    String broadcastForm() { return "admin/broadcast"; }
+
+    @PostMapping("/thong-bao")
+    String broadcast(@RequestParam String group, @RequestParam String body, Principal principal, RedirectAttributes ra) {
+        Core.require(!body.isBlank(), "Nhập nội dung.");
+        List<Account> to = accounts.findAll().stream()
+                .filter(a -> a.getRole() != Role.ADMIN && ("ALL".equals(group) || a.getRole().name().equals(group))).toList();
+        to.forEach(a -> core.notify(a, body, null));
+        core.audit(principal, "Gửi thông báo tới " + group + ": " + body);
+        ra.addFlashAttribute("ok", "Đã gửi tới " + to.size() + " người.");
+        return "redirect:/admin/thong-bao";
+    }
+
+    @GetMapping("/cau-hinh")
+    String config(Model model) {
+        model.addAttribute("settings", settings.findAll(Sort.by("id")));
+        return "admin/settings";
+    }
+
+    @PostMapping("/cau-hinh/{id}")
+    String saveSetting(@PathVariable Long id, @RequestParam String content, Principal principal, RedirectAttributes ra) {
+        Setting s = settings.findById(id).orElseThrow(Core::notFound);
+        if (!s.getCode().startsWith("LEGAL_")) Core.require(content.strip().matches("\\d{1,4}"), "Giá trị phải là số.");
+        s.setContent(Core.text(content, 4000));
+        s.setUpdatedAt(LocalDateTime.now());
+        core.audit(principal, "Sửa cấu hình " + s.getCode());
+        ra.addFlashAttribute("ok", "Đã lưu.");
+        return "redirect:/admin/cau-hinh";
+    }
+
+    // ----- Quản trị viên & nhật ký -----
+
+    @GetMapping("/quan-tri-vien")
+    String admins(Model model) {
+        model.addAttribute("admins", accounts.findByRoleOrderByCreatedAtDesc(Role.ADMIN));
+        model.addAttribute("roles", AdminRole.values());
+        return "admin/admins";
+    }
+
+    @PostMapping("/quan-tri-vien")
+    String addAdmin(@RequestParam String username, @RequestParam String fullName, @RequestParam String password,
+                    @RequestParam AdminRole adminRole, Principal principal) {
+        username = username.strip();
+        Core.require(username.matches("[a-zA-Z0-9_.]{4,40}") && accounts.findByUsername(username).isEmpty(),
+                "Tên đăng nhập không hợp lệ hoặc đã tồn tại.");
+        Core.require(password.length() >= 8, "Mật khẩu quản trị tối thiểu 8 ký tự.");
+        Account a = new Account();
+        a.setUsername(username); a.setFullName(Core.text(fullName, 80)); a.setPassword(encoder.encode(password));
+        a.setRole(Role.ADMIN); a.setAdminRole(adminRole);
+        accounts.save(a);
+        core.audit(principal, "Tạo quản trị viên " + username + " (" + adminRole.getLabel() + ")");
+        return "redirect:/admin/quan-tri-vien";
+    }
+
+    @PostMapping("/quan-tri-vien/{id}")
+    String editAdmin(@PathVariable Long id, @RequestParam AdminRole adminRole, @RequestParam(defaultValue = "false") boolean locked,
+                     Principal principal) {
+        Account a = accounts.findById(id).filter(x -> x.getRole() == Role.ADMIN).orElseThrow(Core::notFound);
+        Core.require(!a.getId().equals(core.me(principal).getId()), "Không tự đổi quyền của chính mình.");
+        a.setAdminRole(adminRole); a.setLocked(locked);
+        core.audit(principal, "Sửa quản trị viên " + a.getUsername() + ": " + adminRole.getLabel() + (locked ? ", khóa" : ""));
+        return "redirect:/admin/quan-tri-vien";
+    }
+
+    @GetMapping("/nhat-ky")
+    String log(Model model) {
+        model.addAttribute("logs", audits.findTop200ByOrderByCreatedAtDesc());
+        return "admin/audit";
+    }
+}

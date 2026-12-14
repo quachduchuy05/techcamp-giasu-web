@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Trò chuyện - CoreLink</title></head>
+<body><main>
+<div class="card">
+  <h2 th:text="${other.fullName}"></h2>
+  <div class="chat" id="chat">
+    <div th:each="m : ${messages}" class="msg" th:classappend="${m.sender.id == me.id} ? 'mine'"
+         th:title="${#temporals.format(m.sentAt, 'dd/MM HH:mm')}" th:text="${m.body}"></div>
+  </div>
+  <form class="row" th:action="@{/tin-nhan/{id}(id=${other.id})}" method="post">
+    <input name="body" required maxlength="2000" autocomplete="off" placeholder="Nhập tin nhắn…"><button>Gửi</button></form>
+  <p><a th:href="@{/ho-tro(about=${other.id})}">Báo cáo vi phạm</a></p>
+</div>
+</main></body></html>

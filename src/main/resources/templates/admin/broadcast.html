@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Gửi thông báo - CoreLink</title></head>
+<body><main>
+<form class="card" th:action="@{/admin/thong-bao}" method="post" data-confirm="Gửi thông báo này cho cả nhóm?">
+  <h1>Gửi thông báo hệ thống</h1>
+  <label>Gửi tới</label><select name="group"><option value="ALL">Tất cả</option><option value="PARENT">Phụ huynh</option><option value="TUTOR">Gia sư</option></select>
+  <label>Nội dung</label><textarea name="body" required maxlength="1000"></textarea>
+  <button>Gửi</button>
+</form>
+</main></body></html>

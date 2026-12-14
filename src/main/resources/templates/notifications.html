@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Thông báo - CoreLink</title></head>
+<body><main>
+<h1>Thông báo</h1>
+<div class="card">
+  <p class="muted" th:if="${#lists.isEmpty(notes)}">Chưa có thông báo.</p>
+  <p th:each="n : ${notes}">
+    <span class="badge" th:if="${fresh.contains(n.id)}">mới</span>
+    <a th:if="${n.link}" th:href="@{${n.link}}" th:text="${n.body}"></a><span th:unless="${n.link}" th:text="${n.body}"></span><br>
+    <span class="muted" th:text="${#temporals.format(n.createdAt, 'dd/MM/yyyy HH:mm')}"></span></p>
+</div>
+</main></body></html>

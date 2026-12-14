@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Nhật ký - CoreLink</title></head>
+<body><main>
+<h1>Nhật ký thao tác (200 gần nhất)</h1>
+<div class="card table"><table><tr><th>Thời gian</th><th>Quản trị viên</th><th>Thao tác</th></tr>
+  <tr th:each="a : ${logs}"><td th:text="${#temporals.format(a.createdAt, 'dd/MM/yyyy HH:mm')}"></td><td th:text="${a.admin.username}"></td><td th:text="${a.action}"></td></tr></table></div>
+</main></body></html>

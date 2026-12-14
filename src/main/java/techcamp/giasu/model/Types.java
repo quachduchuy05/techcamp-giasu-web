@@ -1,0 +1,56 @@
+package techcamp.giasu.model;
+
+public final class Types {
+    private Types() {}
+
+    public interface Labeled { String getLabel(); }
+
+    public enum Role implements Labeled {
+        PARENT("Phụ huynh"), TUTOR("Gia sư"), ADMIN("Quản trị");
+        private final String label; Role(String l) { label = l; } public String getLabel() { return label; }
+    }
+    public enum AdminRole implements Labeled {
+        SUPER("Super admin"), REVIEWER("Duyệt hồ sơ"), SUPPORT("CSKH");
+        private final String label; AdminRole(String l) { label = l; } public String getLabel() { return label; }
+    }
+    public enum Approval implements Labeled {
+        NONE("Chưa gửi"), PENDING("Chờ duyệt"), APPROVED("Đã duyệt"), REJECTED("Bị từ chối");
+        private final String label; Approval(String l) { label = l; } public String getLabel() { return label; }
+    }
+    public enum TutorRank implements Labeled {
+        STANDARD("Tiêu chuẩn"), GOOD("Giỏi"), EXCELLENT("Xuất sắc");
+        private final String label; TutorRank(String l) { label = l; } public String getLabel() { return label; }
+    }
+    public enum RequestType implements Labeled {
+        ROUTE("Học theo lộ trình"), INSTANT("Học ngay");
+        private final String label; RequestType(String l) { label = l; } public String getLabel() { return label; }
+    }
+    public enum RequestStatus implements Labeled {
+        OPEN("Đang tìm gia sư"), MATCHED("Đã ghép"), CANCELLED("Đã hủy");
+        private final String label; RequestStatus(String l) { label = l; } public String getLabel() { return label; }
+    }
+    public enum InviteStatus implements Labeled {
+        PENDING("Chờ trả lời"), ACCEPTED("Đã nhận"), DECLINED("Đã từ chối");
+        private final String label; InviteStatus(String l) { label = l; } public String getLabel() { return label; }
+    }
+    public enum LessonType implements Labeled {
+        ROUTE("Theo lộ trình"), INSTANT("Học ngay"), TRIAL("Học thử");
+        private final String label; LessonType(String l) { label = l; } public String getLabel() { return label; }
+    }
+    public enum LessonStatus implements Labeled {
+        REQUESTED("Chờ xác nhận"), UPCOMING("Sắp tới"), ONGOING("Đang học"), DONE("Hoàn thành"), CANCELLED("Đã hủy");
+        private final String label; LessonStatus(String l) { label = l; } public String getLabel() { return label; }
+    }
+    public enum TicketType implements Labeled {
+        SUPPORT("Yêu cầu hỗ trợ"), VIOLATION("Báo cáo vi phạm"), DISPUTE("Khiếu nại buổi học"), DELETE_ACCOUNT("Xóa tài khoản");
+        private final String label; TicketType(String l) { label = l; } public String getLabel() { return label; }
+    }
+    public enum TicketStatus implements Labeled {
+        NEW("Mới"), PROCESSING("Đang xử lý"), DONE("Đã xử lý");
+        private final String label; TicketStatus(String l) { label = l; } public String getLabel() { return label; }
+    }
+    public enum CatalogType implements Labeled {
+        SUBJECT("Môn học"), GRADE("Cấp lớp"), AREA("Khu vực");
+        private final String label; CatalogType(String l) { label = l; } public String getLabel() { return label; }
+    }
+}

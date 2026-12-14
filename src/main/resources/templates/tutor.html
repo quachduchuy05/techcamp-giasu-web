@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Hồ sơ gia sư - CoreLink</title></head>
+<body><main>
+<div class="alert err" th:unless="${t.listed}">Hồ sơ chưa được duyệt nên chưa hiển thị công khai.</div>
+<div class="card tint">
+  <div class="who">
+    <img th:if="${t.avatar}" class="avatar" th:src="@{/anh/{f}(f=${t.avatar})}" alt="">
+    <div th:unless="${t.avatar}" class="avatar">🎓</div>
+    <h3 th:text="${t.account.fullName}"></h3>
+    <span class="price" th:text="${#numbers.formatInteger(t.fee, 1, 'POINT')} + 'đ'"></span>
+  </div>
+  <div class="checks-row">
+    <span class="tag ok-tag" th:if="${t.verified}">✔ Đã xác minh danh tính</span>
+    <span class="tag" th:text="'Hạng ' + ${t.tutorRank.label}"></span>
+    <span class="tag" th:if="${rating > 0}" th:text="'★ ' + ${#numbers.formatDecimal(rating, 1, 1)}"></span>
+  </div>
+</div>
+<div class="card">
+  <p class="pre" th:text="${t.bio}"></p>
+  <div class="line"><div>Môn dạy</div><div th:text="${t.subjects}"></div></div>
+  <div class="line"><div>Cấp dạy</div><div th:text="${t.grades}"></div></div>
+  <div class="line" th:if="${t.school != null and t.school != ''}"><div>Trường</div><div th:text="${t.school}"></div></div>
+  <div class="line"><div>Khu vực</div><div th:text="${t.area}"></div></div>
+  <div class="line"><div>Kinh nghiệm</div><div th:text="${t.experienceYears} + ' năm'"></div></div>
+  <p th:if="${t.schedule != null and t.schedule != ''}"><b>Lịch rảnh:</b> <span th:text="${t.schedule}"></span></p>
+  <p th:if="${t.achievements != null and t.achievements != ''}" class="pre"><b>Thành tích:</b> <span th:text="${t.achievements}"></span></p>
+  <p th:if="${!#lists.isEmpty(certs)}"><b>Bằng cấp đã duyệt:</b> <span class="tag ok-tag" th:each="c : ${certs}" th:text="${c.title}"></span></p>
+  <div class="actions noprint">
+    <button type="button" class="ghost" th:data-copy="${url}">Chia sẻ hồ sơ</button>
+    <a class="btn outline" th:href="@{/gia-su/{id}/danh-thiep(id=${t.id})}">Danh thiếp &amp; QR</a>
+  </div>
+</div>
+<th:block th:if="${me != null and me.role.name() == 'PARENT'}">
+  <div class="card">
+    <h2>Liên hệ &amp; mời dạy</h2>
+    <a class="btn wide" th:href="@{/tin-nhan/{id}(id=${t.account.id})}">💬 Nhắn tin</a>
+    <form th:each="r : ${myRequests}" th:action="@{/ph/yeu-cau/{id}/moi(id=${r.id})}" method="post">
+      <input type="hidden" name="tutorId" th:value="${t.id}">
+      <button class="wide outline" th:text="'Mời dạy: ' + ${r.subject} + ' ' + ${r.grade}"></button>
+    </form>
+    <p th:if="${#lists.isEmpty(myRequests)}"><a th:href="@{/ph/yeu-cau/moi}">Tạo yêu cầu học</a> để mời gia sư này.</p>
+    <p style="margin-bottom:0"><a th:href="@{/ho-tro(about=${t.account.id})}">Báo cáo vi phạm</a></p>
+  </div>
+  <form class="card tint" th:if="${t.trialAccepted}" th:action="@{/ph/hoc-thu}" method="post">
+    <h2>Đặt lịch học thử (có phí)</h2>
+    <input type="hidden" name="tutorId" th:value="${t.id}">
+    <label>Môn học</label><input name="subject" required maxlength="100">
+    <label>Thời gian</label><input type="datetime-local" name="startAt" required>
+    <button class="wide">Gửi lịch học thử</button>
+  </form>
+</th:block>
+<div class="card" th:if="${me == null}"><a class="btn wide" th:href="@{/login}" style="margin:0">Đăng nhập để mời gia sư này</a></div>
+<div class="card">
+  <h2>Đánh giá của phụ huynh</h2>
+  <p class="muted" th:if="${#lists.isEmpty(reviews)}">Chưa có đánh giá.</p>
+  <p th:each="r : ${reviews}"><b th:text="${r.parent.fullName}"></b> <span class="stars" th:text="${'★'.repeat(r.stars)}"></span><br><span class="pre" th:text="${r.comment}"></span></p>
+  <form th:if="${me != null and me.role.name() == 'PARENT'}" th:action="@{/ph/danh-gia}" method="post">
+    <input type="hidden" name="tutorId" th:value="${t.id}">
+    <label>Đánh giá của bạn</label>
+    <select name="stars"><option th:each="n : ${#numbers.sequence(5, 1, -1)}" th:value="${n}" th:text="${n} + ' sao'"></option></select>
+    <textarea name="comment" maxlength="1000" placeholder="Nhận xét"></textarea>
+    <button class="wide">Gửi đánh giá</button>
+  </form>
+</div>
+</main></body></html>

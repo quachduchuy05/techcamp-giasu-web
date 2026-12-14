@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Đăng nhập - CoreLink</title></head>
+<body><main>
+<div class="card narrow">
+  <h1>Đăng nhập</h1>
+  <div class="alert err" th:if="${param.error}">Sai tài khoản, mật khẩu, hoặc tài khoản đã bị khóa.</div>
+  <div class="alert err" th:if="${param.locked}">Phiên đã kết thúc do tài khoản bị khóa hoặc đổi quyền.</div>
+  <div class="alert ok" th:if="${param.logout}">Bạn đã đăng xuất.</div>
+  <form th:action="@{/login}" method="post">
+    <label for="u">Số điện thoại (quản trị: tên đăng nhập)</label><input id="u" name="username" required autofocus autocomplete="username">
+    <label for="p">Mật khẩu</label><input id="p" type="password" name="password" required autocomplete="current-password">
+    <button>Đăng nhập</button>
+  </form>
+  <p><a th:href="@{/qr-login}">Đăng nhập trên máy tính bằng mã QR</a><br>Chưa có tài khoản? <a th:href="@{/dang-ky}">Đăng ký</a></p>
+</div>
+</main></body></html>

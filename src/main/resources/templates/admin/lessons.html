@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Buổi học - CoreLink</title></head>
+<body><main>
+<h1>Lớp &amp; buổi học</h1>
+<form class="card row" method="get" th:action="@{/admin/buoi-hoc}">
+  <select name="status"><option value="">Mọi trạng thái</option><option th:each="x : ${statuses}" th:value="${x}" th:text="${x.label}" th:selected="${x == status}"></option></select>
+  <label><input type="checkbox" name="late" value="true" th:checked="${late}"> Báo cáo trễ hạn</label><button>Lọc</button></form>
+<div class="card"><div th:replace="~{parts :: lessons(${lessons}, '/admin/buoi-hoc')}"></div></div>
+</main></body></html>

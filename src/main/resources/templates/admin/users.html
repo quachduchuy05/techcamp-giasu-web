@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Người dùng - CoreLink</title></head>
+<body><main>
+<h1>Người dùng</h1>
+<form class="card row" method="get" th:action="@{/admin/nguoi-dung}">
+  <select name="role"><option value="PARENT" th:selected="${role.name() == 'PARENT'}">Phụ huynh &amp; học sinh</option><option value="TUTOR" th:selected="${role.name() == 'TUTOR'}">Gia sư</option></select>
+  <input name="q" th:value="${q}" placeholder="Tên hoặc số điện thoại">
+  <select name="locked"><option value="">Mọi trạng thái</option><option value="false" th:selected="${locked == false}">Hoạt động</option><option value="true" th:selected="${locked == true}">Bị khóa</option></select>
+  <button>Tìm</button>
+</form>
+<div class="card table"><table><tr><th>Họ tên</th><th>Số điện thoại</th><th>Ngày tạo</th><th>Trạng thái</th></tr>
+  <tr th:each="u : ${users}"><td><a th:href="@{/admin/nguoi-dung/{id}(id=${u.id})}" th:text="${u.fullName}"></a></td><td th:text="${u.username}"></td>
+    <td th:text="${#temporals.format(u.createdAt, 'dd/MM/yyyy')}"></td><td th:text="${u.locked} ? 'Bị khóa' : 'Hoạt động'"></td></tr></table></div>
+</main></body></html>

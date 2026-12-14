@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Chi tiết buổi học - CoreLink</title></head>
+<body><main>
+<div class="card tint">
+  <div class="top"><span class="tag" th:text="${l.type.label}"></span><span class="tag" th:classappend="${l.status.name() == 'DONE'} ? 'ok-tag'" th:text="${l.status.label}"></span></div>
+  <h2 style="margin-top:12px" th:text="${l.subject}"></h2>
+  <p class="meta" th:text="'Học sinh: ' + ${l.studentName} + ' · Gia sư: ' + ${l.tutor.account.fullName}"></p>
+  <p class="meta" th:text="${#temporals.format(l.startAt, 'dd/MM/yyyy HH:mm')} + ' · ' + ${l.minutes} + ' phút · ' + ${#numbers.formatInteger(l.fee, 1, 'POINT')} + 'đ'"></p>
+  <p class="meta" th:if="${l.location}" th:text="'📍 ' + ${l.location}"></p>
+  <p class="meta" th:if="${l.adminNote}" th:text="${l.adminNote}"></p>
+  <div th:replace="~{parts :: gps(${l})}"></div>
+</div>
+<div class="actions" style="margin:0 0 14px" th:if="${l.parent != null}">
+  <a class="btn outline" th:href="@{/tin-nhan/{id}(id=${l.tutor.account.id})}">💬 Nhắn gia sư</a>
+  <a class="btn ghost" th:href="@{/ho-tro(lesson=${l.id})}">Khiếu nại</a>
+</div>
+<div class="card" th:if="${l.status.name() == 'UPCOMING' and l.parent != null}">
+  <h2>Đổi lịch</h2>
+  <div th:if="${l.proposedAt != null}">
+    <p th:text="${l.proposedBy.fullName} + ' đề nghị chuyển sang ' + ${#temporals.format(l.proposedAt, 'dd/MM/yyyy HH:mm')} + '. Lịch cũ vẫn hiệu lực đến khi đồng ý.'"></p>
+    <form class="actions" th:if="${l.proposedBy.id != me.id}" th:action="@{/buoi-hoc/{id}/doi-lich/tra-loi(id=${l.id})}" method="post">
+      <button name="accept" value="true">Đồng ý</button><button name="accept" value="false" class="ghost">Từ chối</button></form>
+  </div>
+  <form th:if="${l.proposedAt == null}" th:action="@{/buoi-hoc/{id}/doi-lich(id=${l.id})}" method="post">
+    <input type="datetime-local" name="time" required><button class="wide ghost">Đề nghị giờ mới</button></form>
+</div>
+<div class="card" th:if="${l.status.name() == 'DONE'}">
+  <h2>Báo cáo buổi học</h2>
+  <div th:replace="~{parts :: report(${l})}"></div>
+  <form th:if="${l.reportedAt != null and !l.parentConfirmed}" th:action="@{/buoi-hoc/{id}/xac-nhan-bao-cao(id=${l.id})}" method="post"><button class="wide">Xác nhận buổi học</button></form>
+  <p style="margin-bottom:0"><a th:href="@{/gia-su/{id}(id=${l.tutor.id})}">★ Đánh giá gia sư</a></p>
+</div>
+<details class="card" th:if="${l.status.name() == 'UPCOMING' or l.status.name() == 'REQUESTED'}"><summary>Hủy buổi học</summary>
+  <form th:action="@{/buoi-hoc/{id}/huy(id=${l.id})}" method="post" data-confirm="Hủy buổi học này?">
+    <input name="reason" placeholder="Lý do hủy" required maxlength="200"><button class="wide ghost">Xác nhận hủy</button></form></details>
+</main></body></html>

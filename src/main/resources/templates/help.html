@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Trợ giúp - CoreLink</title></head>
+<body><main>
+<div class="card">
+  <h1>Trung tâm trợ giúp</h1>
+  <details><summary>Làm sao để tìm gia sư?</summary><p>Vào "Tìm gia sư" để lọc và gửi lời mời, hoặc tạo yêu cầu học ở trang chính.</p></details>
+  <details><summary>Huy hiệu "Đã xác minh" nghĩa là gì?</summary><p>Quản trị viên đã đối chiếu CCCD của gia sư với ảnh chân dung.</p></details>
+  <details><summary>Buổi học được ghi nhận thế nào?</summary><p>Gia sư check-in, check-out bằng GPS rồi gửi báo cáo; phụ huynh xác nhận.</p></details>
+  <details><summary>Muốn xóa tài khoản?</summary><p>Vào "Hỗ trợ", chọn loại "Xóa tài khoản".</p></details>
+  <p><a class="btn" th:href="@{/ho-tro}">Gửi yêu cầu hỗ trợ</a></p>
+</div>
+</main></body></html>

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Xử lý phiếu - CoreLink</title></head>
+<body><main>
+<div class="card">
+  <h1 th:text="${x.subject}"></h1>
+  <span class="tag" th:text="${x.type.label}"></span>
+  <p>Người gửi: <a th:href="@{/admin/nguoi-dung/{id}(id=${x.author.id})}" th:text="${x.author.fullName}"></a></p>
+  <p th:if="${x.target}">Bị báo cáo: <a th:href="@{/admin/nguoi-dung/{id}(id=${x.target.id})}" th:text="${x.target.fullName}"></a></p>
+  <p th:if="${x.lesson}"><a th:href="@{/admin/buoi-hoc/{id}(id=${x.lesson.id})}">Bằng chứng buổi học (GPS, báo cáo)</a></p>
+  <p class="pre" th:text="${x.content}"></p>
+  <p th:if="${x.handler}" class="muted" th:text="'Người xử lý: ' + ${x.handler.fullName}"></p>
+  <a th:if="${x.target != null and (x.type.name() == 'DISPUTE' or x.type.name() == 'VIOLATION')}" th:href="@{/admin/phieu/{id}(id=${x.id}, chat=true)}">Xem tin nhắn hai bên (được ghi nhật ký)</a>
+</div>
+<div class="card" th:if="${history != null}"><h2>Lịch sử tin nhắn</h2>
+  <p class="muted" th:if="${#lists.isEmpty(history)}">Không có tin nhắn.</p>
+  <p class="pre" th:each="m : ${history}" th:text="${#temporals.format(m.sentAt, 'dd/MM HH:mm')} + ' · ' + ${m.sender.fullName} + ': ' + ${m.body}"></p></div>
+<form class="card" th:action="@{/admin/phieu/{id}(id=${x.id})}" method="post">
+  <label>Trạng thái</label><select name="status"><option th:each="s : ${statuses}" th:value="${s}" th:text="${s.label}" th:selected="${s == x.status}"></option></select>
+  <label>Phản hồi cho người gửi</label><textarea name="reply" maxlength="2000" th:text="${x.reply}"></textarea>
+  <button>Lưu</button>
+</form>
+</main></body></html>

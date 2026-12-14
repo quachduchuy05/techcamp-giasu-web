@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<div class="card" th:fragment="class(i)" th:attr="data-item=|${i.subject} ${i.grade} ${i.school} ${i.area} ${i.type} ${i.trial ? 'học thử' : ''}|">
+  <div class="top">
+    <h3 th:text="${i.subject} + ' ' + ${i.grade} + (${i.instant} ? ' · Học ngay' : (${i.school != null and i.school != ''} ? ' · ' + ${i.school} : ''))"></h3>
+    <span class="price" th:classappend="${i.instant} ? 'teal'" th:if="${i.fee > 0}"><th:block th:text="${#numbers.formatInteger(i.fee, 1, 'POINT')} + 'đ'"></th:block><small>/buổi</small></span>
+  </div>
+  <p class="meta" th:text="${i.area} + (${i.distance != null} ? ' · Cách ' + ${i.distanceText()} : '') + (${i.schedule != null and i.schedule != ''} ? ' · ' + ${i.schedule} : '')"></p>
+  <div class="foot">
+    <span class="tag" th:text="${i.trial} ? 'Có học thử' : (${i.note != null and i.note != ''} ? ${#strings.abbreviate(i.note, 26)} : ${i.type})"></span>
+    <div class="row">
+      <a th:href="@{/gs/lop/{id}(id=${i.id})}">Chi tiết</a>
+      <form th:if="${i.instant}" th:action="@{/gs/yeu-cau/{id}/nhan-ngay(id=${i.id})}" method="post"><button>Nhận dạy ngay</button></form>
+      <a class="btn" th:unless="${i.instant}" th:href="@{/gs/lop/{id}(id=${i.id})}">Ứng tuyển</a>
+    </div>
+  </div>
+</div>
+</body>
+</html>

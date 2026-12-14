@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Chi tiết yêu cầu - CoreLink</title></head>
+<body><main>
+<div class="card tint">
+  <div class="top"><span class="tag" th:text="${r.type.label}"></span><span class="tag" th:classappend="${r.status.name() == 'OPEN'} ? 'warn' : (${r.status.name() == 'MATCHED'} ? 'ok-tag' : 'danger')" th:text="${r.status.label}"></span></div>
+  <h2 style="margin-top:12px" th:text="${r.subject} + ' ' + ${r.grade}"></h2>
+  <p class="meta" th:text="'📍 ' + (${r.online} ? 'Online' : ${r.address} + ' (' + ${r.area} + ')')"></p>
+  <p class="meta" th:if="${r.schedule != null and r.schedule != ''}" th:text="'🗓 ' + ${r.schedule}"></p>
+  <p class="meta" th:if="${r.fee > 0}" th:text="'Học phí: ' + ${#numbers.formatInteger(r.fee, 1, 'POINT')} + 'đ/buổi'"></p>
+  <p class="meta pre" th:if="${r.note != null and r.note != ''}" th:text="${r.note}"></p>
+  <p class="meta" th:if="${r.cancelReason}" th:text="'Lý do hủy: ' + ${r.cancelReason}"></p>
+</div>
+<div class="head"><h2>Gia sư được mời / đề nghị dạy</h2></div>
+<p class="muted" th:if="${#lists.isEmpty(invites)}">Chưa có ai.</p>
+<div class="cards"><div class="card" th:each="i : ${invites}">
+  <div class="who">
+    <img th:if="${i.tutor.avatar}" class="avatar" th:src="@{/anh/{f}(f=${i.tutor.avatar})}" alt="">
+    <div th:unless="${i.tutor.avatar}" class="avatar">🎓</div>
+    <h3><a th:href="@{/gia-su/{id}(id=${i.tutor.id})}" th:text="${i.tutor.account.fullName}"></a><br><small class="meta" th:text="${i.fromTutor} ? 'Gia sư đề nghị' : 'Bạn đã mời'"></small></h3>
+    <span class="tag" th:text="${i.status.label}"></span>
+  </div>
+  <div class="actions">
+    <a class="btn outline" th:href="@{/tin-nhan/{id}(id=${i.tutor.account.id})}">💬 Nhắn tin</a>
+    <form th:if="${i.fromTutor and i.status.name() == 'PENDING'}" th:action="@{/ph/yeu-cau/{id}/tra-loi(id=${r.id})}" method="post"><input type="hidden" name="inviteId" th:value="${i.id}"><button name="accept" value="true">Chọn gia sư</button></form>
+    <form class="narrow-btn" th:if="${i.fromTutor and i.status.name() == 'PENDING'}" th:action="@{/ph/yeu-cau/{id}/tra-loi(id=${r.id})}" method="post"><input type="hidden" name="inviteId" th:value="${i.id}"><button class="ghost" name="accept" value="false">Từ chối</button></form>
+  </div>
+</div></div>
+<th:block th:if="${!#lists.isEmpty(suggested)}">
+  <div class="head"><h2>✨ Gia sư phù hợp</h2></div>
+  <div class="cards"><div th:each="t : ${suggested}">
+    <div th:replace="~{parts :: tutor(${t})}"></div>
+    <form th:action="@{/ph/yeu-cau/{id}/moi(id=${r.id})}" method="post" style="margin:-4px 0 14px"><input type="hidden" name="tutorId" th:value="${t.id}"><button class="wide outline" style="margin:0">Mời dạy</button></form>
+  </div></div>
+</th:block>
+<details class="card" th:if="${r.status.name() == 'OPEN'}"><summary>Hủy yêu cầu</summary>
+  <form th:action="@{/ph/yeu-cau/{id}/huy(id=${r.id})}" method="post" data-confirm="Hủy yêu cầu này?">
+    <input name="reason" placeholder="Lý do hủy (bắt buộc)" required maxlength="250"><button class="wide ghost">Xác nhận hủy</button></form></details>
+</main></body></html>

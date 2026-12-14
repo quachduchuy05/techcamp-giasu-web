@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Lịch dạy - CoreLink Tutor</title></head>
+<body><main>
+<div class="seg">
+  <a th:href="@{/gs/lich-day(tab=${tab})}" th:classappend="${type == null} ? 'on'">Tất cả</a>
+  <a th:href="@{/gs/lich-day(tab=${tab},type='ROUTE')}" th:classappend="${type != null and type.name() == 'ROUTE'} ? 'on'">Theo lộ trình</a>
+  <a th:href="@{/gs/lich-day(tab=${tab},type='INSTANT')}" th:classappend="${type != null and type.name() == 'INSTANT'} ? 'on'">Học ngay</a>
+</div>
+<div class="chips">
+  <a th:href="@{/gs/lich-day(tab='next',type=${type})}" th:classappend="${tab == 'next'} ? 'on'">Sắp tới</a>
+  <a th:href="@{/gs/lich-day(tab='live',type=${type})}" th:classappend="${tab == 'live'} ? 'on'">Đang dạy</a>
+  <a th:href="@{/gs/lich-day(tab='wait',type=${type})}" th:classappend="${tab == 'wait'} ? 'on'">Chờ PH duyệt</a>
+  <a th:href="@{/gs/lich-day(tab='done',type=${type})}" th:classappend="${tab == 'done'} ? 'on'">Hoàn thành</a>
+  <a th:href="@{/gs/lich-day(tab='cancelled',type=${type})}" th:classappend="${tab == 'cancelled'} ? 'on'">Đã hủy</a>
+</div>
+<p class="muted" th:if="${#lists.isEmpty(lessons)}">Không có buổi học nào.</p>
+<div class="cards"><div class="card" th:each="l, st : ${lessons}" th:classappend="${(tab == 'next' and st.first) or tab == 'live'} ? 'active'">
+  <div class="top"><span class="tag" th:text="${l.type.label}"></span>
+    <span class="tag" th:classappend="${l.reportedAt != null} ? 'ok-tag'" th:text="${l.reportedAt != null} ? '✓ Đã nộp báo cáo' : ${l.status.label} + ' · ' + ${#temporals.format(l.startAt, 'HH:mm')}"></span></div>
+  <h3 style="margin:12px 0 0;font-size:16px" th:text="${l.studentName} + ' · ' + ${l.subject}"></h3>
+  <p class="meta" th:if="${l.parent != null or l.location != null}" th:text="(${l.parent != null} ? 'Phụ huynh: ' + ${l.parent.fullName} : '') + (${l.location != null} ? ' · ' + ${l.location} : '')"></p>
+  <p style="margin:6px 0 0" th:text="${#temporals.format(l.startAt, 'dd/MM/yyyy · HH:mm')} + ' – ' + ${#temporals.format(l.startAt.plusMinutes(l.minutes), 'HH:mm')}"></p>
+  <p class="zone" hidden th:if="${l.status.name() == 'UPCOMING' and l.lat != null and l.startAt.isBefore(soon)}" th:attr="data-zone=${radius},data-lat=${l.lat},data-lng=${l.lng}"></p>
+  <div class="actions" th:if="${l.status.name() == 'UPCOMING' or l.status.name() == 'ONGOING'}">
+    <a class="btn outline narrow-btn" th:if="${l.status.name() == 'UPCOMING'}" th:href="@{/buoi-hoc/{id}(id=${l.id})}" th:text="${l.parent != null} ? 'Đổi lịch' : 'Chi tiết'"></a>
+    <form th:action="@{/buoi-hoc/{id}/diem-danh(id=${l.id})}" method="post" data-geo-submit><input type="hidden" name="lat"><input type="hidden" name="lng">
+      <button th:text="${l.status.name() == 'UPCOMING'} ? '📍 Điểm danh GPS' : '📍 Kết thúc buổi'"></button></form>
+  </div>
+  <div class="actions" th:if="${l.status.name() == 'REQUESTED'}">
+    <form th:action="@{/buoi-hoc/{id}/xac-nhan(id=${l.id})}" method="post"><button name="accept" value="true">Nhận học thử</button></form>
+    <form class="narrow-btn" th:action="@{/buoi-hoc/{id}/xac-nhan(id=${l.id})}" method="post"><button class="ghost" name="accept" value="false">Từ chối</button></form>
+  </div>
+  <div class="foot" th:if="${l.status.name() == 'DONE' or l.status.name() == 'CANCELLED'}" style="justify-content:flex-end">
+    <a th:href="@{/buoi-hoc/{id}(id=${l.id})}" th:text="${l.status.name() == 'CANCELLED'} ? 'Chi tiết →' : (${l.reportedAt != null} ? 'Xem báo cáo →' : 'Viết báo cáo →')"></a></div>
+</div>
+</div>
+<details class="card add">
+  <summary>＋ Thêm buổi dạy hoặc học sinh</summary>
+  <form th:action="@{/gs/buoi-hoc}" method="post">
+    <label>Học sinh</label><select name="who" required>
+      <option th:each="p : ${parents}" th:value="'p:' + ${p.id}" th:text="'PH ' + ${p.fullName}"></option>
+      <option th:each="s : ${students}" th:value="'s:' + ${s.id}" th:text="${s.name} + ' (tự thêm)'"></option></select>
+    <label>Môn</label><input name="subject" required maxlength="100">
+    <label>Bắt đầu</label><input type="datetime-local" name="startAt" required>
+    <label>Thời lượng (phút)</label><input type="number" name="minutes" value="90" min="30" max="300">
+    <label>Lặp lại hằng tuần (số tuần)</label><input type="number" name="weeks" value="1" min="1" max="12">
+    <button class="wide">Thêm vào lịch</button>
+  </form>
+  <form th:action="@{/gs/hoc-sinh}" method="post" style="margin-top:22px">
+    <h2>Thêm học sinh tự tìm</h2>
+    <label>Tên học sinh</label><input name="name" required maxlength="80">
+    <label>Liên hệ phụ huynh</label><input name="contact" maxlength="100">
+    <label>Môn</label><input name="subject" maxlength="100">
+    <label>Học phí (đ/buổi)</label><input type="number" name="fee" min="0" step="10000" required>
+    <button class="wide ghost">Thêm học sinh</button>
+  </form>
+</details>
+</main></body></html>

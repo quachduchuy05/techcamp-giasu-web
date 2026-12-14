@@ -1,0 +1,6 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Pháp lý - CoreLink</title></head>
+<body><main>
+<div class="card"><h1 th:text="${title}"></h1><div class="pre" th:text="${content}"></div></div>
+</main></body></html>

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<div class="card" th:fragment="tutor(t)">
+  <div class="who">
+    <img th:if="${t.avatar}" class="avatar" th:src="@{/anh/{f}(f=${t.avatar})}" alt="">
+    <div th:unless="${t.avatar}" class="avatar">🎓</div>
+    <h3 th:text="${t.account.fullName}"></h3>
+    <span class="price"><th:block th:text="${#numbers.formatInteger(t.fee, 1, 'POINT')} + 'đ'"></th:block><small>/buổi</small></span>
+  </div>
+  <p class="meta" th:text="${t.subjects} + ' · ' + ${t.grades}"></p>
+  <p class="meta" th:text="(${t.school != null and t.school != ''} ? ${t.school} + ' · ' : '') + ${t.area} + ' · ' + ${t.experienceYears} + ' năm kinh nghiệm'"></p>
+  <div class="foot">
+    <div class="row"><span class="tag ok-tag" th:if="${t.verified}">✔ Đã xác minh</span><span class="tag" th:text="'Hạng ' + ${t.tutorRank.label}"></span></div>
+    <a class="btn" th:href="@{/gia-su/{id}(id=${t.id})}">Xem hồ sơ</a>
+  </div>
+</div>
+
+<th:block th:fragment="lessonCards(list)">
+  <p class="muted" th:if="${#lists.isEmpty(list)}">Chưa có buổi học nào.</p>
+  <div class="cards">
+    <a class="card" th:each="l : ${list}" th:href="@{/buoi-hoc/{id}(id=${l.id})}" th:classappend="${l.status.name() == 'ONGOING'} ? 'active'">
+      <div class="top"><span class="tag" th:text="${l.type.label}"></span>
+        <span class="tag" th:classappend="${l.status.name() == 'DONE'} ? 'ok-tag' : (${l.status.name() == 'CANCELLED'} ? 'danger')" th:text="${l.status.label}"></span></div>
+      <h3 style="margin:12px 0 0;font-size:16px" th:text="${l.subject} + ' · ' + ${l.tutor.account.fullName}"></h3>
+      <p class="meta" th:text="'Học sinh: ' + ${l.studentName}"></p>
+      <p style="margin:4px 0 0" th:text="${#temporals.format(l.startAt, 'dd/MM/yyyy · HH:mm')} + ' – ' + ${#temporals.format(l.startAt.plusMinutes(l.minutes), 'HH:mm')}"></p>
+      <p class="meta" th:if="${l.reportedAt != null and !l.parentConfirmed}" style="color:#9a6200">Có báo cáo mới, chờ bạn xác nhận →</p>
+    </a>
+  </div>
+</th:block>
+
+<div class="table" th:fragment="lessons(list, base)">
+  <p class="muted" th:if="${#lists.isEmpty(list)}">Chưa có buổi học nào.</p>
+  <table th:unless="${#lists.isEmpty(list)}">
+    <tr><th>Thời gian</th><th>Môn</th><th>Học sinh / Gia sư</th><th>Loại</th><th>Trạng thái</th></tr>
+    <tr th:each="l : ${list}">
+      <td><a th:href="@{${base} + '/' + ${l.id}}" th:text="${#temporals.format(l.startAt, 'dd/MM/yyyy HH:mm')}"></a></td>
+      <td th:text="${l.subject}"></td>
+      <td th:text="${l.studentName} + ' / ' + ${l.tutor.account.fullName}"></td>
+      <td th:text="${l.type.label}"></td>
+      <td><span class="tag" th:text="${l.status.label}"></span></td>
+    </tr>
+  </table>
+</div>
+
+<div th:fragment="report(l)">
+  <p th:unless="${l.reportedAt}" class="muted">Chưa có báo cáo.</p>
+  <div th:if="${l.reportedAt}">
+    <p class="pre"><b>Nội dung đã dạy:</b> <span th:text="${l.reportContent}"></span></p>
+    <p th:if="${l.focus != null and l.focus != ''}"><b>Mức độ tập trung:</b> <span th:text="${l.focus}"></span></p>
+    <p class="pre"><b>Mức độ tiếp thu:</b> <span th:text="${l.comprehension}"></span></p>
+    <p th:if="${l.reportPhoto}"><a th:href="@{/buoi-hoc/{id}/anh(id=${l.id})}" target="_blank">📷 Xem ảnh vở ghi</a></p>
+    <p class="pre"><b>Bài tập:</b> <span th:text="${l.homework}"></span></p>
+    <p class="pre"><b>Kế hoạch buổi sau:</b> <span th:text="${l.nextPlan}"></span></p>
+    <p class="muted" th:text="'Gửi lúc ' + ${#temporals.format(l.reportedAt, 'dd/MM HH:mm')} + (${l.parentConfirmed} ? ' · Phụ huynh đã xác nhận' : '')"></p>
+  </div>
+</div>
+
+<div th:fragment="gps(l)">
+  <p th:if="${l.checkInAt}">Check-in: <span th:text="${#temporals.format(l.checkInAt, 'dd/MM HH:mm')}"></span>
+    (<a target="_blank" rel="noopener" th:href="'https://www.google.com/maps?q=' + ${l.checkInLat} + ',' + ${l.checkInLng}">vị trí</a>)</p>
+  <p th:if="${l.checkOutAt}">Check-out: <span th:text="${#temporals.format(l.checkOutAt, 'dd/MM HH:mm')}"></span>
+    (<a target="_blank" rel="noopener" th:href="'https://www.google.com/maps?q=' + ${l.checkOutLat} + ',' + ${l.checkOutLng}">vị trí</a>)</p>
+</div>
+</body>
+</html>
