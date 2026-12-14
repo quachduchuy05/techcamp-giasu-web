@@ -19,7 +19,8 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import techcamp.giasu.model.Types.*;
 import techcamp.giasu.repo.Repos.*;
 
-@SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:test;DB_CLOSE_DELAY=-1", "app.upload-dir=target/test-uploads"})
+@SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:test;DB_CLOSE_DELAY=-1", "app.upload-dir=target/test-uploads",
+		"app.public-url=https://vidu.test/"})
 @AutoConfigureMockMvc
 class GiasuApplicationTests {
 	@Autowired MockMvc mvc;
@@ -75,6 +76,10 @@ class GiasuApplicationTests {
 				"/gia-su/" + t.getId(), "/gia-su/" + t.getId() + "/danh-thiep", "/qr/ho-so/" + t.getId(), "/tro-giup",
 				"/phap-ly/dieu-khoan", "/qr-login", "/dang-ky?role=TUTOR", "/quen-mat-khau"})
 			page(url, null);
+
+		// Link chia sẻ dùng địa chỉ công khai đã cấu hình, không lấy theo localhost
+		assertEquals("https://vidu.test/gia-su/" + t.getId(),
+				mvc.perform(get("/gia-su/" + t.getId())).andReturn().getModelAndView().getModel().get("url"));
 
 		// Đăng ký
 		ok(post("/dang-ky").param("fullName", "Người Mới").param("username", "0911 111 111").param("password", "12345678")
