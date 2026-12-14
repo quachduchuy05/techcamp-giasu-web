@@ -458,3 +458,55 @@ body.landing{color-scheme:light;--bg:#fff;--card:#fff;--line:#e6e9f2;--line-stro
 
 .push-card .row{margin-top:10px}
 .push-card .row button{margin:0;padding:8px 16px;font-size:13px}
+
+/* ===== Admin: kính mờ xanh ===== */
+body.tutor-app.admin-app{--line:#ffffffb3;--line-strong:#b9cdf5;--tint:#e4eeffb8;
+  background:linear-gradient(135deg,#dbe9ff 0%,#eef5ff 45%,#d6e4ff 100%);background-attachment:fixed}
+/* hai quầng màu trôi chậm phía sau để lớp kính có thứ để làm mờ */
+body.admin-app::before,body.admin-app::after{content:'';position:fixed;z-index:-1;border-radius:50%;filter:blur(60px);pointer-events:none}
+body.admin-app::before{width:56vmax;height:56vmax;left:-12vmax;top:-18vmax;background:radial-gradient(circle,#4f7cf3b3,#4f7cf300 68%);animation:drift 18s ease-in-out infinite alternate}
+body.admin-app::after{width:48vmax;height:48vmax;right:-14vmax;bottom:-16vmax;background:radial-gradient(circle,#38bdf8a6,#38bdf800 68%);animation:drift 22s ease-in-out infinite alternate-reverse}
+@keyframes drift{to{transform:translate(12vmax,9vmax) scale(1.18)}}
+
+body.tutor-app.admin-app main{background:transparent}
+body.tutor-app.admin-app .card,body.tutor-app.admin-app .stat{background:linear-gradient(145deg,#ffffffc7,#ffffff73);
+  -webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);
+  border:1px solid #ffffffd9;box-shadow:0 10px 34px -18px #1e40af66,inset 0 1px 0 #fff;
+  transition:transform .28s ease,box-shadow .28s ease,border-color .28s ease}
+body.tutor-app.admin-app .card.tint,body.tutor-app.admin-app .card.active{background:linear-gradient(145deg,#e3eeffd9,#cfe0ff80)}
+body.tutor-app.admin-app .card.active{border-color:#8fb0ff}
+body.tutor-app.admin-app .cards>.card:hover,body.tutor-app.admin-app .stat:hover{transform:translateY(-4px);
+  border-color:#9dbbff;box-shadow:0 18px 40px -18px #3b82f699,0 0 0 1px #9dbbff66,inset 0 1px 0 #fff}
+/* vệt sáng lướt qua thẻ khi rê chuột */
+body.admin-app .cards>.card,body.admin-app .stat{position:relative;overflow:hidden}
+body.admin-app .cards>.card::after,body.admin-app .stat::after{content:'';position:absolute;top:0;bottom:0;left:-60%;width:40%;
+  background:linear-gradient(100deg,transparent,#ffffffa6,transparent);transform:skewX(-20deg);opacity:0;pointer-events:none}
+body.admin-app .cards>.card:hover::after,body.admin-app .stat:hover::after{animation:shine .8s ease}
+@keyframes shine{from{left:-60%;opacity:1}to{left:130%;opacity:1}}
+
+body.tutor-app.admin-app .app-bar,body.tutor-app.admin-app .tabs{background:#ffffff8c;
+  -webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);border-color:#ffffffcc}
+body.tutor-app.admin-app .tabs a.on{background:linear-gradient(135deg,#4f7cf3,#38a5f8);color:#fff;box-shadow:0 8px 20px -10px #2563ebcc}
+body.tutor-app.admin-app .btn:not(.ghost):not(.outline):not(.danger),
+body.tutor-app.admin-app button:not(.ghost):not(.outline):not(.danger):not(.link):not(.switch){
+  background:linear-gradient(135deg,#4f7cf3,#38a5f8);border-color:transparent;box-shadow:0 8px 20px -12px #2563eb}
+body.tutor-app.admin-app .ghost,body.tutor-app.admin-app .outline{background:#ffffff99}
+body.tutor-app.admin-app input:not([type=checkbox]):not([type=radio]),body.tutor-app.admin-app select,body.tutor-app.admin-app textarea{background:#ffffffb3}
+body.tutor-app.admin-app .chips a:not(.on){background:#ffffff8c}
+body.tutor-app.admin-app .stat b{font-size:28px;font-variant-numeric:tabular-nums}
+body.tutor-app.admin-app .stat b.blue{background:linear-gradient(135deg,#2563eb,#0ea5e9);-webkit-background-clip:text;background-clip:text;color:transparent}
+
+/* nội dung hiện dần khi mở trang */
+body.admin-app main>*{animation:rise .5s ease backwards}
+body.admin-app main>:nth-child(2){animation-delay:.05s}
+body.admin-app main>:nth-child(3){animation-delay:.1s}
+body.admin-app main>:nth-child(4){animation-delay:.15s}
+body.admin-app main>:nth-child(n+5){animation-delay:.2s}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+/* không để hiệu ứng làm lệch thanh nút dính đáy */
+body.admin-app main>.savebar{animation:none}
+
+@media (prefers-reduced-motion:reduce){
+  body.admin-app::before,body.admin-app::after,body.admin-app main>*,body.admin-app .card::after,body.admin-app .stat::after{animation:none}
+  body.tutor-app.admin-app .cards>.card:hover,body.tutor-app.admin-app .stat:hover{transform:none}
+}
