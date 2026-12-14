@@ -373,6 +373,7 @@ public class AdminController {
         Core.require(!reason.isBlank(), "Bắt buộc ghi lý do.");
         core.audit(principal, "Đổi buổi học #" + id + " từ " + l.getStatus().getLabel() + " sang " + status.getLabel() + ": " + reason);
         l.setStatus(status);
+        if (status == LessonStatus.DONE && l.getCheckOutAt() == null) l.setCheckOutAt(LocalDateTime.now());
         l.setAdminNote(Core.text("Quản trị điều chỉnh: " + reason, 250));
         core.notify(l.getTutor().getAccount(), "Buổi học đã được điều chỉnh: " + status.getLabel(), "/buoi-hoc/" + id);
         if (l.getParent() != null) core.notify(l.getParent(), "Buổi học đã được điều chỉnh: " + status.getLabel(), "/buoi-hoc/" + id);

@@ -21,7 +21,7 @@
   <h3 style="margin:12px 0 0;font-size:16px" th:text="${l.studentName} + ' · ' + ${l.subject}"></h3>
   <p class="meta" th:if="${l.parent != null or l.location != null}" th:text="(${l.parent != null} ? 'Phụ huynh: ' + ${l.parent.fullName} : '') + (${l.location != null} ? ' · ' + ${l.location} : '')"></p>
   <p style="margin:6px 0 0" th:text="${#temporals.format(l.startAt, 'dd/MM/yyyy · HH:mm')} + ' – ' + ${#temporals.format(l.startAt.plusMinutes(l.minutes), 'HH:mm')}"></p>
-  <p class="zone" hidden th:if="${l.status.name() == 'UPCOMING' and l.lat != null and l.startAt.isBefore(soon)}" th:attr="data-zone=${radius},data-lat=${l.lat},data-lng=${l.lng}"></p>
+  <p class="zone" hidden th:if="${l.lat != null and (l.status.name() == 'ONGOING' or (l.status.name() == 'UPCOMING' and l.startAt.isBefore(soon)))}" th:attr="data-zone=${radius},data-lat=${l.lat},data-lng=${l.lng}"></p>
   <div class="actions" th:if="${l.status.name() == 'UPCOMING' or l.status.name() == 'ONGOING'}">
     <a class="btn outline narrow-btn" th:if="${l.status.name() == 'UPCOMING'}" th:href="@{/buoi-hoc/{id}(id=${l.id})}" th:text="${l.parent != null} ? 'Đổi lịch' : 'Chi tiết'"></a>
     <form th:action="@{/buoi-hoc/{id}/diem-danh(id=${l.id})}" method="post" data-geo-submit><input type="hidden" name="lat"><input type="hidden" name="lng">

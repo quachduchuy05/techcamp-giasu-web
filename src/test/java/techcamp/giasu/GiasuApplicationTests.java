@@ -99,8 +99,14 @@ class GiasuApplicationTests {
 		// Đổi lịch, điểm danh, báo cáo, xác nhận
 		ok(post(base + "/doi-lich").param("time", at(LocalDateTime.now().plusMinutes(10))), parent);
 		ok(post(base + "/doi-lich/tra-loi").param("accept", "true"), tutor);
-		ok(post(base + "/diem-danh").param("lat", "21.03").param("lng", "105.79"), tutor);
-		ok(post(base + "/diem-danh").param("lat", "21.03").param("lng", "105.79"), tutor);
+		// ngoài vùng thì bị chặn, buổi học giữ nguyên trạng thái
+		var far = call(post(base + "/diem-danh").param("lat", "21.05").param("lng", "105.79"), tutor);
+		assertEquals(true, String.valueOf(far.getFlashMap().get("error")).startsWith("Bạn đang cách nơi học"));
+		assertEquals(LessonStatus.UPCOMING, lessons.findById(lesson.getId()).orElseThrow().getStatus());
+		ok(post(base + "/diem-danh").param("lat", "21.0310").param("lng", "105.7880"), tutor);
+		far = call(post(base + "/diem-danh").param("lat", "21.05").param("lng", "105.79"), tutor);
+		assertEquals(LessonStatus.ONGOING, lessons.findById(lesson.getId()).orElseThrow().getStatus());
+		ok(post(base + "/diem-danh").param("lat", "21.0312").param("lng", "105.7882"), tutor);
 		page(base, tutor);
 		page(base, tutor);
 		ok(multipart(base + "/bao-cao").file(png("photo")).param("focus", "Tốt").param("content", "Phương trình").param("comprehension", "Tốt")
