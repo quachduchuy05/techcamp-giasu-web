@@ -90,7 +90,7 @@ if (zones.length && navigator.geolocation) {
     z.hidden = false;
     z.classList.toggle('out', m > radius);
     z.textContent = m > radius
-      ? `● Ngoài vùng điểm danh: cách ${m < 1000 ? m + 'm' : (m / 1000).toFixed(1) + ' km'} (bán kính ${radius}m)`
+      ? `● Ngoài vùng điểm danh: cách ${m < 1000 ? m + 'm' : (m / 1000).toFixed(1) + ' km'} (bán kính ${radius}m), chưa điểm danh được`
       : `● Đã vào vùng GPS điểm danh (bán kính ${radius}m)`;
   }), () => {}, { enableHighAccuracy: true });
 }

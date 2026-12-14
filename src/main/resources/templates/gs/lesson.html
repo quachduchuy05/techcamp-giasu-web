@@ -12,7 +12,7 @@
 </div>
 <form class="actions" th:if="${l.status.name() == 'REQUESTED'}" th:action="@{/buoi-hoc/{id}/xac-nhan(id=${l.id})}" method="post">
   <button name="accept" value="true">Nhận lịch học thử</button><button name="accept" value="false" class="ghost">Từ chối</button></form>
-<p class="zone" hidden th:if="${l.status.name() == 'UPCOMING' and l.lat != null}" th:attr="data-zone=${radius},data-lat=${l.lat},data-lng=${l.lng}"></p>
+<p class="zone" hidden th:if="${(l.status.name() == 'UPCOMING' or l.status.name() == 'ONGOING') and l.lat != null}" th:attr="data-zone=${radius},data-lat=${l.lat},data-lng=${l.lng}"></p>
 <form th:if="${l.status.name() == 'UPCOMING' or l.status.name() == 'ONGOING'}" th:action="@{/buoi-hoc/{id}/diem-danh(id=${l.id})}" method="post" data-geo-submit>
   <input type="hidden" name="lat"><input type="hidden" name="lng">
   <button class="wide" th:text="${l.status.name() == 'UPCOMING'} ? '📍 Điểm danh GPS vào lớp' : '📍 Kết thúc buổi (check-out)'"></button></form>

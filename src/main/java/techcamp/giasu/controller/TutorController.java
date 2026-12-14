@@ -347,6 +347,10 @@ public class TutorController {
                     .filter(l -> l.getParent() != null && l.getParent().getId().equals(id))
                     .map(Lesson::getFee).findFirst().orElse(fee);
         }
+        Account linked = parent;
+        Lesson place = linked == null ? null : lessons.findByTutorOrderByStartAtDesc(t).stream()
+                .filter(l -> l.getParent() != null && l.getParent().getId().equals(linked.getId()) && l.getLat() != null)
+                .findFirst().orElse(null);
         List<Lesson> busy = new ArrayList<>(lessons.findByTutorOrderByStartAtDesc(t).stream()
                 .filter(l -> l.getStatus() == LessonStatus.UPCOMING || l.getStatus() == LessonStatus.ONGOING).toList());
         for (int w = 0; w < weeks; w++) {
@@ -356,6 +360,7 @@ public class TutorController {
             Lesson l = new Lesson();
             l.setTutor(t); l.setParent(parent); l.setStudentName(name); l.setSubject(Core.text(subject, 100));
             l.setType(LessonType.ROUTE); l.setStartAt(from); l.setMinutes(minutes); l.setFee(fee);
+            if (place != null) { l.setLat(place.getLat()); l.setLng(place.getLng()); l.setLocation(place.getLocation()); }
             lessons.save(l);
         }
         if (parent != null) core.notify(parent, t.getAccount().getFullName() + " đã thêm lịch học mới.", "/buoi-hoc");
