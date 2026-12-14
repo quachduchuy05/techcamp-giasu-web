@@ -2,16 +2,24 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title>Đăng nhập - CoreLink</title></head>
 <body><main>
-<div class="card narrow">
-  <h1>Đăng nhập</h1>
+<div class="auth">
+  <div class="mascot-round"><img class="mascot" th:src="@{/css/linko.svg}" alt="" width="124" height="124"></div>
+  <div class="center"><h1>Chào mừng trở lại!</h1><p class="lead">Đăng nhập vào CoreLink Tutor</p></div>
   <div class="alert err" th:if="${param.error}">Sai tài khoản, mật khẩu, hoặc tài khoản đã bị khóa.</div>
   <div class="alert err" th:if="${param.locked}">Phiên đã kết thúc do tài khoản bị khóa hoặc đổi quyền.</div>
   <div class="alert ok" th:if="${param.logout}">Bạn đã đăng xuất.</div>
   <form th:action="@{/login}" method="post">
-    <label for="u">Số điện thoại (quản trị: tên đăng nhập)</label><input id="u" name="username" required autofocus autocomplete="username">
-    <label for="p">Mật khẩu</label><input id="p" type="password" name="password" required autocomplete="current-password">
-    <button>Đăng nhập</button>
+    <div class="card">
+      <label for="u" style="margin-top:0">Số điện thoại (quản trị: tên đăng nhập)</label>
+      <input id="u" name="username" required autocomplete="username" placeholder="0981 234 567">
+      <label for="p">Mật khẩu</label>
+      <div class="field"><input id="p" type="password" name="password" required autocomplete="current-password"><button type="button" data-eye aria-label="Hiện mật khẩu">👁</button></div>
+      <p class="right"><a th:href="@{/quen-mat-khau}">Quên mật khẩu?</a></p>
+    </div>
+    <button class="wide">Đăng nhập</button>
   </form>
-  <p><a th:href="@{/qr-login}">Đăng nhập trên máy tính bằng mã QR</a><br>Chưa có tài khoản? <a th:href="@{/dang-ky}">Đăng ký</a></p>
+  <div class="or">Hoặc tiếp tục với</div>
+  <button type="button" class="google" disabled title="Chưa cấu hình đăng nhập Google">G&nbsp; Tiếp tục với Google (sắp có)</button>
+  <p class="switch-line">Chưa có tài khoản? <a th:href="@{/dang-ky}">Đăng ký ngay</a><br><a th:href="@{/qr-login}" style="font-weight:400;font-size:13px">Đăng nhập trên máy tính bằng mã QR</a></p>
 </div>
 </main></body></html>

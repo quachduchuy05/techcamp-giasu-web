@@ -43,20 +43,18 @@ public class PublicController {
     private final Reviews reviews;
     private final Requests requests;
     private final Core core;
+    private final Tickets tickets;
     private final PasswordEncoder encoder;
 
-    public PublicController(Accounts accounts, Parents parents, Tutors tutors, Certificates certificates,
+    public PublicController(Tickets tickets, Accounts accounts, Parents parents, Tutors tutors, Certificates certificates,
                             Reviews reviews, Requests requests, Core core, PasswordEncoder encoder) {
-        this.accounts = accounts; this.parents = parents; this.tutors = tutors; this.certificates = certificates;
+        this.tickets = tickets; this.accounts = accounts; this.parents = parents; this.tutors = tutors; this.certificates = certificates;
         this.reviews = reviews; this.requests = requests; this.core = core; this.encoder = encoder;
     }
 
     @GetMapping("/")
-    String home(Principal principal, Model model) {
-        if (principal == null) {
-            model.addAttribute("landing", true);
-            return "home";
-        }
+    String home(Principal principal) {
+        if (principal == null) return "home";
         return switch (core.me(principal).getRole()) {
             case PARENT -> "redirect:/ph";
             case TUTOR -> "redirect:/gs";
@@ -74,10 +72,10 @@ public class PublicController {
     @Transactional
     String register(@RequestParam String fullName, @RequestParam String username, @RequestParam String password,
                     @RequestParam String role, @RequestParam(defaultValue = "false") boolean agree, RedirectAttributes ra) {
-        username = username.strip();
+        username = username.replaceAll("\\s", "");
         Core.require(!fullName.isBlank() && fullName.length() <= 80, "Vui lòng nhập họ tên.");
         Core.require(username.matches("0\\d{9}"), "Số điện thoại gồm 10 chữ số, bắt đầu bằng 0.");
-        Core.require(password.length() >= 6 && password.length() <= 60, "Mật khẩu từ 6 đến 60 ký tự.");
+        Core.require(password.length() >= 8 && password.length() <= 60, "Mật khẩu từ 8 đến 60 ký tự.");
         Core.require(agree, "Bạn cần đồng ý điều khoản sử dụng.");
         Core.require(accounts.findByUsername(username).isEmpty(), "Số điện thoại đã được đăng ký.");
         Account a = new Account();
@@ -96,6 +94,30 @@ public class PublicController {
         ra.addFlashAttribute("ok", "Đăng ký thành công, mời bạn đăng nhập.");
         return "redirect:/login";
     }
+
+    // ----- Quên mật khẩu -----
+
+    @GetMapping("/quen-mat-khau")
+    String forgotForm() { return "forgot"; }
+
+    /** Tạo phiếu để CSKH xác minh. Luôn trả cùng một câu để không lộ số nào đã đăng ký. */
+    @PostMapping("/quen-mat-khau")
+    @Transactional
+    String forgot(@RequestParam String username, RedirectAttributes ra) {
+        accounts.findByUsername(username.replaceAll("\\s", "")).filter(a -> a.getRole() != Role.ADMIN).ifPresent(a -> {
+            boolean waiting = tickets.findByAuthorOrderByCreatedAtDesc(a).stream()
+                    .anyMatch(x -> RESET.equals(x.getSubject()) && x.getStatus() != TicketStatus.DONE);
+            if (waiting) return;
+            Ticket x = new Ticket();
+            x.setAuthor(a); x.setType(TicketType.SUPPORT); x.setSubject(RESET);
+            x.setContent("Gọi số đã đăng ký để xác minh chủ tài khoản trước khi đặt lại mật khẩu.");
+            tickets.save(x);
+        });
+        ra.addFlashAttribute("ok", "Đã nhận yêu cầu. Nếu số này đã đăng ký, nhân viên sẽ liên hệ lại.");
+        return "redirect:/quen-mat-khau";
+    }
+
+    private static final String RESET = "Yêu cầu đặt lại mật khẩu";
 
     // ----- Danh sách & hồ sơ gia sư -----
 

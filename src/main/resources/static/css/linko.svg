@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <defs>
+    <radialGradient id="body" cx=".38" cy=".28" r=".85"><stop offset="0" stop-color="#d8f4ff"/><stop offset=".45" stop-color="#a5dcf7"/><stop offset=".85" stop-color="#8fbdf0"/><stop offset="1" stop-color="#a7a4e6"/></radialGradient>
+    <radialGradient id="star" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#fff0b0"/><stop offset="1" stop-color="#f7b733"/></radialGradient>
+    <radialGradient id="cheek"><stop offset="0" stop-color="#ff9db8" stop-opacity=".85"/><stop offset="1" stop-color="#ff9db8" stop-opacity="0"/></radialGradient>
+    <radialGradient id="shade"><stop offset="0" stop-color="#4f7cf3" stop-opacity=".28"/><stop offset="1" stop-color="#4f7cf3" stop-opacity="0"/></radialGradient>
+  </defs>
+  <ellipse cx="112" cy="222" rx="66" ry="10" fill="url(#shade)"/>
+  <path d="M70 118c-18 6-30 26-32 40-1 12 13 16 19 6 5-9 11-18 21-24z" fill="url(#body)"/>
+  <path d="M150 122c20-2 36-16 44-32 5-11-9-19-17-9-8 11-18 17-32 18z" fill="url(#body)"/>
+  <path d="M78 184c-2 20-2 32 14 33 17 1 18-10 18-22zM124 195c0 16 2 24 17 23 15-1 16-14 12-34z" fill="url(#body)"/>
+  <path d="M108 42c-2-14 8-26 17-20-6 1-8 5-7 9 6-6 15-3 14 5-4-3-9-1-10 6z" fill="url(#body)"/>
+  <path d="M112 36c38 0 54 34 56 84 2 52-14 82-56 82s-58-28-56-80c2-52 18-86 56-86z" fill="url(#body)"/>
+  <ellipse cx="94" cy="96" rx="8.5" ry="10.5" fill="#1b2340"/><ellipse cx="136" cy="93" rx="8.5" ry="10.5" fill="#1b2340"/>
+  <circle cx="97" cy="92" r="3" fill="#fff"/><circle cx="139" cy="89" r="3" fill="#fff"/>
+  <path d="M103 113q13 3 27-2q-3 19-14 19t-13-17z" fill="#27305a"/><path d="M109 125q7-6 14-1q-7 8-14 1z" fill="#ff8ba7"/>
+  <ellipse cx="78" cy="115" rx="14" ry="10" fill="url(#cheek)"/><ellipse cx="152" cy="110" rx="14" ry="10" fill="url(#cheek)"/>
+  <ellipse cx="90" cy="62" rx="16" ry="9" fill="#fff" opacity=".45" transform="rotate(-30 90 62)"/>
+  <path d="M196 40l8 16 18 3-13 12 3 18-16-9-16 9 3-18-13-12 18-3z" fill="url(#star)" stroke="#f7b733" stroke-width="5" stroke-linejoin="round"/>
+</svg>

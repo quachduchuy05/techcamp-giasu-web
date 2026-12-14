@@ -146,6 +146,20 @@ public class AdminController {
         return "redirect:/admin/nguoi-dung/" + id;
     }
 
+    /** Cấp mật khẩu tạm, chỉ hiện một lần cho nhân viên đã xác minh chủ tài khoản. */
+    @PostMapping("/nguoi-dung/{id}/mat-khau")
+    String resetPassword(@PathVariable Long id, Principal principal, RedirectAttributes ra) {
+        Account u = user(id);
+        String chars = "abcdefghjkmnpqrstuvwxyz23456789";
+        var random = new java.security.SecureRandom();
+        var temp = new StringBuilder();
+        for (int i = 0; i < 10; i++) temp.append(chars.charAt(random.nextInt(chars.length())));
+        u.setPassword(encoder.encode(temp));
+        core.audit(principal, "Đặt lại mật khẩu tài khoản #" + id);
+        ra.addFlashAttribute("ok", "Mật khẩu tạm: " + temp + " (chỉ hiện một lần, nhắc người dùng đổi ngay).");
+        return "redirect:/admin/nguoi-dung/" + id;
+    }
+
     @PostMapping("/nguoi-dung/{id}/canh-cao")
     String warn(@PathVariable Long id, @RequestParam String reason, Principal principal) {
         Account u = user(id);

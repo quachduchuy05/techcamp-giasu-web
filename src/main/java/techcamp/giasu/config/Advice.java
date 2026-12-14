@@ -26,11 +26,11 @@ public class Advice {
 
     @ModelAttribute
     void common(Principal principal, HttpServletRequest request, org.springframework.ui.Model model) {
+        model.addAttribute("path", request.getRequestURI().substring(request.getContextPath().length()));
         if (principal == null) return;
         Account me = accounts.findByUsername(principal.getName()).orElse(null);
         if (me == null) return;
         model.addAttribute("me", me);
-        model.addAttribute("path", request.getRequestURI().substring(request.getContextPath().length()));
         model.addAttribute("newNotes", notifications.countByAccountAndSeenFalse(me));
         model.addAttribute("newMessages", messages.countByReceiverAndSeenFalse(me));
     }

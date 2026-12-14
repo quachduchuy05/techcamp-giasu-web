@@ -16,6 +16,7 @@
 </div>
 <div class="card">
   <h2>Chế tài</h2>
+  <form th:action="@{/admin/nguoi-dung/{id}/mat-khau(id=${u.id})}" method="post" data-confirm="Đã gọi xác minh đúng chủ tài khoản? Mật khẩu cũ sẽ không dùng được nữa."><button class="ghost" style="margin:0 0 10px">Đặt lại mật khẩu</button></form>
   <form class="row" th:action="@{/admin/nguoi-dung/{id}/canh-cao(id=${u.id})}" method="post"><input name="reason" placeholder="Lý do cảnh cáo" required><button class="ghost">Cảnh cáo</button></form>
   <form class="row" th:action="@{/admin/nguoi-dung/{id}/khoa(id=${u.id})}" method="post" style="margin-top:8px">
     <input type="hidden" name="locked" th:value="${!u.locked}">
