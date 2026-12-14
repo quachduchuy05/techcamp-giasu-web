@@ -1,0 +1,125 @@
+package techcamp.giasu.service;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.Principal;
+import java.util.Set;
+import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+import techcamp.giasu.model.*;
+import techcamp.giasu.model.Types.*;
+import techcamp.giasu.repo.Repos.*;
+
+@Service
+public class Core {
+    private final Accounts accounts;
+    private final Tutors tutors;
+    private final Parents parents;
+    private final Notifications notifications;
+    private final AuditLogs audits;
+    private final Settings settings;
+    private final Catalog catalog;
+    private final Path uploadRoot;
+
+    public Core(Accounts accounts, Tutors tutors, Parents parents, Notifications notifications,
+                AuditLogs audits, Settings settings, Catalog catalog, @Value("${app.upload-dir}") String dir) {
+        this.accounts = accounts; this.tutors = tutors; this.parents = parents;
+        this.notifications = notifications; this.audits = audits; this.settings = settings;
+        this.catalog = catalog; this.uploadRoot = Path.of(dir).toAbsolutePath().normalize();
+    }
+
+    public Account me(Principal p) {
+        return accounts.findByUsername(p.getName()).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+    }
+
+    public TutorProfile tutor(Principal p) {
+        return tutors.findByAccount(me(p)).orElseThrow(Core::notFound);
+    }
+
+    public ParentProfile parent(Principal p) {
+        return parents.findByAccount(me(p)).orElseThrow(Core::notFound);
+    }
+
+    public static ResponseStatusException notFound() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND);
+    }
+
+    /** Chặn truy cập dữ liệu của người khác: trả 404 để không lộ sự tồn tại. */
+    public static void own(boolean allowed) {
+        if (!allowed) throw notFound();
+    }
+
+    public static void require(boolean ok, String message) {
+        if (!ok) throw new BizException(message);
+    }
+
+    public static String text(String s, int max) {
+        if (s == null) return "";
+        s = s.strip();
+        return s.length() > max ? s.substring(0, max) : s;
+    }
+
+    public void notify(Account to, String body, String link) {
+        Notification n = new Notification();
+        n.setAccount(to); n.setBody(text(body, 1000)); n.setLink(link);
+        notifications.save(n);
+    }
+
+    public void audit(Principal admin, String action) {
+        AuditLog log = new AuditLog();
+        log.setAdmin(me(admin)); log.setAction(text(action, 1000));
+        audits.save(log);
+    }
+
+    public String setting(String code, String fallback) {
+        return settings.findByCode(code).map(Setting::getContent).orElse(fallback);
+    }
+
+    public int number(String code, int fallback) {
+        try { return Integer.parseInt(setting(code, "").strip()); }
+        catch (NumberFormatException e) { return fallback; }
+    }
+
+    public java.util.List<String> names(CatalogType type) {
+        return catalog.findByTypeOrderById(type).stream().map(CatalogItem::getName).toList();
+    }
+
+    /** Lưu ảnh tải lên; chỉ nhận JPG/PNG (kiểm tra cả nội dung tệp). Trả về tên tệp, null nếu không gửi. */
+    public String saveImage(MultipartFile file, boolean isPrivate) {
+        if (file == null || file.isEmpty()) return null;
+        try {
+            byte[] data = file.getBytes();
+            String ext = data.length > 4 && (data[0] & 0xff) == 0xff && (data[1] & 0xff) == 0xd8 ? ".jpg"
+                    : data.length > 4 && (data[0] & 0xff) == 0x89 && data[1] == 'P' && data[2] == 'N' ? ".png" : null;
+            require(ext != null, "Chỉ nhận ảnh JPG hoặc PNG (tối đa 5MB).");
+            String name = UUID.randomUUID() + ext;
+            Path folder = uploadRoot.resolve(isPrivate ? "private" : "public");
+            Files.createDirectories(folder);
+            Files.write(folder.resolve(name), data);
+            return name;
+        } catch (IOException e) {
+            throw new BizException("Không lưu được tệp, vui lòng thử lại.");
+        }
+    }
+
+    public Path file(String name, boolean isPrivate) {
+        own(name != null && name.matches("[0-9a-f\\-]{36}\\.(jpg|png)"));
+        Path p = uploadRoot.resolve(isPrivate ? "private" : "public").resolve(name);
+        own(Files.exists(p));
+        return p;
+    }
+
+    public static final Set<String> SLOTS = slots();
+
+    private static Set<String> slots() {
+        var set = new java.util.LinkedHashSet<String>();
+        for (String d : new String[]{"T2", "T3", "T4", "T5", "T6", "T7", "CN"})
+            for (String s : new String[]{"Sáng", "Chiều", "Tối"}) set.add(d + " " + s);
+        return set;
+    }
+}

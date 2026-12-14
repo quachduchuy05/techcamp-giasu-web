@@ -1,0 +1,76 @@
+package techcamp.giasu.repo;
+
+import java.util.List;
+import java.util.Optional;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import techcamp.giasu.model.*;
+import techcamp.giasu.model.Types.*;
+
+public interface Repos {
+    interface Accounts extends JpaRepository<Account, Long> {
+        Optional<Account> findByUsername(String username);
+        List<Account> findByRoleOrderByCreatedAtDesc(Role role);
+    }
+    interface Parents extends JpaRepository<ParentProfile, Long> {
+        Optional<ParentProfile> findByAccount(Account a);
+    }
+    interface Tutors extends JpaRepository<TutorProfile, Long> {
+        Optional<TutorProfile> findByAccount(Account a);
+    }
+    interface Certificates extends JpaRepository<Certificate, Long> {
+        List<Certificate> findByTutor(TutorProfile t);
+        List<Certificate> findByStatus(Approval s);
+    }
+    interface Requests extends JpaRepository<TutorRequest, Long> {
+        List<TutorRequest> findByParentOrderByCreatedAtDesc(Account parent);
+        List<TutorRequest> findByStatusOrderByCreatedAtDesc(RequestStatus s);
+    }
+    interface Invitations extends JpaRepository<Invitation, Long> {
+        List<Invitation> findByRequest(TutorRequest r);
+        List<Invitation> findByTutorOrderByCreatedAtDesc(TutorProfile t);
+        Optional<Invitation> findByRequestAndTutor(TutorRequest r, TutorProfile t);
+    }
+    interface Lessons extends JpaRepository<Lesson, Long> {
+        List<Lesson> findByParentOrderByStartAtDesc(Account parent);
+        List<Lesson> findByTutorOrderByStartAtDesc(TutorProfile t);
+        List<Lesson> findAllByOrderByStartAtDesc();
+    }
+    interface Students extends JpaRepository<Student, Long> {
+        List<Student> findByTutor(TutorProfile t);
+    }
+    interface Receipts extends JpaRepository<Receipt, Long> {
+        List<Receipt> findByTutorOrderByCreatedAtDesc(TutorProfile t);
+        List<Receipt> findByParentOrderByCreatedAtDesc(Account parent);
+    }
+    interface Messages extends JpaRepository<Message, Long> {
+        @Query("select m from Message m where m.sender = :a or m.receiver = :a order by m.sentAt desc, m.id desc")
+        List<Message> involving(@Param("a") Account a);
+        @Query("select m from Message m where (m.sender = :a and m.receiver = :b) or (m.sender = :b and m.receiver = :a) order by m.sentAt, m.id")
+        List<Message> between(@Param("a") Account a, @Param("b") Account b);
+        long countByReceiverAndSeenFalse(Account receiver);
+    }
+    interface Tickets extends JpaRepository<Ticket, Long> {
+        List<Ticket> findByAuthorOrderByCreatedAtDesc(Account a);
+        List<Ticket> findAllByOrderByCreatedAtDesc();
+    }
+    interface Reviews extends JpaRepository<Review, Long> {
+        List<Review> findByTutorAndHiddenFalseOrderByCreatedAtDesc(TutorProfile t);
+        Optional<Review> findByTutorAndParent(TutorProfile t, Account parent);
+        List<Review> findAllByOrderByCreatedAtDesc();
+    }
+    interface Notifications extends JpaRepository<Notification, Long> {
+        List<Notification> findTop50ByAccountOrderByCreatedAtDesc(Account a);
+        long countByAccountAndSeenFalse(Account a);
+    }
+    interface AuditLogs extends JpaRepository<AuditLog, Long> {
+        List<AuditLog> findTop200ByOrderByCreatedAtDesc();
+    }
+    interface Catalog extends JpaRepository<CatalogItem, Long> {
+        List<CatalogItem> findByTypeOrderById(CatalogType type);
+    }
+    interface Settings extends JpaRepository<Setting, Long> {
+        Optional<Setting> findByCode(String code);
+    }
+}
