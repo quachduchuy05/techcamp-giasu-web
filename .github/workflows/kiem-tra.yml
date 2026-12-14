@@ -17,7 +17,9 @@ jobs:
           java-version: 21
           cache: maven
       - name: Biên dịch và chạy test
-        run: ./mvnw -B test
+        run: |
+          report(){ echo "::error::$(grep -E "ERROR|FAIL|Exception|Caused by|error:" build.log | head -25 | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; }
+          ./mvnw -B test > build.log 2>&1 || { report; tail -40 build.log; exit 1; }
 
   # Build đúng file sẽ đưa lên Vercel rồi chạy thử với PostgreSQL
   container:
@@ -33,7 +35,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build image
-        run: docker build -f Dockerfile.vercel -t giasu .
+        run: |
+          report(){ echo "::error::$(grep -E "ERROR|FAIL|Exception|Caused by|error:" docker.log | head -25 | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; }
+          docker build --progress=plain -f Dockerfile.vercel -t giasu . > docker.log 2>&1 || { report; tail -40 docker.log; exit 1; }
       - name: Chạy và đăng nhập thử
         run: |
           docker run -d --name giasu --network host \
@@ -46,7 +50,7 @@ jobs:
           location=$(curl -s -o /dev/null -w '%{redirect_url}' -H 'X-Forwarded-Proto: https' -H "Cookie: SESSION=$session" \
             -d username=admin -d password=thu-nghiem-CI-123 --data-urlencode "_csrf=$token" http://localhost:8080/login)
           echo "chuyển tới: $location"
-          case "$location" in https://*/) ;; *) docker logs giasu; exit 1 ;; esac
+          case "$location" in https://*/) ;; *) docker logs giasu > app.log 2>&1; echo "::error::sai địa chỉ: $location token=${#token} session=${#session}%0A$(grep -E 'ERROR|Exception|Caused by' app.log | head -20 | cut -c1-300 | awk '{printf "%s%%0A", $0}')"; exit 1 ;; esac
       - name: Nhật ký khi lỗi
         if: failure()
         run: docker logs giasu || true
