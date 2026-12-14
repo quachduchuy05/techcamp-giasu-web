@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Tìm gia sư - CoreLink</title></head>
+<body><main>
+<h1 class="headline">Gia sư <span>đã duyệt</span></h1>
+<form method="get" th:action="@{/gia-su}">
+  <div class="search"><input name="q" th:value="${q}" placeholder="Tìm tên, môn…" aria-label="Từ khóa"><button style="margin:0">Tìm</button></div>
+  <details class="card" th:open="${grade != '' or area != '' or maxFee > 0 or minYears > 0 or verified}">
+    <summary>☰ Bộ lọc</summary>
+    <label>Cấp học</label><select name="grade"><option value="">Mọi cấp</option><option th:each="s : ${grades}" th:value="${s}" th:text="${s}" th:selected="${s == grade}"></option></select>
+    <label>Khu vực</label><select name="area"><option value="">Mọi khu vực</option><option th:each="s : ${areas}" th:value="${s}" th:text="${s}" th:selected="${s == area}"></option></select>
+    <label>Học phí tối đa (đ)</label><input type="number" name="maxFee" min="0" step="10000" th:value="${maxFee > 0 ? maxFee : ''}">
+    <label>Kinh nghiệm từ (năm)</label><input type="number" name="minYears" min="0" th:value="${minYears > 0 ? minYears : ''}">
+    <label style="display:flex;gap:10px"><input type="checkbox" name="verified" value="true" th:checked="${verified}"> Chỉ gia sư đã xác minh</label>
+    <button class="wide">Áp dụng</button>
+  </details>
+  <input type="hidden" name="subject" th:value="${subject}">
+</form>
+<div class="chips">
+  <a th:href="@{/gia-su(q=${q},grade=${grade},area=${area})}" th:classappend="${subject == ''} ? 'on'">Mọi môn</a>
+  <a th:each="s : ${subjects}" th:href="@{/gia-su(q=${q},grade=${grade},area=${area},subject=${s})}" th:classappend="${s == subject} ? 'on'" th:text="${s}"></a>
+</div>
+<p class="muted" th:if="${#lists.isEmpty(tutors)}">Không tìm thấy gia sư phù hợp.</p>
+<div class="cards"><th:block th:each="t : ${tutors}"><div th:replace="~{parts :: tutor(${t})}"></div></th:block></div>
+</main></body></html>

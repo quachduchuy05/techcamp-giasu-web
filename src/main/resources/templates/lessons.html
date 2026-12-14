@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Buổi học - CoreLink</title></head>
+<body><main>
+<h1>Buổi học của tôi</h1>
+<div class="seg">
+  <a th:href="@{/buoi-hoc(status=${status})}" th:classappend="${type == null} ? 'on'">Tất cả</a>
+  <a th:href="@{/buoi-hoc(status=${status},type='ROUTE')}" th:classappend="${type != null and type.name() == 'ROUTE'} ? 'on'">Theo lộ trình</a>
+  <a th:href="@{/buoi-hoc(status=${status},type='INSTANT')}" th:classappend="${type != null and type.name() == 'INSTANT'} ? 'on'">Học ngay</a>
+</div>
+<div class="chips">
+  <a th:href="@{/buoi-hoc(type=${type})}" th:classappend="${status == null} ? 'on'">Mọi trạng thái</a>
+  <a th:each="x : ${statuses}" th:href="@{/buoi-hoc(type=${type},status=${x})}" th:classappend="${x == status} ? 'on'" th:text="${x.label}"></a>
+</div>
+<th:block th:replace="~{parts :: lessonCards(${lessons})}"></th:block>
+</main></body></html>

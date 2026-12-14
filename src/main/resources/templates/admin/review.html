@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Duyệt hồ sơ - CoreLink Admin</title></head>
+<body><main>
+<h1 style="margin-bottom:18px">Duyệt hồ sơ gia sư</h1>
+<p class="sub">Thẩm định danh tính &amp; chất lượng chuyên môn</p>
+<div class="stats">
+  <div class="stat"><b class="blue" th:text="${waiting}"></b>Hồ sơ chờ duyệt</div>
+  <div class="stat"><b th:text="${ongoing}"></b>Lớp đang dạy</div>
+  <div class="stat"><b class="amber" th:text="${openTickets}"></b>Yêu cầu hỗ trợ</div>
+</div>
+<div class="chips solid">
+  <a th:href="@{/admin/duyet}" th:classappend="${tab == 'wait'} ? 'on'" th:text="'Chờ duyệt (' + ${waiting} + ')'"></a>
+  <a th:href="@{/admin/duyet(tab='ok')}" th:classappend="${tab == 'ok'} ? 'on'">Đã xác minh</a>
+  <a th:href="@{/admin/duyet(tab='more')}" th:classappend="${tab == 'more'} ? 'on'">Cần bổ sung</a>
+</div>
+<p class="muted" th:if="${#lists.isEmpty(list)}">Không có hồ sơ nào.</p>
+<div class="cards">
+  <div class="card" th:each="a, st : ${list}" th:classappend="${st.even} ? 'tint'">
+    <div class="who">
+      <img th:if="${a.t.avatar}" class="avatar" th:src="@{/anh/{f}(f=${a.t.avatar})}" alt="">
+      <div th:unless="${a.t.avatar}" class="avatar">🎓</div>
+      <h3 th:text="${a.t.account.fullName}"></h3>
+      <span class="tag" th:classappend="${a.state == 'wait'} ? 'warn' : (${a.state == 'ok'} ? 'ok-tag' : 'danger')"
+            th:text="${a.state == 'wait'} ? 'Chờ duyệt' : (${a.state == 'ok'} ? 'Đã xác minh' : 'Cần bổ sung')"></span>
+    </div>
+    <p class="meta" th:text="${(a.t.school != null and a.t.school != '' ? a.t.school + ' · ' : '') + (a.t.subjects ?: 'Chưa khai môn') + (a.t.area != null and a.t.area != '' ? ' · ' + a.t.area : '')}"></p>
+    <div class="checks-row">
+      <span class="tag" th:classappend="${a.t.identityStatus.name() == 'APPROVED'} ? 'ok-tag'" th:text="(${a.t.identityStatus.name() == 'APPROVED'} ? '✓ ' : '') + 'CCCD' + (${a.t.identityStatus.name() == 'NONE'} ? ': chưa gửi' : (${a.t.identityStatus.name() == 'PENDING'} ? ': chờ' : ''))"></span>
+      <span class="tag" th:classappend="${a.hasCertificate} ? 'ok-tag'" th:text="${a.hasCertificate} ? '✓ Bằng cấp' : 'Chưa duyệt bằng'"></span>
+      <span class="tag" th:classappend="${a.t.committedAt != null} ? 'ok-tag'" th:text="${a.t.committedAt != null} ? '✓ Cam kết TT 29' : 'Chưa cam kết'"></span>
+    </div>
+    <div class="actions" style="justify-content:space-between">
+      <a class="btn ghost narrow-btn" th:href="@{/admin/duyet/gia-su/{id}(id=${a.t.id})}">Xem giấy tờ</a>
+      <a class="btn narrow-btn" th:if="${a.state == 'wait'}" th:href="@{/admin/duyet/gia-su/{id}(id=${a.t.id})}">Thẩm định &amp; duyệt</a>
+    </div>
+  </div>
+</div>
+</main></body></html>

@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Đăng ký - CoreLink</title></head>
+<body><main>
+<div class="card narrow">
+  <h1>Đăng ký tài khoản</h1>
+  <form th:action="@{/dang-ky}" method="post">
+    <label>Bạn là</label>
+    <div class="checks"><label><input type="radio" name="role" value="PARENT" checked> Phụ huynh</label>
+      <label><input type="radio" name="role" value="TUTOR"> Gia sư</label></div>
+    <label for="n">Họ và tên</label><input id="n" name="fullName" required maxlength="80">
+    <label for="u">Số điện thoại</label><input id="u" name="username" required pattern="0\d{9}" inputmode="numeric">
+    <label for="p">Mật khẩu (từ 6 ký tự)</label><input id="p" type="password" name="password" required minlength="6" maxlength="60">
+    <p><label style="font-weight:400"><input type="checkbox" name="agree" value="true" required> Tôi đồng ý với
+      <a th:href="@{/phap-ly/dieu-khoan}" target="_blank">điều khoản</a> và <a th:href="@{/phap-ly/bao-mat}" target="_blank">chính sách bảo mật</a></label></p>
+    <button>Đăng ký</button>
+  </form>
+</div>
+</main></body></html>

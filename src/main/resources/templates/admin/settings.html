@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Cấu hình - CoreLink</title></head>
+<body><main>
+<h1>Quy tắc vận hành &amp; nội dung pháp lý</h1>
+<form class="card" th:each="s : ${settings}" th:action="@{/admin/cau-hinh/{id}(id=${s.id})}" method="post">
+  <label th:text="${s.code}"></label>
+  <textarea th:if="${s.code.startsWith('LEGAL_')}" name="content" maxlength="4000" th:text="${s.content}"></textarea>
+  <input th:unless="${s.code.startsWith('LEGAL_')}" type="number" name="content" min="0" max="9999" th:value="${s.content}">
+  <span class="muted" th:text="'Cập nhật: ' + ${#temporals.format(s.updatedAt, 'dd/MM/yyyy HH:mm')}"></span><br>
+  <button>Lưu</button>
+</form>
+</main></body></html>

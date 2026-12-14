@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Yêu cầu - CoreLink</title></head>
+<body><main>
+<h1>Yêu cầu tìm gia sư</h1>
+<form class="card row" method="get" th:action="@{/admin/yeu-cau}">
+  <select name="status"><option value="">Mọi trạng thái</option><option th:each="x : ${statuses}" th:value="${x}" th:text="${x.label}" th:selected="${x == status}"></option></select><button>Lọc</button></form>
+<div class="card table"><table><tr><th>Ngày</th><th>Phụ huynh</th><th>Yêu cầu</th><th>Trạng thái</th></tr>
+  <tr th:each="r : ${requests}"><td><a th:href="@{/admin/yeu-cau/{id}(id=${r.id})}" th:text="${#temporals.format(r.createdAt, 'dd/MM HH:mm')}"></a></td>
+    <td th:text="${r.parent.fullName}"></td><td th:text="${r.type.label} + ': ' + ${r.subject} + ' ' + ${r.grade}"></td>
+    <td><span class="tag" th:text="${r.status.label}"></span>
+      <span class="badge" th:if="${r.status.name() == 'OPEN' and r.createdAt.isBefore(r.type.name() == 'INSTANT' ? instantLimit : routeLimit)}">quá hạn</span></td></tr></table></div>
+</main></body></html>

@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Đánh giá - CoreLink</title></head>
+<body><main>
+<h1>Kiểm duyệt đánh giá</h1>
+<div class="card table"><table><tr><th>Phụ huynh</th><th>Gia sư</th><th>Sao</th><th>Nhận xét</th><th></th></tr>
+  <tr th:each="r : ${reviews}"><td th:text="${r.parent.fullName}"></td><td th:text="${r.tutor.account.fullName}"></td><td th:text="${r.stars}"></td><td class="pre" th:text="${r.comment}"></td>
+    <td><form th:action="@{/admin/danh-gia/{id}(id=${r.id})}" method="post"><input type="hidden" name="hidden" th:value="${!r.hidden}"><button class="ghost" th:text="${r.hidden} ? 'Hiện lại' : 'Ẩn'"></button></form></td></tr></table></div>
+</main></body></html>

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Hỗ trợ - CoreLink</title></head>
+<body><main>
+<form class="card" th:action="@{/ho-tro}" method="post">
+  <h1>Gửi yêu cầu hỗ trợ / báo cáo</h1>
+  <p th:if="${about}">Về tài khoản: <b th:text="${about.fullName}"></b><input type="hidden" name="targetId" th:value="${about.id}"></p>
+  <p th:if="${lessonId}">Về buổi học #<span th:text="${lessonId}"></span><input type="hidden" name="lessonId" th:value="${lessonId}"></p>
+  <label th:if="${lessonId != null and me.role.name() == 'PARENT'}" style="display:flex;gap:10px"><input type="checkbox" name="changeTutor" value="true"> Tôi muốn đổi gia sư</label>
+  <label>Loại</label><select name="type"><option th:each="x : ${types}" th:value="${x}" th:text="${x.label}"
+      th:selected="${(lessonId != null and x.name() == 'DISPUTE') or (lessonId == null and about != null and x.name() == 'VIOLATION')}"></option></select>
+  <label>Tiêu đề</label><input name="subject" required maxlength="200">
+  <label>Nội dung</label><textarea name="content" required maxlength="2000"></textarea>
+  <button>Gửi</button>
+</form>
+<div class="card"><h2>Yêu cầu của tôi</h2>
+  <p class="muted" th:if="${#lists.isEmpty(tickets)}">Chưa có.</p>
+  <div th:each="x : ${tickets}" style="border-bottom:1px solid var(--line);padding:6px 0">
+    <b th:text="${x.subject}"></b> <span class="tag" th:text="${x.type.label}"></span> <span class="tag" th:text="${x.status.label}"></span>
+    <p class="pre" th:if="${x.reply}" th:text="'Phản hồi: ' + ${x.reply}"></p></div>
+</div>
+</main></body></html>
