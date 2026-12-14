@@ -16,7 +16,6 @@ import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import techcamp.giasu.model.*;
 import techcamp.giasu.model.Types.*;
@@ -206,8 +205,7 @@ public class AdminController {
     }
 
     private void deleteFile(String name, boolean isPrivate) {
-        try { java.nio.file.Files.delete(core.file(name, isPrivate)); }
-        catch (java.io.IOException | ResponseStatusException ignored) { }
+        core.delete(name, isPrivate);
     }
 
     // ----- Duyệt & xác minh -----

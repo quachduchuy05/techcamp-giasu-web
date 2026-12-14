@@ -117,3 +117,29 @@ document.querySelectorAll('[data-eye]').forEach(b => b.addEventListener('click',
 
 // Yêu cầu học ngay: tự gắn vị trí như ứng dụng gọi xe
 if (window.isSecureContext) document.querySelectorAll('[data-geo-auto]').forEach(b => b.click());
+
+// Thu nhỏ ảnh trước khi gửi: nhanh hơn trên điện thoại và nằm trong giới hạn dung lượng của máy chủ
+document.querySelectorAll('input[type=file][accept^="image/"]').forEach(input => input.addEventListener('change', async () => {
+  const file = input.files[0];
+  if (!file || file.size < 400 * 1024 || !window.createImageBitmap || !window.DataTransfer) return;
+  const buttons = input.form?.querySelectorAll('button:not([type=button])') || [];
+  buttons.forEach(b => b.disabled = true);
+  try {
+    const image = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const scale = Math.min(1, 1600 / Math.max(image.width, image.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(image.width * scale);
+    canvas.height = Math.round(image.height * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise(done => canvas.toBlob(done, 'image/jpeg', .85));
+    if (blob && blob.size < file.size) {
+      const box = new DataTransfer();
+      box.items.add(new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }));
+      input.files = box.files;
+    }
+  } catch { /* không đọc được thì giữ tệp gốc */ }
+  buttons.forEach(b => b.disabled = false);
+}));

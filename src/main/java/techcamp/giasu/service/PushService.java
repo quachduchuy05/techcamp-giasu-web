@@ -17,17 +17,24 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.Executors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import techcamp.giasu.model.Account;
 import techcamp.giasu.model.PushDevice;
+import techcamp.giasu.model.ServerSecret;
 import techcamp.giasu.repo.Repos.PushDevices;
+import techcamp.giasu.repo.Repos.ServerSecrets;
 import tools.jackson.databind.ObjectMapper;
 
 /** Gửi thông báo đẩy tới các thiết bị đã đăng ký của một tài khoản. */
@@ -39,29 +46,43 @@ public class PushService {
     private final List<String> allowedHosts;
     private final String subject;
     private final KeyPair keys;
+    private final boolean wait;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     private final ExecutorService background = Executors.newVirtualThreadPerTaskExecutor();
     private final ObjectMapper json = new ObjectMapper();
 
     public PushService(PushDevices devices, @Value("${app.push.allowed-hosts}") List<String> allowedHosts,
-                       @Value("${app.push.subject}") String subject, @Value("${app.push.key-file}") String keyFile)
+                       @Value("${app.push.subject}") String subject, @Value("${app.push.key-file}") String keyFile,
+                       @Value("${app.push.wait:false}") boolean wait, ServerSecrets secrets)
             throws IOException, GeneralSecurityException {
         this.devices = devices;
         this.allowedHosts = allowedHosts;
         this.subject = subject;
-        this.keys = loadKeys(Path.of(keyFile));
+        this.wait = wait;
+        this.keys = loadKeys(secrets, Path.of(keyFile));
     }
 
-    /** Khóa máy chủ sinh một lần rồi giữ lại; đổi khóa thì mọi thiết bị phải đăng ký lại. */
-    private static KeyPair loadKeys(Path file) throws IOException, GeneralSecurityException {
-        if (Files.exists(file)) {
-            List<String> lines = Files.readAllLines(file);
-            return WebPush.keyPair(WebPush.decode(lines.get(0)), WebPush.decode(lines.get(1)));
+    /**
+     * Khóa máy chủ sinh một lần rồi giữ trong cơ sở dữ liệu; đổi khóa thì mọi thiết bị phải đăng ký lại.
+     * Tệp khóa của bản cũ (nếu có) được nhập vào để thiết bị đã đăng ký vẫn dùng tiếp.
+     */
+    private static KeyPair loadKeys(ServerSecrets secrets, Path oldFile) throws IOException, GeneralSecurityException {
+        var saved = secrets.findByCode("VAPID");
+        if (saved.isEmpty()) {
+            List<String> lines;
+            if (Files.exists(oldFile)) lines = Files.readAllLines(oldFile);
+            else {
+                KeyPair pair = WebPush.newKeyPair();
+                lines = List.of(WebPush.encode(WebPush.scalar(pair.getPrivate())), WebPush.encode(WebPush.point((ECPublicKey) pair.getPublic())));
+            }
+            ServerSecret secret = new ServerSecret();
+            secret.setCode("VAPID"); secret.setSecret(lines.get(0) + ":" + lines.get(1));
+            try { secrets.save(secret); }
+            catch (DataIntegrityViolationException other) { /* máy chủ khác vừa tạo, dùng khóa của nó */ }
+            saved = secrets.findByCode("VAPID");
         }
-        KeyPair pair = WebPush.newKeyPair();
-        if (file.getParent() != null) Files.createDirectories(file.getParent());
-        Files.write(file, List.of(WebPush.encode(WebPush.scalar(pair.getPrivate())), WebPush.encode(WebPush.point((ECPublicKey) pair.getPublic()))));
-        return pair;
+        String[] parts = saved.orElseThrow().getSecret().split(":");
+        return WebPush.keyPair(WebPush.decode(parts[0]), WebPush.decode(parts[1]));
     }
 
     public String publicKey() { return WebPush.encode(WebPush.point((ECPublicKey) keys.getPublic())); }
@@ -88,13 +109,22 @@ public class PushService {
         List<PushDevice> targets = devices.findByAccount(to);
         if (targets.isEmpty()) return;
         String payload = json.writeValueAsString(Map.of("title", "CoreLink", "body", body, "url", link == null ? "/thong-bao" : link));
-        Runnable job = () -> targets.forEach(d -> background.submit(() -> deliver(d, payload)));
+        Runnable job = () -> {
+            var sending = targets.stream().map(d -> background.submit(() -> deliver(d, payload))).toList();
+            if (wait) sending.forEach(PushService::finish);
+        };
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() { job.run(); }
             });
         } else job.run();
+    }
+
+    private static void finish(Future<?> sending) {
+        try { sending.get(5, TimeUnit.SECONDS); }
+        catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        catch (ExecutionException | TimeoutException ignored) { /* đã ghi log ở deliver */ }
     }
 
     private void deliver(PushDevice device, String payload) {

@@ -5,7 +5,6 @@ import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.MediaType;
@@ -225,9 +224,9 @@ public class SharedController {
         Lesson l = lessons.findById(id).orElseThrow(Core::notFound);
         Core.own(isTutor(l, me) || isParent(l, me) || me.getAdminRole() == AdminRole.SUPER || me.getAdminRole() == AdminRole.SUPPORT);
         String name = l.getReportPhoto();
-        var path = core.file(name, true);
+        var image = core.load(name, true);
         return ResponseEntity.ok().contentType(name.endsWith("png") ? MediaType.IMAGE_PNG : MediaType.IMAGE_JPEG)
-                .header("Cache-Control", "no-store").body(new FileSystemResource(path));
+                .header("Cache-Control", "no-store").body(image);
     }
 
     // ----- Tin nhắn -----
@@ -359,6 +358,6 @@ public class SharedController {
                 || name.equals(t.getPortrait()) || certificates.findByTutor(t).stream().anyMatch(c -> name.equals(c.getFile()))).orElse(false);
         Core.own(reviewer || owner);
         return ResponseEntity.ok().contentType(name.endsWith("png") ? MediaType.IMAGE_PNG : MediaType.IMAGE_JPEG)
-                .header("Cache-Control", "no-store").body(new FileSystemResource(core.file(name, true)));
+                .header("Cache-Control", "no-store").body(core.load(name, true));
     }
 }
