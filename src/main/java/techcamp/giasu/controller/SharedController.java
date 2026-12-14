@@ -22,6 +22,7 @@ import techcamp.giasu.model.Types.*;
 import techcamp.giasu.repo.Repos.*;
 import techcamp.giasu.service.Core;
 import techcamp.giasu.service.Matching;
+import techcamp.giasu.service.PushService;
 
 /** Chức năng dùng chung cho phụ huynh và gia sư: buổi học, tin nhắn, hỗ trợ, thông báo, tài khoản. */
 @Controller
@@ -38,12 +39,13 @@ public class SharedController {
     private final Notifications notifications;
     private final Certificates certificates;
     private final Core core;
+    private final PushService push;
     private final PasswordEncoder encoder;
 
-    public SharedController(Requests requests, Parents parents, Lessons lessons, Messages messages, Accounts accounts, Tutors tutors, Invitations invitations,
+    public SharedController(PushService push, Requests requests, Parents parents, Lessons lessons, Messages messages, Accounts accounts, Tutors tutors, Invitations invitations,
                             Tickets tickets, Notifications notifications, Certificates certificates, Core core,
                             PasswordEncoder encoder) {
-        this.requests = requests; this.parents = parents; this.lessons = lessons; this.messages = messages; this.accounts = accounts; this.tutors = tutors;
+        this.push = push; this.requests = requests; this.parents = parents; this.lessons = lessons; this.messages = messages; this.accounts = accounts; this.tutors = tutors;
         this.invitations = invitations; this.tickets = tickets; this.notifications = notifications;
         this.certificates = certificates; this.core = core; this.encoder = encoder;
     }
@@ -284,6 +286,7 @@ public class SharedController {
             Message m = new Message();
             m.setSender(me); m.setReceiver(other); m.setBody(Core.text(body, 2000));
             messages.save(m);
+            push.send(other, "Tin nhắn mới từ " + me.getFullName(), "/tin-nhan/" + me.getId());
         }
         return "redirect:/tin-nhan/" + id;
     }

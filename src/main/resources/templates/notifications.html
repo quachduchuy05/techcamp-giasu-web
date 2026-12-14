@@ -3,6 +3,7 @@
 <head><title>Thông báo - CoreLink</title></head>
 <body><main>
 <h1>Thông báo</h1>
+<th:block th:replace="~{push :: card}"></th:block>
 <div class="card">
   <p class="muted" th:if="${#lists.isEmpty(notes)}">Chưa có thông báo.</p>
   <p th:each="n : ${notes}">

@@ -25,10 +25,11 @@ public class Core {
     private final Settings settings;
     private final Catalog catalog;
     private final Path uploadRoot;
+    private final PushService push;
 
-    public Core(Accounts accounts, Tutors tutors, Parents parents, Notifications notifications,
+    public Core(PushService push, Accounts accounts, Tutors tutors, Parents parents, Notifications notifications,
                 AuditLogs audits, Settings settings, Catalog catalog, @Value("${app.upload-dir}") String dir) {
-        this.accounts = accounts; this.tutors = tutors; this.parents = parents;
+        this.push = push; this.accounts = accounts; this.tutors = tutors; this.parents = parents;
         this.notifications = notifications; this.audits = audits; this.settings = settings;
         this.catalog = catalog; this.uploadRoot = Path.of(dir).toAbsolutePath().normalize();
     }
@@ -68,6 +69,7 @@ public class Core {
         Notification n = new Notification();
         n.setAccount(to); n.setBody(text(body, 1000)); n.setLink(link);
         notifications.save(n);
+        push.send(to, n.getBody(), link);
     }
 
     public void audit(Principal admin, String action) {
