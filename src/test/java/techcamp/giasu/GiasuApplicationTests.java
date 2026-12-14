@@ -229,6 +229,16 @@ class GiasuApplicationTests {
 		ok(post("/admin/nguoi-dung/" + third + "/mat-khau"), admin);
 		assertEquals(false, oldHash.equals(accounts.findById(third).orElseThrow().getPassword()));
 
+		// Sai mật khẩu 5 lần thì tạm khóa, kể cả khi sau đó nhập đúng; máy khác không bị ảnh hưởng
+		for (int i = 0; i < 5; i++)
+			assertEquals("/login?error", call(post("/login").param("username", "0900000002").param("password", "sai"), null)
+					.getResponse().getRedirectedUrl());
+		assertEquals("/login?wait", call(post("/login").param("username", "0900 000 002").param("password", "123456"), null)
+				.getResponse().getRedirectedUrl());
+		page("/login?wait", null);
+		assertEquals("/", call(post("/login").param("username", "0900000002").param("password", "123456")
+				.with(r -> { r.setRemoteAddr("10.0.0.9"); return r; }), null).getResponse().getRedirectedUrl());
+
 		// Khóa tài khoản thì phiên đang mở bị chặn
 		ok(post("/admin/nguoi-dung/" + parentId + "/khoa").param("locked", "true").param("reason", "Thử"), admin);
 		assertEquals("/login?locked", call(get("/ph"), parent).getResponse().getRedirectedUrl());

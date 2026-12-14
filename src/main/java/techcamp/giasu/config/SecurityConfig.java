@@ -1,7 +1,10 @@
 package techcamp.giasu.config;
 
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.context.annotation.Bean;
@@ -17,6 +20,10 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
+import org.springframework.security.web.authentication.SimpleUrlAuthenticationFailureHandler;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -30,8 +37,24 @@ public class SecurityConfig implements WebMvcConfigurer {
     public SecurityConfig(Accounts accounts) { this.accounts = accounts; }
 
     @Bean
-    SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain filterChain(HttpSecurity http, LoginGuard guard) throws Exception {
+        var success = new SavedRequestAwareAuthenticationSuccessHandler();
+        var failure = new SimpleUrlAuthenticationFailureHandler("/login?error");
+        // đang bị khóa thì dừng ngay, không kiểm tra mật khẩu
+        OncePerRequestFilter limit = new OncePerRequestFilter() {
+            @Override
+            protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
+                    throws ServletException, IOException {
+                if ("POST".equals(req.getMethod()) && (req.getContextPath() + "/login").equals(req.getRequestURI())
+                        && guard.blocked(req.getParameter("username"), req.getRemoteAddr())) {
+                    res.sendRedirect(req.getContextPath() + "/login?wait");
+                    return;
+                }
+                chain.doFilter(req, res);
+            }
+        };
         return http
+                .addFilterBefore(limit, UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/", "/login", "/dang-ky", "/quen-mat-khau", "/css/**", "/js/**", "/error", "/gia-su/**", "/phap-ly/**",
                                 "/tro-giup", "/anh/**", "/qr-login/**", "/qr/ho-so/**").permitAll()
@@ -43,7 +66,16 @@ public class SecurityConfig implements WebMvcConfigurer {
                                 "/admin/phieu/**", "/admin/danh-gia/**").hasAnyAuthority("ADM_SUPER", "ADM_SUPPORT")
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
-                .formLogin(f -> f.loginPage("/login").defaultSuccessUrl("/", false).permitAll())
+                .formLogin(f -> f.loginPage("/login")
+                        .successHandler((req, res, auth) -> {
+                            guard.succeeded(req.getParameter("username"), req.getRemoteAddr());
+                            success.onAuthenticationSuccess(req, res, auth);
+                        })
+                        .failureHandler((req, res, ex) -> {
+                            guard.failed(req.getParameter("username"), req.getRemoteAddr());
+                            failure.onAuthenticationFailure(req, res, ex);
+                        })
+                        .permitAll())
                 .logout(l -> l.logoutSuccessUrl("/login?logout"))
                 .build();
     }
