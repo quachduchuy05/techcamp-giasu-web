@@ -459,7 +459,7 @@ body.landing{color-scheme:light;--bg:#fff;--card:#fff;--line:#e6e9f2;--line-stro
 .push-card .row{margin-top:10px}
 .push-card .row button{margin:0;padding:8px 16px;font-size:13px}
 
-/* ===== Gia sư và admin: kính mờ xanh ===== */
+/* ===== Ba phân hệ: kính mờ xanh ===== */
 body.tutor-app.glass{--line:#ffffffb3;--line-strong:#b9cdf5;--tint:#e4eeffb8;
   background:linear-gradient(135deg,#dbe9ff 0%,#eef5ff 45%,#d6e4ff 100%);background-attachment:fixed}
 /* hai quầng màu trôi chậm phía sau để lớp kính có thứ để làm mờ */
@@ -522,3 +522,12 @@ body.tutor-app.glass .radar-status{background:#ffffffd9;-webkit-backdrop-filter:
   body.tutor-app.glass .search{background:transparent}
   body.tutor-app.glass .search .btn{width:100%}
 }
+/* các phần riêng của phụ huynh */
+body.tutor-app.glass a.tile{background:linear-gradient(145deg,#ffffffc7,#ffffff73);-webkit-backdrop-filter:blur(18px) saturate(160%);
+  backdrop-filter:blur(18px) saturate(160%);border:1px solid #ffffffd9;box-shadow:0 10px 34px -18px #1e40af66,inset 0 1px 0 #fff;
+  transition:transform .28s ease,box-shadow .28s ease,border-color .28s ease}
+body.tutor-app.glass a.tile:hover{transform:translateY(-4px);border-color:#9dbbff;box-shadow:0 18px 40px -18px #3b82f699}
+body.tutor-app.glass .seg{background:#ffffff80}
+body.tutor-app.glass .seg a.on{background:linear-gradient(135deg,#4f7cf3,#38a5f8)}
+@media (prefers-reduced-motion:reduce){body.tutor-app.glass a.tile:hover{transform:none}}
+body.tutor-app.glass button.outline,body.tutor-app.glass .btn.outline{color:var(--pink);background:#ffffffb3;border:1.5px solid var(--pink)}
