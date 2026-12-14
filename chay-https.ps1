@@ -34,15 +34,18 @@ $env:SERVER_PORT = "$port"
 $env:SERVER_SSL_KEY_STORE = 'file:./certs/giasu.p12'
 $env:SERVER_SSL_KEY_STORE_PASSWORD = $password
 $env:SERVER_SSL_KEY_STORE_TYPE = 'PKCS12'
+# Them cong HTTP chi cho may nay; ten cookie rieng de khong vuong cookie cu
+$env:APP_LOCALHTTPPORT = '8080'
+$env:SERVER_SERVLET_SESSION_COOKIE_NAME = 'CORELINK_SESSION'
 
 Write-Host ''
-Write-Host "Tren may tinh:   https://localhost:$port"
+Write-Host 'Tren may tinh:   http://localhost:8080'
 Write-Host "Tren dien thoai: https://${ip}:$port   (cung Wi-Fi voi may tinh)"
-Write-Host 'Trinh duyet se canh bao chung chi tu ky: chon Nang cao -> Tiep tuc truy cap.'
+Write-Host 'Tren dien thoai, trinh duyet se canh bao chung chi tu ky: chon Nang cao -> Tiep tuc truy cap.'
 Write-Host 'Dung app: Ctrl+C.  Luu y: phai tat ban dang chay o cong 8080 truoc.'
 Write-Host ''
 
 try { .\mvnw.cmd spring-boot:run }
 finally {
-    Remove-Item Env:SERVER_PORT, Env:SERVER_SSL_KEY_STORE, Env:SERVER_SSL_KEY_STORE_PASSWORD, Env:SERVER_SSL_KEY_STORE_TYPE -ErrorAction SilentlyContinue
+    Remove-Item Env:SERVER_PORT, Env:SERVER_SSL_KEY_STORE, Env:SERVER_SSL_KEY_STORE_PASSWORD, Env:SERVER_SSL_KEY_STORE_TYPE, Env:APP_LOCALHTTPPORT, Env:SERVER_SERVLET_SESSION_COOKIE_NAME -ErrorAction SilentlyContinue
 }

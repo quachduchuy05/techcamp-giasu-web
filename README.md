@@ -70,10 +70,17 @@ Giao diện ở `src/main/resources/templates`, màu sắc ở `static/css/app.c
 
 ## Thử GPS trên điện thoại (HTTPS)
 
-Tắt app đang chạy ở cổng 8080 (hai bản không dùng chung được database), rồi:
+Tắt app đang chạy, rồi:
 
 ```
 powershell -ExecutionPolicy Bypass -File .\chay-https.ps1
 ```
 
-Script in ra địa chỉ để mở trên điện thoại. Chứng chỉ tự ký nên trình duyệt sẽ cảnh báo, chỉ dùng để thử trong mạng nhà.
+Một bản app mở hai cổng, dùng chung dữ liệu:
+
+| Địa chỉ | Dùng ở đâu |
+|---|---|
+| `http://localhost:8080` | Trên chính máy chạy app. Không mở ra mạng. |
+| `https://<IP máy>:8443` | Điện thoại cùng Wi-Fi. Script in ra địa chỉ. |
+
+Chứng chỉ tự ký nên điện thoại sẽ cảnh báo, chỉ dùng để thử trong mạng nhà.
