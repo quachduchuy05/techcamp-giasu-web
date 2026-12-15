@@ -47,7 +47,7 @@
     <p style="margin-bottom:0"><a th:href="@{/ho-tro(about=${t.account.id})}">Báo cáo vi phạm</a></p>
   </div>
   <form class="card tint" th:if="${t.trialAccepted}" th:action="@{/ph/hoc-thu}" method="post">
-    <h2>Đặt lịch học thử (có phí)</h2>
+    <h2>Đặt lịch học thử (60 phút, có phí)</h2>
     <input type="hidden" name="tutorId" th:value="${t.id}">
     <label>Môn học</label><input name="subject" required maxlength="100">
     <label>Thời gian</label><input type="datetime-local" name="startAt" required>

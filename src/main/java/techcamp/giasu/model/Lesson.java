@@ -39,5 +39,10 @@ public class Lesson {
     @Column(length = 1000) private String nextPlan;
     private LocalDateTime reportedAt;
     private boolean parentConfirmed;
+    private Boolean autoConfirmed;
     private String adminNote;
+
+    /** Đã qua giờ học mà chưa điểm danh. */
+    public boolean isOverdue() { return status == LessonStatus.UPCOMING && startAt != null && startAt.plusMinutes(minutes).isBefore(LocalDateTime.now()); }
+    public boolean isSelfConfirmed() { return Boolean.TRUE.equals(autoConfirmed); }
 }

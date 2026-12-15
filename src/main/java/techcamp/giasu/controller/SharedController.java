@@ -39,13 +39,14 @@ public class SharedController {
     private final Certificates certificates;
     private final Core core;
     private final Matching matching;
+    private final techcamp.giasu.service.LessonRules rules;
     private final PushService push;
     private final PasswordEncoder encoder;
 
     public SharedController(Matching matching, PushService push, Requests requests, Parents parents, Lessons lessons, Messages messages, Accounts accounts, Tutors tutors, Invitations invitations,
                             Tickets tickets, Notifications notifications, Certificates certificates, Core core,
-                            PasswordEncoder encoder) {
-        this.matching = matching; this.push = push; this.requests = requests; this.parents = parents; this.lessons = lessons; this.messages = messages; this.accounts = accounts; this.tutors = tutors;
+                            PasswordEncoder encoder, techcamp.giasu.service.LessonRules rules) {
+        this.rules = rules; this.matching = matching; this.push = push; this.requests = requests; this.parents = parents; this.lessons = lessons; this.messages = messages; this.accounts = accounts; this.tutors = tutors;
         this.invitations = invitations; this.tickets = tickets; this.notifications = notifications;
         this.certificates = certificates; this.core = core; this.encoder = encoder;
     }
@@ -57,6 +58,7 @@ public class SharedController {
                 @RequestParam(required = false) LessonStatus status, Model model) {
         Account me = core.me(principal);
         if (me.getRole() == Role.TUTOR) return "redirect:/gs/lich-day";
+        rules.autoConfirm();
         List<Lesson> all = lessons.findByParentOrderByStartAtDesc(me);
         model.addAttribute("lessons", all.stream()
                 .filter(l -> type == null || l.getType() == type)
@@ -85,6 +87,7 @@ public class SharedController {
 
     @GetMapping("/buoi-hoc/{id}")
     String detail(@PathVariable Long id, Principal principal, Model model) {
+        rules.autoConfirm();
         Account me = core.me(principal);
         Lesson l = mine(id, me);
         model.addAttribute("l", l);
@@ -113,16 +116,32 @@ public class SharedController {
                         @RequestParam(defaultValue = "false") boolean commit, Principal principal) {
         Account me = core.me(principal);
         Lesson l = mine(id, me);
-        Core.own(isTutor(l, me));
+        // Bên nhận đề xuất mới được trả lời: gia sư với lịch phụ huynh đặt, phụ huynh với lịch gia sư đề xuất
+        boolean byTutor = l.getProposedBy() != null && l.getProposedBy().getId().equals(l.getTutor().getAccount().getId());
+        Core.own(byTutor ? isParent(l, me) : isTutor(l, me));
         Core.require(l.getStatus() == LessonStatus.REQUESTED, "Buổi này không chờ xác nhận.");
         if (accept) {
-            Core.require(commit, "Bạn cần tích cam kết trước khi nhận lớp.");
-            l.getTutor().setCommittedAt(LocalDateTime.now());
+            if (!byTutor) {
+                Core.require(commit, "Bạn cần tích cam kết trước khi nhận lớp.");
+                l.getTutor().setCommittedAt(LocalDateTime.now());
+            }
             matching.requireFree(l.getTutor(), l.getStartAt(), l.getMinutes(), l.getId());
+            if (byTutor) reveal(l);
         }
         l.setStatus(accept ? LessonStatus.UPCOMING : LessonStatus.CANCELLED);
-        tellOther(l, me, accept ? "Gia sư đã nhận lịch học thử." : "Gia sư đã từ chối lịch học thử.");
+        l.setProposedBy(null);
+        String who = byTutor ? "Phụ huynh" : "Gia sư";
+        tellOther(l, me, who + (accept ? " đã đồng ý lịch học thử." : " đã từ chối lịch học thử."));
         return "redirect:/buoi-hoc/" + id;
+    }
+
+        /** Địa chỉ nhà chỉ gắn vào buổi học sau khi phụ huynh đồng ý. */
+    private void reveal(Lesson l) {
+        requests.findByParentOrderByCreatedAtDesc(l.getParent()).stream()
+                .filter(r -> l.getSubject().equals(r.getSubject() + " - " + r.getGrade())).findFirst().ifPresent(r -> {
+                    if (r.isOnline()) return;
+                    l.setLocation(r.getAddress()); l.setLat(r.getLat()); l.setLng(r.getLng());
+                });
     }
 
     @PostMapping("/buoi-hoc/{id}/huy")

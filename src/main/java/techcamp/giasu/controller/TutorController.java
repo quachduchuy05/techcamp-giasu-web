@@ -35,12 +35,13 @@ public class TutorController {
     private final Parents parents;
     private final Core core;
     private final Matching matching;
+    private final techcamp.giasu.service.LessonRules rules;
 
-    public TutorController(Certificates certificates, Requests requests, Invitations invitations, Lessons lessons,
+    public TutorController(techcamp.giasu.service.LessonRules rules, Certificates certificates, Requests requests, Invitations invitations, Lessons lessons,
                            Students students, Receipts receipts, Parents parents, Core core, Matching matching) {
         this.certificates = certificates; this.requests = requests; this.invitations = invitations;
         this.lessons = lessons; this.students = students; this.receipts = receipts; this.parents = parents;
-        this.core = core; this.matching = matching;
+        this.core = core; this.matching = matching; this.rules = rules;
     }
 
     @GetMapping
@@ -283,6 +284,33 @@ public class TutorController {
         return "redirect:/gs";
     }
 
+        /** Gia sư đề xuất giờ học thử; phụ huynh đồng ý thì lịch mới có hiệu lực. */
+    @PostMapping("/yeu-cau/{id}/hoc-thu")
+    String proposeTrial(@PathVariable Long id, @RequestParam(defaultValue = "false") boolean commit,
+                        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startAt, Principal principal) {
+        TutorProfile t = core.tutor(principal);
+        commit(t, commit);
+        TutorRequest r = requests.findById(id).orElseThrow(Core::notFound);
+        Core.require(t.isListed() && t.isTrialAccepted(), "Hồ sơ cần được duyệt và đang nhận học thử.");
+        Core.require(r.getStatus() == RequestStatus.OPEN, "Yêu cầu này đã được ghép hoặc đã hủy.");
+        ParentProfile p = parents.findByAccount(r.getParent()).filter(ParentProfile::isConsented).orElse(null);
+        Core.require(p != null && p.isAcceptingInvites(), "Phụ huynh hiện không nhận lời mời.");
+        Core.require(startAt.isAfter(LocalDateTime.now()), "Thời gian phải ở tương lai.");
+        matching.requireFree(t, startAt, Core.TRIAL_MINUTES, null);
+        String subject = r.getSubject() + " - " + r.getGrade();
+        Core.require(lessons.findByTutorOrderByStartAtDesc(t).stream().noneMatch(l -> l.getStatus() == LessonStatus.REQUESTED
+                && l.getParent() != null && l.getParent().getId().equals(r.getParent().getId()) && subject.equals(l.getSubject())),
+                "Bạn đã gửi đề xuất học thử cho lớp này.");
+        Lesson l = new Lesson();
+        l.setTutor(t); l.setParent(r.getParent()); l.setStudentName(p.getStudentName()); l.setSubject(subject);
+        l.setType(LessonType.TRIAL); l.setStatus(LessonStatus.REQUESTED); l.setStartAt(startAt); l.setMinutes(Core.TRIAL_MINUTES);
+        l.setFee(r.getFee() > 0 ? r.getFee() : t.getFee()); l.setLocation(r.isOnline() ? "Học online" : r.getArea());
+        l.setProposedBy(t.getAccount());
+        lessons.save(l);
+        core.notify(r.getParent(), "Gia sư " + t.getAccount().getFullName() + " đề xuất một buổi học thử.", "/buoi-hoc/" + l.getId());
+        return "redirect:/buoi-hoc/" + l.getId();
+    }
+
     @PostMapping("/yeu-cau/{id}/nhan-ngay")
     String takeInstant(@PathVariable Long id, @RequestParam(defaultValue = "false") boolean commit, Principal principal) {
         TutorProfile t = core.tutor(principal);
@@ -330,10 +358,23 @@ public class TutorController {
         return map;
     }
 
+        public record Day(java.time.LocalDate date, String name, List<Lesson> lessons) {}
+
     @GetMapping("/lich-day")
     String schedule(Principal principal, @RequestParam(required = false) LessonType type,
-                    @RequestParam(defaultValue = "next") String tab, Model model) {
+                    @RequestParam(defaultValue = "next") String tab, @RequestParam(defaultValue = "0") int week, Model model) {
+        rules.autoConfirm();
         TutorProfile t = core.tutor(principal);
+        if ("week".equals(tab)) {
+            int offset = Math.max(-52, Math.min(52, week));
+            var monday = java.time.LocalDate.now().with(java.time.DayOfWeek.MONDAY).plusWeeks(offset);
+            var all = lessons.findByTutorOrderByStartAtDesc(t).reversed().stream()
+                    .filter(l -> l.getStatus() != LessonStatus.CANCELLED && (type == null || l.getType() == type)).toList();
+            String[] names = {"Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"};
+            model.addAttribute("days", java.util.stream.IntStream.range(0, 7).mapToObj(i -> new Day(monday.plusDays(i), names[i],
+                    all.stream().filter(l -> l.getStartAt().toLocalDate().equals(monday.plusDays(i))).toList())).toList());
+            model.addAttribute("week", offset);
+        }
         List<Lesson> list = lessons.findByTutorOrderByStartAtDesc(t).stream()
                 .filter(l -> type == null || l.getType() == type)
                 .filter(l -> switch (tab) {

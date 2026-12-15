@@ -18,12 +18,13 @@
     <label>Lịch mong muốn</label><input name="schedule" placeholder="VD: Tối thứ 3, thứ 5" maxlength="200">
     <label>Buổi đầu tiên</label><input type="datetime-local" name="startAt" required>
     <label>Học phí mong muốn (đ/buổi)</label><input type="number" name="fee" min="0" step="10000">
-    <p><label style="font-weight:400"><input type="checkbox" name="trial" value="true"> Học thử trước (có phí)</label></p>
+    <p><label style="font-weight:400"><input type="checkbox" name="trial" value="true"> Học thử trước (60 phút, có phí)</label></p>
   </th:block>
   <th:block th:if="${type.name() == 'INSTANT'}">
     <label>Số người học</label><input type="number" name="studentCount" min="1" max="20" value="1">
     <label>Hạng gia sư</label><select name="tutorRank"><option value="">Bất kỳ</option><option th:each="x : ${ranks}" th:value="${x}" th:text="${x.label}"></option></select>
     <label>Học phí (đ/buổi)</label><input type="number" name="fee" min="0" step="10000" required>
+    <p><label style="font-weight:400"><input type="checkbox" name="trial" value="true"> Học thử trước (60 phút, có phí)</label></p>
   </th:block>
   <label>Điểm yếu / mục tiêu (chọn tối đa 4)</label><div class="pick"><label th:each="w : ${weakOptions}"><input type="checkbox" name="weak" th:value="${w}"><span th:text="${w}"></span></label></div>
   <label>Ghi chú</label><textarea name="note" maxlength="1000"></textarea>

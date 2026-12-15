@@ -92,7 +92,10 @@ public class Core {
         catch (NumberFormatException e) { return fallback; }
     }
 
-        /** Điểm yếu, mục tiêu chọn nhanh khi tạo yêu cầu. */
+            /** Buổi học thử thống nhất 60 phút. */
+    public static final int TRIAL_MINUTES = 60;
+
+    /** Điểm yếu, mục tiêu chọn nhanh khi tạo yêu cầu. */
     public static final java.util.List<String> WEAK_POINTS = java.util.List.of("Mất gốc", "Hổng kiến thức nền", "Chậm tính toán",
             "Khó tập trung", "Ôn thi vào 10", "Ôn thi học kỳ", "Nâng cao, học sinh giỏi", "Phát âm, giao tiếp");
 
