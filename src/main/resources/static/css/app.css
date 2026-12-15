@@ -519,7 +519,7 @@ html:has(body.landing){scroll-behavior:smooth}
     repeating-linear-gradient(90deg,#e3e9fb 0 9px,transparent 9px 120px),
     radial-gradient(circle,#f1f5ff 0,#f7f9ff 55%,#fff 100%);
   box-shadow:0 0 120px 10px #4f7cf324}
-.lp-radar .sweep{position:absolute;inset:-50%;background:conic-gradient(from 0deg,transparent 0 78%,#4f7cf300 78%,#4f7cf345 100%);animation:lp-spin 6s linear infinite}
+.lp-radar .sweep{position:absolute;inset:-50%;background:conic-gradient(from 0deg,transparent 0 78%,#4f7cf300 78%,#4f7cf345 100%);animation:lp-spin 3.6s linear infinite}
 .lp-radar .sweep::after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,transparent 0 99.3%,#4f7cf3 100%);opacity:.55}
 .lp-radar .ring{position:absolute;border-radius:50%;border:1.5px solid #b9c7f3;left:50%;top:50%;transform:translate(-50%,-50%)}
 .lp-radar .r1{width:62%;height:62%;border-style:dashed;border-color:#c5d1f5}
@@ -533,6 +533,11 @@ html:has(body.landing){scroll-behavior:smooth}
 .lp-radar .p1{left:10%;top:43%;animation-delay:.1s,0s}.lp-radar .p2{left:42%;top:35%;animation-delay:.25s,.8s}
 .lp-radar .p3{left:60%;top:31%;animation-delay:.4s,1.6s}.lp-radar .p4{left:92%;top:51%;animation-delay:.55s,.4s}
 .lp-radar .p5{left:76%;top:73%;animation-delay:.7s,1.2s}.lp-radar .p6{left:41%;top:77%;animation-delay:.85s,2s}
+.lp-radar .wave{position:absolute;inset:2%;border-radius:50%;border:2px solid var(--c);pointer-events:none;opacity:0;animation:lp-ping 3.6s ease-out infinite}
+.lp-radar .wave.w2{animation-delay:1.8s}
+.lp-radar .bubble::after{content:"";position:absolute;inset:-9px;border-radius:50%;border:2px solid var(--c);opacity:0;animation:lp-ping 3.6s ease-out infinite;animation-delay:var(--hit,0s)}
+.lp-radar .p1{--hit:2.8s}.lp-radar .p2{--hit:3.32s}.lp-radar .p3{--hit:.28s}
+.lp-radar .p4{--hit:.92s}.lp-radar .p5{--hit:1.32s}.lp-radar .p6{--hit:1.98s}
 .lp-radar .c1{background:#ece3fb}.lp-radar .c2{background:#fbeccc}.lp-radar .c3{background:#fde0d2}
 .lp-radar .c4{background:#dfe9ff}.lp-radar .c5{background:#dbe8ff}.lp-radar .c6{background:#d9f1e6}
 .lp-radar .say{position:absolute;z-index:4;left:2%;top:6%;max-width:min(44%,330px);background:#fff;border-radius:18px;padding:16px 20px;text-align:left;font-size:clamp(12px,1.9vw,17px);line-height:1.45;color:var(--text);box-shadow:0 14px 40px -14px #14162b55}
@@ -540,6 +545,7 @@ html:has(body.landing){scroll-behavior:smooth}
 .lp-status i{width:11px;height:11px;border-radius:50%;background:var(--pink);box-shadow:0 0 0 0 #4f7cf399;animation:lp-pulse 2s infinite}
 .lp-status b{color:var(--text)}
 @keyframes lp-spin{to{transform:rotate(360deg)}}
+@keyframes lp-ping{0%{transform:scale(.3);opacity:.55}100%{transform:scale(1);opacity:0}}
 @keyframes lp-float{50%{transform:translate(-50%,-54%)}}
 @keyframes lp-bob{50%{margin-top:-8px}}
 @keyframes lp-pop{from{opacity:0;scale:.4}to{opacity:1;scale:1}}
@@ -581,5 +587,6 @@ html:has(body.landing){scroll-behavior:smooth}
   .lp-radar .say{padding:10px 13px;border-radius:14px}
 }
 @media (prefers-reduced-motion:reduce){
-  .lp-radar .sweep,.lp-radar .mascot,.lp-radar .bubble,.lp-status i{animation:none}
+  .lp-radar .sweep,.lp-radar .mascot,.lp-radar .bubble,.lp-status i,.lp-radar .wave,.lp-radar .bubble::after{animation:none}
+  .lp-radar .wave,.lp-radar .bubble::after{display:none}
 }
