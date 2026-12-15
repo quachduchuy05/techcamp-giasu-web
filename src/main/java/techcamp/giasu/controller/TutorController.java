@@ -36,12 +36,14 @@ public class TutorController {
     private final Core core;
     private final Matching matching;
     private final techcamp.giasu.service.LessonRules rules;
+    private final Questions questions;
+    private final TestResults results;
 
-    public TutorController(techcamp.giasu.service.LessonRules rules, Certificates certificates, Requests requests, Invitations invitations, Lessons lessons,
+    public TutorController(Questions questions, TestResults results, techcamp.giasu.service.LessonRules rules, Certificates certificates, Requests requests, Invitations invitations, Lessons lessons,
                            Students students, Receipts receipts, Parents parents, Core core, Matching matching) {
         this.certificates = certificates; this.requests = requests; this.invitations = invitations;
         this.lessons = lessons; this.students = students; this.receipts = receipts; this.parents = parents;
-        this.core = core; this.matching = matching; this.rules = rules;
+        this.core = core; this.matching = matching; this.rules = rules; this.questions = questions; this.results = results;
     }
 
     @GetMapping
@@ -180,6 +182,55 @@ public class TutorController {
     private static String saved(RedirectAttributes ra) {
         ra.addFlashAttribute("ok", "Đã lưu.");
         return "redirect:/gs/ho-so";
+    }
+
+        // ----- Bài kiểm tra đầu vào -----
+
+    @GetMapping("/kiem-tra")
+    String test(Principal principal, @RequestParam(defaultValue = "") String subject, jakarta.servlet.http.HttpSession session, Model model) {
+        TutorProfile t = core.tutor(principal);
+        var mine = results.findByTutorOrderByCreatedAtDesc(t);
+        model.addAttribute("subjects", split(t.getSubjects()).stream().filter(s -> !questions.findBySubjectOrderById(s).isEmpty()).toList());
+        model.addAttribute("results", mine);
+        model.addAttribute("subject", subject);
+        if (!subject.isEmpty()) {
+            requireCanTest(t, subject, mine);
+            // tải lại trang vẫn là bộ câu cũ, không đổi đề để chọn câu dễ
+            @SuppressWarnings("unchecked") List<Long> issued = (List<Long>) session.getAttribute("test:" + subject);
+            if (issued == null) {
+                var all = new ArrayList<>(questions.findBySubjectOrderById(subject));
+                java.util.Collections.shuffle(all);
+                issued = new ArrayList<>(all.stream().limit(10).map(Question::getId).toList());
+                session.setAttribute("test:" + subject, issued);
+            }
+            model.addAttribute("questions", questions.findAllById(issued));
+        }
+        model.addAttribute("heading", "Kiểm tra đầu vào");
+        model.addAttribute("back", "/gs/ho-so");
+        return "gs/test";
+    }
+
+    private void requireCanTest(TutorProfile t, String subject, List<TestResult> mine) {
+        Core.require(split(t.getSubjects()).contains(subject), "Bạn chưa khai dạy môn này.");
+        Core.require(mine.stream().noneMatch(x -> x.getSubject().equals(subject) && x.getCreatedAt().isAfter(LocalDateTime.now().minusHours(24))),
+                "Mỗi môn chỉ làm một lần trong 24 giờ.");
+    }
+
+    @PostMapping("/kiem-tra")
+    String submitTest(Principal principal, @RequestParam String subject, @RequestParam Map<String, String> form,
+                      jakarta.servlet.http.HttpSession session, RedirectAttributes ra) {
+        TutorProfile t = core.tutor(principal);
+        requireCanTest(t, subject, results.findByTutorOrderByCreatedAtDesc(t));
+        @SuppressWarnings("unchecked") List<Long> issued = (List<Long>) session.getAttribute("test:" + subject);
+        Core.require(issued != null, "Đề đã hết hạn, hãy mở lại bài kiểm tra.");
+        var list = questions.findAllById(issued);
+        TestResult result = new TestResult();
+        result.setTutor(t); result.setSubject(subject); result.setTotal(list.size());
+        result.setCorrect((int) list.stream().filter(q -> String.valueOf(q.getAnswer()).equals(form.get("q" + q.getId()))).count());
+        results.save(result);
+        session.removeAttribute("test:" + subject);
+        ra.addFlashAttribute("ok", "Bạn đúng " + result.getCorrect() + "/" + result.getTotal() + " câu.");
+        return "redirect:/gs/kiem-tra";
     }
 
     // ----- Tìm lớp & kết nối -----

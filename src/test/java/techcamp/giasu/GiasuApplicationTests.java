@@ -35,6 +35,8 @@ class GiasuApplicationTests {
 	@Autowired Receipts receipts;
 	@Autowired PushDevices pushDevices;
 	@Autowired Catalog catalog;
+	@Autowired Questions questions;
+	@Autowired TestResults results;
 	@Autowired Settings settings;
 
 	final RequestPostProcessor parent = user("0900000001").roles("PARENT");
@@ -268,6 +270,52 @@ class GiasuApplicationTests {
 		ok(post("/admin/cau-hinh/" + phone.getId()).param("content", "0988000111"), admin);
 		assertEquals(true, html("/tro-giup", null).contains("tel:0988000111"));
 		assertEquals(true, html("/gia-su/" + t.getId() + "/danh-thiep", null).contains("data-card-image"));
+
+				// Báo cáo vận hành: chỉ super admin, tệp Excel đúng định dạng
+		var xlsx = mvc.perform(get("/admin/bao-cao/excel").with(admin)).andReturn().getResponse().getContentAsByteArray();
+		var parts = new java.util.ArrayList<String>();
+		try (var zip = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(xlsx))) {
+			for (var e = zip.getNextEntry(); e != null; e = zip.getNextEntry()) {
+				parts.add(e.getName());
+				javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder()
+						.parse(new java.io.ByteArrayInputStream(zip.readAllBytes()));
+			}
+		}
+		assertEquals(true, parts.contains("xl/worksheets/sheet3.xml"));
+		page("/admin/bao-cao", admin);
+		page("/admin", admin);
+		assertEquals(403, call(get("/admin/bao-cao/excel"), support).getResponse().getStatus());
+
+		// Bài kiểm tra đầu vào: chấm theo đúng đề đã phát, mỗi ngày một lần
+		var subject = tutors.findById(t.getId()).orElseThrow().getSubjects().split(",")[0];
+		ok(post("/admin/cau-hoi").param("subject", subject).param("content", "1 + 1 = ?").param("a", "1").param("b", "2")
+				.param("c", "3").param("d", "4").param("answer", "2"), admin);
+		page("/admin/cau-hoi", admin);
+				var opened = mvc.perform(get("/gs/kiem-tra").param("subject", subject).with(tutor)).andReturn().getResponse();
+		assertEquals(200, opened.getStatus());
+		var exam = opened.getCookie("SESSION");
+		var question = questions.findAll().getFirst();
+		ok(post("/gs/kiem-tra").param("subject", subject).param("q" + question.getId(), "2").cookie(exam), tutor);
+		assertEquals(1, results.findAll().getFirst().getCorrect());
+		assertEquals(true, call(post("/gs/kiem-tra").param("subject", subject).cookie(exam), tutor).getFlashMap().get("error") != null);
+		page("/gs/kiem-tra", tutor);
+		page("/admin/duyet/gia-su/" + t.getId(), admin);
+
+		// Xác thực 2 lớp: mã đúng chuẩn RFC 6238; đã bật thì đăng nhập phải nhập mã
+		assertEquals("287082", techcamp.giasu.service.Totp.code("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", 1));
+		var boss = new techcamp.giasu.model.Account();
+		boss.setUsername("boss"); boss.setFullName("Boss"); boss.setRole(Role.ADMIN); boss.setAdminRole(AdminRole.SUPER);
+		boss.setPassword(new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder().encode("matkhau-dai-123"));
+		boss.setTotpSecret(techcamp.giasu.service.Totp.newSecret());
+		accounts.save(boss);
+		var otp = mvc.perform(post("/login").param("username", "boss").param("password", "matkhau-dai-123").with(csrf())).andReturn()
+				.getResponse().getCookie("SESSION");
+		assertEquals("/xac-thuc", mvc.perform(get("/admin").cookie(otp)).andReturn().getResponse().getRedirectedUrl());
+		var entered = mvc.perform(post("/xac-thuc").param("code", techcamp.giasu.service.Totp.code(boss.getTotpSecret(), System.currentTimeMillis() / 30_000))
+				.cookie(otp).with(csrf())).andReturn().getResponse();
+		assertEquals("/admin", entered.getRedirectedUrl());
+		assertEquals(200, mvc.perform(get("/admin").cookie(otp)).andReturn().getResponse().getStatus());
+		page("/tai-khoan", admin);
 
 		// Quá thời gian chờ: radar báo hết hạn, gia sư không nhận được, phụ huynh bấm tìm lại
 		instant.setSearchAt(LocalDateTime.now().minusMinutes(31));

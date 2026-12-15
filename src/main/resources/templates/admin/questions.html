@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Câu hỏi đầu vào - CoreLink</title></head>
+<body><main>
+<h1>Bài kiểm tra đầu vào</h1>
+<p class="muted">Mỗi lượt gia sư làm tối đa 10 câu, lấy ngẫu nhiên trong môn.</p>
+<form class="card" th:action="@{/admin/cau-hoi}" method="post">
+  <label>Môn</label><select name="subject"><option th:each="s : ${subjects}" th:value="${s}" th:text="${s}"></option></select>
+  <label>Câu hỏi</label><textarea name="content" required maxlength="1000"></textarea>
+  <label>Lựa chọn 1</label><input name="a" required maxlength="250">
+  <label>Lựa chọn 2</label><input name="b" required maxlength="250">
+  <label>Lựa chọn 3</label><input name="c" required maxlength="250">
+  <label>Lựa chọn 4</label><input name="d" required maxlength="250">
+  <label>Đáp án đúng</label><select name="answer"><option th:each="n : ${ {1, 2, 3, 4} }" th:value="${n}" th:text="'Lựa chọn ' + ${n}"></option></select>
+  <button>Thêm câu hỏi</button></form>
+<div class="card" th:each="q : ${questions}">
+  <span class="tag" th:text="${q.subject}"></span>
+  <p class="pre" th:text="${q.content}"></p>
+  <p class="meta" th:each="o, i : ${q.options}" th:text="(${i.count == q.answer} ? '✔ ' : '· ') + ${o}"></p>
+  <form th:action="@{/admin/cau-hoi/{id}/xoa(id=${q.id})}" method="post" data-confirm="Xóa câu này?"><button class="link">Xóa</button></form>
+</div>
+</main></body></html>

@@ -46,6 +46,10 @@
           <input type="date" name="date" th:value="${x.contractSignedAt}" th:max="${#temporals.format(#temporals.createToday(), 'yyyy-MM-dd')}" aria-label="Ngày ký hợp đồng"><button>Lưu</button></form></details></div>
     <div><span class="tag" th:classappend="${x.contractSignedAt != null} ? 'ok-tag' : 'warn'" th:text="${x.contractSignedAt != null} ? '✓ Đã ký ' + ${#temporals.format(x.contractSignedAt, 'dd/MM/yyyy')} : 'Chưa ký'"></span></div>
   </div>
+  <div class="line" th:each="k : ${results}">
+    <div th:text="'Kiểm tra ' + ${k.subject} + ' · ' + ${#temporals.format(k.createdAt, 'dd/MM/yyyy')}"></div>
+    <div><span class="tag blue" th:text="${k.correct} + '/' + ${k.total}"></span></div>
+  </div>
   <div class="line">
     <div>Phỏng vấn chuyên môn
       <details><summary>Nhập điểm</summary>
