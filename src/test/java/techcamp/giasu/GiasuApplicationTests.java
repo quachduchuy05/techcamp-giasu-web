@@ -155,7 +155,10 @@ class GiasuApplicationTests {
 		page("/ph/yeu-cau/" + instant.getId(), parent);
 		assertEquals(true, call(post("/gs/yeu-cau/" + instant.getId() + "/nhan-ngay"), tutor).getFlashMap().get("error") != null);
 		ok(post("/ph/yeu-cau/" + instant.getId() + "/tim-lai"), parent);
-		ok(post("/gs/yeu-cau/" + instant.getId() + "/nhan-ngay"), tutor);
+		// không tích cam kết thì không nhận được lớp
+		assertEquals(true, call(post("/gs/yeu-cau/" + instant.getId() + "/nhan-ngay"), tutor).getFlashMap().get("error") != null);
+		page("/gs/lop/" + instant.getId(), tutor);
+		ok(post("/gs/yeu-cau/" + instant.getId() + "/nhan-ngay").param("commit", "true"), tutor);
 
 		// Tin nhắn, hỗ trợ
 		ok(post("/tin-nhan/" + tutorAccountId).param("body", "Chào thầy"), parent);

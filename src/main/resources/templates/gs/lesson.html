@@ -10,8 +10,10 @@
   <p class="meta" th:if="${l.location}" th:text="'📍 ' + ${l.location}"></p>
   <p class="meta" th:if="${l.adminNote}" th:text="${l.adminNote}"></p>
 </div>
-<form class="actions" th:if="${l.status.name() == 'REQUESTED'}" th:action="@{/buoi-hoc/{id}/xac-nhan(id=${l.id})}" method="post">
-  <button name="accept" value="true">Nhận lịch học thử</button><button name="accept" value="false" class="ghost">Từ chối</button></form>
+<form th:if="${l.status.name() == 'REQUESTED'}" th:action="@{/buoi-hoc/{id}/xac-nhan(id=${l.id})}" method="post">
+  <label style="display:flex;gap:10px;flex-basis:100%"><input type="checkbox" name="commit" value="true" required> <span>Tôi cam kết không dạy thêm thu tiền học sinh chính khóa của mình.</span></label>
+  <button class="wide" name="accept" value="true">Nhận lịch học thử</button></form>
+<form th:if="${l.status.name() == 'REQUESTED'}" th:action="@{/buoi-hoc/{id}/xac-nhan(id=${l.id})}" method="post"><button class="wide ghost" name="accept" value="false">Từ chối</button></form>
 <p class="zone" hidden th:if="${(l.status.name() == 'UPCOMING' or l.status.name() == 'ONGOING') and l.lat != null}" th:attr="data-zone=${radius},data-lat=${l.lat},data-lng=${l.lng}"></p>
 <form th:if="${l.status.name() == 'UPCOMING' or l.status.name() == 'ONGOING'}" th:action="@{/buoi-hoc/{id}/diem-danh(id=${l.id})}" method="post" data-geo-submit>
   <input type="hidden" name="lat"><input type="hidden" name="lng">

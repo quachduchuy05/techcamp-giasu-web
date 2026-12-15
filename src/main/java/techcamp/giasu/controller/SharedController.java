@@ -108,11 +108,16 @@ public class SharedController {
     }
 
     @PostMapping("/buoi-hoc/{id}/xac-nhan")
-    String confirmTrial(@PathVariable Long id, @RequestParam boolean accept, Principal principal) {
+    String confirmTrial(@PathVariable Long id, @RequestParam boolean accept,
+                        @RequestParam(defaultValue = "false") boolean commit, Principal principal) {
         Account me = core.me(principal);
         Lesson l = mine(id, me);
         Core.own(isTutor(l, me));
         Core.require(l.getStatus() == LessonStatus.REQUESTED, "Buổi này không chờ xác nhận.");
+        if (accept) {
+            Core.require(commit, "Bạn cần tích cam kết trước khi nhận lớp.");
+            l.getTutor().setCommittedAt(LocalDateTime.now());
+        }
         l.setStatus(accept ? LessonStatus.UPCOMING : LessonStatus.CANCELLED);
         tellOther(l, me, accept ? "Gia sư đã nhận lịch học thử." : "Gia sư đã từ chối lịch học thử.");
         return "redirect:/buoi-hoc/" + id;
