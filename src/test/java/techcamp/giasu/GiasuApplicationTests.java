@@ -124,6 +124,12 @@ class GiasuApplicationTests {
 		ok(post(base + "/diem-danh").param("lat", "21.0312").param("lng", "105.7882"), tutor);
 		page(base, tutor);
 		page(base, tutor);
+		// quá 24 giờ vẫn nộp được báo cáo (bị ghi nhận là trễ)
+		var overdue = lessons.findById(lesson.getId()).orElseThrow();
+		overdue.setCheckOutAt(LocalDateTime.now().minusHours(30));
+		lessons.save(overdue);
+		assertEquals(true, mvc.perform(get(base).with(tutor)).andReturn().getResponse()
+				.getContentAsString(java.nio.charset.StandardCharsets.UTF_8).contains("ghi nhận là nộp trễ"));
 		ok(multipart(base + "/bao-cao").file(png("photo")).param("focus", "Tốt").param("content", "Phương trình").param("comprehension", "Tốt")
 				.param("homework", "Bài 1").param("nextPlan", "Ôn tập"), tutor);
 		ok(post(base + "/xac-nhan-bao-cao"), parent);
@@ -150,6 +156,9 @@ class GiasuApplicationTests {
 				.param("address", "Số 1").param("fee", "200000").param("tutorRank", "").param("lat", "").param("lng", ""), parent);
 		page("/gs", tutor);
 		var instant = requests.findAll().stream().filter(r -> r.getType() == RequestType.INSTANT).findFirst().orElseThrow();
+		// bán kính quét mặc định lấy theo cấu hình quản trị (SEARCH_RADIUS_KM = 15)
+		assertEquals(true, mvc.perform(get("/ph/quet").with(parent)).andReturn().getResponse()
+				.getContentAsString().contains("data-radius=\"15000\""));
 		page("/ph/quet", parent);
 		page("/ph/quet/gia-su?lat=21.03&lng=105.79&r=5000", parent);
 		page("/ph/yeu-cau/" + instant.getId() + "/radar", parent);

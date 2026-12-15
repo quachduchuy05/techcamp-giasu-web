@@ -380,6 +380,7 @@ public class AdminController {
     String lesson(@PathVariable Long id, Model model) {
         model.addAttribute("l", lessons.findById(id).orElseThrow(Core::notFound));
         model.addAttribute("statuses", LessonStatus.values());
+        model.addAttribute("reportHours", core.number("REPORT_DEADLINE_HOURS", 24));
         return "admin/lesson";
     }
 
