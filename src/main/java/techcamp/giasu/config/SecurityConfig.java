@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -60,7 +61,12 @@ public class SecurityConfig implements WebMvcConfigurer {
                                 "/tro-giup", "/anh/**", "/qr-login/**", "/qr/ho-so/**").permitAll()
                         .requestMatchers("/ph/**").hasRole("PARENT")
                         .requestMatchers("/gs/**").hasRole("TUTOR")
-                        .requestMatchers("/admin/quan-tri-vien/**", "/admin/nhat-ky/**", "/admin/cau-hinh/**").hasAuthority("ADM_SUPER")
+                        // Theo ma trận phân quyền: chỉ super admin được quản trị hệ thống và áp chế tài
+                        .requestMatchers("/admin/quan-tri-vien/**", "/admin/nhat-ky/**", "/admin/cau-hinh/**", "/admin/thong-bao/**",
+                                "/admin/nguoi-dung/xuat-csv", "/admin/nguoi-dung/*/khoa", "/admin/nguoi-dung/*/canh-cao",
+                                "/admin/nguoi-dung/*/hang").hasAuthority("ADM_SUPER")
+                        .requestMatchers(HttpMethod.POST, "/admin/danh-muc/**").hasAuthority("ADM_SUPER")
+                        .requestMatchers("/admin/danh-muc/**").hasAnyAuthority("ADM_SUPER", "ADM_SUPPORT")
                         .requestMatchers("/admin/duyet/**").hasAnyAuthority("ADM_SUPER", "ADM_REVIEWER")
                         .requestMatchers("/admin/nguoi-dung/**", "/admin/lop/**", "/admin/yeu-cau/**", "/admin/buoi-hoc/**",
                                 "/admin/phieu/**", "/admin/danh-gia/**").hasAnyAuthority("ADM_SUPER", "ADM_SUPPORT")
