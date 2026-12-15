@@ -33,6 +33,8 @@ public class TutorRequest {
     @Column(length = 1000) private String note;
     @Enumerated(EnumType.STRING) private RequestStatus status = RequestStatus.OPEN;
     private String cancelReason;
+    /** Khung giờ muốn học, cùng dạng với lịch rảnh của gia sư (VD "T2 Tối"). */
+    @Column(length = 300) private String slots;
     private String cancelGroup;
     private LocalDateTime createdAt = LocalDateTime.now();
     /** Lần gần nhất phụ huynh bấm "Tìm lại" (null = tính từ lúc tạo). */

@@ -94,6 +94,7 @@ public class ParentController {
         model.addAttribute("buildings", core.names(CatalogType.BUILDING));
         model.addAttribute("ranks", TutorRank.values());
         model.addAttribute("weakOptions", Core.WEAK_POINTS);
+        model.addAttribute("slots", Core.SLOTS);
         return "ph/request-form";
     }
 
@@ -107,7 +108,8 @@ public class ParentController {
                   @RequestParam(defaultValue = "false") boolean trial, @RequestParam(defaultValue = "1") int studentCount,
                   @RequestParam(required = false) TutorRank tutorRank, @RequestParam(defaultValue = "") String note,
                   @RequestParam(defaultValue = "") String program, @RequestParam(defaultValue = "") String building,
-                  @RequestParam(required = false) List<String> weak) {
+                  @RequestParam(required = false) List<String> weak,
+                  @RequestParam(required = false) List<String> slots) {
         requireConsent(core.parent(principal));
         Core.require(program.isEmpty() || core.names(CatalogType.PROGRAM).contains(program), "Chương trình không hợp lệ.");
         Core.require(building.isEmpty() || core.names(CatalogType.BUILDING).contains(building), "Tòa nhà không hợp lệ.");
@@ -122,12 +124,16 @@ public class ParentController {
         r.setStudentCount(studentCount); r.setTutorRank(tutorRank); r.setNote(Core.text(note, 1000));
         r.setProgram(program.isEmpty() ? null : program); r.setBuilding(building.isEmpty() ? null : building);
         if (weak != null) r.setWeakPoints(String.join(", ", weak.stream().filter(Core.WEAK_POINTS::contains).limit(4).toList()));
+        if (slots != null) r.setSlots(String.join(", ", slots.stream().filter(Core.SLOTS::contains).toList()));
         requests.save(r);
         if (type == RequestType.INSTANT) announce(r); else suggestToNearby(r);
         return "redirect:/ph/yeu-cau/" + r.getId();
     }
 
-        /** Lớp mới mở thì báo ngay cho gia sư đang sẵn sàng, đúng môn, đúng cấp và ở gần (trong 2 km, hoặc cùng khu vực). */
+        /**
+     * Lớp mới mở thì báo ngay cho gia sư đang sẵn sàng, đúng môn, đúng cấp, ở gần (trong 2 km, hoặc cùng khu vực)
+     * và còn rảnh ít nhất một khung giờ phụ huynh muốn. Gia sư đúng thế mạnh được xếp trước.
+     */
     private void suggestToNearby(TutorRequest r) {
         tutors.findAll().stream()
                 .filter(t -> t.isListed() && t.isAvailable() && Matching.contains(t.getSubjects(), r.getSubject())
@@ -136,8 +142,11 @@ public class ParentController {
                     Double km = r.isOnline() ? null : Matching.km(t.getLat(), t.getLng(), r.getLat(), r.getLng());
                     return km != null ? km <= 2 : r.getArea() != null && r.getArea().equals(t.getArea());
                 })
+                .filter(t -> Matching.fitsTime(t, r.getSlots()))
+                .sorted(java.util.Comparator.comparing((TutorProfile t) -> !Matching.fitsStrength(t, r)))
                 .limit(20)
-                .forEach(t -> core.notify(t.getAccount(), "Lớp mới gần bạn: " + r.getSubject() + " " + r.getGrade(), "/gs/lop/" + r.getId()));
+                .forEach(t -> core.notify(t.getAccount(), "Lớp mới gần bạn: " + r.getSubject() + " " + r.getGrade()
+                        + (Matching.fitsStrength(t, r) ? " (đúng thế mạnh của bạn)" : ""), "/gs/lop/" + r.getId()));
     }
 
     private static void requireConsent(ParentProfile p) {

@@ -30,6 +30,7 @@
 <div class="card tint">
   <h2>Lịch học dự kiến</h2>
   <p th:if="${r.schedule != null and r.schedule != ''}" th:text="'🗓 ' + ${r.schedule}"></p>
+  <p th:if="${r.slots != null and r.slots != ''}" th:text="'🕒 ' + ${r.slots}"></p>
   <p th:if="${r.startAt != null}" th:text="'⏱ Buổi đầu: ' + ${#temporals.format(r.startAt, 'dd/MM/yyyy HH:mm')}"></p>
   <p th:text="'🏠 ' + (${r.online} ? 'Học online' : 'Học trực tiếp tại nhà') + (${r.trial} ? ' · Có học thử' : '')"></p>
 </div>

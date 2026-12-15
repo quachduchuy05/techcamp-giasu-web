@@ -21,6 +21,7 @@
   <p class="meta" th:if="${r.schedule != null and r.schedule != ''}" th:text="'🗓 ' + ${r.schedule}"></p>
   <p class="meta" th:if="${r.fee > 0}" th:text="'Học phí: ' + ${#numbers.formatInteger(r.fee, 1, 'POINT')} + 'đ/buổi'"></p>
   <p class="meta" th:if="${r.weakPoints != null and r.weakPoints != ''}" th:text="'🎯 ' + ${r.weakPoints}"></p>
+  <p class="meta" th:if="${r.slots != null and r.slots != ''}" th:text="'🕒 ' + ${r.slots}"></p>
   <p class="meta pre" th:if="${r.note != null and r.note != ''}" th:text="${r.note}"></p>
   <p class="meta" th:if="${r.cancelReason}" th:text="'Lý do hủy: ' + ${r.cancelReason}"></p>
 </div>

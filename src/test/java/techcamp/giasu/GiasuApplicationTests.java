@@ -35,6 +35,7 @@ class GiasuApplicationTests {
 	@Autowired Receipts receipts;
 	@Autowired PushDevices pushDevices;
 	@Autowired Catalog catalog;
+	@Autowired Notifications notifications;
 	@Autowired Questions questions;
 	@Autowired TestResults results;
 	@Autowired Settings settings;
@@ -316,6 +317,27 @@ class GiasuApplicationTests {
 		assertEquals("/admin", entered.getRedirectedUrl());
 		assertEquals(200, mvc.perform(get("/admin").cookie(otp)).andReturn().getResponse().getStatus());
 		page("/tai-khoan", admin);
+
+				// Thẻ gia sư có điểm đánh giá
+		assertEquals(true, html("/gia-su", null).contains("★ 5,0 (1 đánh giá)"));
+		// Gợi ý lớp chỉ báo gia sư rảnh đúng giờ; đúng thế mạnh thì ghi rõ
+		var free = tutors.findById(t.getId()).orElseThrow();
+		free.setSchedule("T2 Tối, T4 Tối");
+		free.setStrengths("Ôn thi vào 10, hình học");
+		free.setAvailable(true);
+		tutors.save(free);
+		java.util.function.LongSupplier alerts = () -> notifications.findAll().stream()
+				.filter(n -> n.getAccount().getId().equals(tutorAccountId) && n.getBody().startsWith("Lớp mới gần bạn")).count();
+		var lesson10 = post("/ph/yeu-cau").param("type", "ROUTE").param("subject", "Toán").param("grade", "THCS").param("area", free.getArea())
+				.param("address", "Số 5").param("lat", String.valueOf(free.getLat())).param("lng", String.valueOf(free.getLng()));
+		long before10 = alerts.getAsLong();
+		ok(lesson10.param("slots", "CN Sáng"), parent);
+		assertEquals(before10, alerts.getAsLong());
+		ok(post("/ph/yeu-cau").param("type", "ROUTE").param("subject", "Toán").param("grade", "THCS").param("area", free.getArea())
+				.param("address", "Số 5").param("lat", String.valueOf(free.getLat())).param("lng", String.valueOf(free.getLng()))
+				.param("slots", "CN Sáng", "T2 Tối").param("weak", "Ôn thi vào 10"), parent);
+		assertEquals(before10 + 1, alerts.getAsLong());
+		assertEquals(true, notifications.findAll().stream().anyMatch(n -> n.getBody().endsWith("(đúng thế mạnh của bạn)")));
 
 		// Quá thời gian chờ: radar báo hết hạn, gia sư không nhận được, phụ huynh bấm tìm lại
 		instant.setSearchAt(LocalDateTime.now().minusMinutes(31));

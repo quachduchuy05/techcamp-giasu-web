@@ -26,6 +26,12 @@
     <label>Học phí (đ/buổi)</label><input type="number" name="fee" min="0" step="10000" required>
     <p><label style="font-weight:400"><input type="checkbox" name="trial" value="true"> Học thử trước (60 phút, có phí)</label></p>
   </th:block>
+  <label>Khung giờ muốn học (để gợi ý gia sư rảnh đúng giờ)</label>
+  <div class="week">
+    <b></b><b th:each="d : ${ {'T2','T3','T4','T5','T6','T7','CN'} }" th:text="${d}"></b>
+    <th:block th:each="s : ${ {'Sáng','Chiều','Tối'} }"><b th:text="${s}"></b>
+      <label th:each="d : ${ {'T2','T3','T4','T5','T6','T7','CN'} }" th:with="slot=${d + ' ' + s}"><input type="checkbox" name="slots" th:value="${slot}" th:attr="aria-label=${slot}"><span>✓</span></label></th:block>
+  </div>
   <label>Điểm yếu / mục tiêu (chọn tối đa 4)</label><div class="pick"><label th:each="w : ${weakOptions}"><input type="checkbox" name="weak" th:value="${w}"><span th:text="${w}"></span></label></div>
   <label>Ghi chú</label><textarea name="note" maxlength="1000"></textarea>
   <button>Gửi yêu cầu</button>

@@ -7,6 +7,7 @@
   <p th:text="${r.parent.fullName} + ' · ' + ${r.area} + ' · ' + ${r.status.label}"></p>
   <p th:if="${r.program != null or r.building != null}" th:text="(${r.building != null} ? '🏢 ' + ${r.building} : '') + (${r.building != null and r.program != null} ? ' · ' : '') + (${r.program != null} ? '📘 ' + ${r.program} : '')"></p>
   <p th:if="${r.weakPoints != null and r.weakPoints != ''}" th:text="'🎯 ' + ${r.weakPoints}"></p>
+  <p th:if="${r.slots != null and r.slots != ''}" th:text="'🕒 ' + ${r.slots}"></p>
   <p th:if="${r.cancelReason}" th:text="'Lý do hủy: ' + ${r.cancelReason}"></p>
   <p th:each="i : ${invites}" th:text="${i.tutor.account.fullName} + ' - ' + ${i.status.label}"></p>
 </div>
