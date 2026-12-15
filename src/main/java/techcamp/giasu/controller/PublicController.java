@@ -44,10 +44,22 @@ public class PublicController {
         this.settings = settings; this.reviews = reviews; this.requests = requests; this.core = core; this.encoder = encoder;
     }
 
+        private static String initials(String name) {
+        String[] words = name.strip().split("\\s+");
+        String last = words[words.length - 1], first = words.length > 1 ? words[words.length - 2] : "";
+        return ((first.isEmpty() ? "" : first.substring(0, 1)) + last.substring(0, 1)).toUpperCase();
+    }
+
     @GetMapping("/")
     String home(Principal principal, Model model) {
-        if (principal == null) {
+                if (principal == null) {
             model.addAttribute("landing", true);
+            var verified = tutors.findAll().stream().filter(t -> t.isListed() && t.isVerified()).toList();
+            model.addAttribute("verified", verified.size());
+            // bong bóng trên radar: chữ cái đầu tên gia sư thật, thiếu thì dùng biểu tượng
+            var bubbles = new java.util.ArrayList<String>(verified.stream().limit(6).map(t -> initials(t.getAccount().getFullName())).toList());
+            while (bubbles.size() < 6) bubbles.add("🎓");
+            model.addAttribute("bubbles", bubbles);
             return "home";
         }
         return switch (core.me(principal).getRole()) {
