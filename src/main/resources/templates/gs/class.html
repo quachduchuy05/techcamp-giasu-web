@@ -14,6 +14,7 @@
     <span class="tag" th:if="${r.fee > 0}" th:text="${#numbers.formatInteger(r.fee, 1, 'POINT')} + 'đ/buổi'"></span>
     <span class="tag" th:text="${r.online} ? 'Online' : ${r.area} + (${distance != null} ? ' · Cách ' + ${distance} + ' km' : '')"></span>
   </div>
+  <p class="meta" th:if="${r.program != null or r.building != null}" th:text="(${r.building != null} ? '🏢 ' + ${r.building} : '') + (${r.building != null and r.program != null} ? ' · ' : '') + (${r.program != null} ? '📘 ' + ${r.program} : '')"></p>
   <p class="meta">🔒 Địa chỉ chi tiết hiển thị sau khi nhận lớp</p>
   <p th:if="${p == null}" class="meta">Thông tin học sinh hiển thị sau khi hồ sơ của bạn được duyệt.</p>
 </div>
@@ -32,16 +33,22 @@
   <p th:text="'🏠 ' + (${r.online} ? 'Học online' : 'Học trực tiếp tại nhà') + (${r.trial} ? ' · Có học thử' : '')"></p>
 </div>
 <p class="alert ok" th:if="${invite != null}" th:text="(${invite.fromTutor} ? 'Bạn đã đề nghị dạy' : 'Phụ huynh mời bạn') + ' · ' + ${invite.status.label}"></p>
-<form id="apply" th:if="${invite == null and t.listed and r.status.name() == 'OPEN' and r.type.name() == 'ROUTE'}" th:action="@{/gs/yeu-cau/{id}/de-nghi(id=${r.id})}" method="post">
-  <label style="display:flex;gap:10px;align-items:flex-start;margin-bottom:20px"><input type="checkbox" name="commit" value="true" required style="margin-top:4px">
-    <span>Tôi cam kết không dạy thêm thu tiền đối với học sinh chính khóa của mình (Thông tư 29/2024/TT-BGDĐT).</span></label>
-</form>
-<div class="savebar low">
-  <div class="actions" style="margin:0">
-    <a class="btn outline" th:if="${t.listed or invite != null}" th:href="@{/tin-nhan/{id}(id=${r.parent.id})}">💬 Nhắn phụ huynh</a>
-    <button form="apply" th:if="${invite == null and t.listed and r.status.name() == 'OPEN' and r.type.name() == 'ROUTE'}">Đăng ký nhận lớp</button>
-    <form th:if="${invite == null and r.status.name() == 'OPEN' and r.type.name() == 'INSTANT' and t.listed and t.available}" th:action="@{/gs/yeu-cau/{id}/nhan-ngay(id=${r.id})}" method="post"><button>Nhận dạy ngay</button></form>
-    <form th:if="${invite != null and !invite.fromTutor and invite.status.name() == 'PENDING'}" th:action="@{/gs/loi-moi/{id}(id=${invite.id})}" method="post"><button name="accept" value="true">Nhận lớp</button></form>
+<th:block th:with="offer=${invite == null and t.listed and r.status.name() == 'OPEN' and r.type.name() == 'ROUTE'},
+                    instant=${invite == null and r.status.name() == 'OPEN' and r.type.name() == 'INSTANT' and t.listed and t.available},
+                    invited=${invite != null and !invite.fromTutor and invite.status.name() == 'PENDING'}">
+  <form id="apply" th:if="${offer or instant or invited}" method="post"
+        th:action="${offer} ? @{/gs/yeu-cau/{id}/de-nghi(id=${r.id})} : (${instant} ? @{/gs/yeu-cau/{id}/nhan-ngay(id=${r.id})} : @{/gs/loi-moi/{id}(id=${invite.id})})">
+    <label style="display:flex;gap:10px;align-items:flex-start;margin-bottom:20px"><input type="checkbox" name="commit" value="true" required style="margin-top:4px">
+      <span>Tôi cam kết không dạy thêm thu tiền đối với học sinh chính khóa của mình (Thông tư 29/2024/TT-BGDĐT và Thông tư 19/2026).</span></label>
+  </form>
+  <div class="savebar low">
+    <div class="actions" style="margin:0">
+      <a class="btn outline" th:if="${t.listed or invite != null}" th:href="@{/tin-nhan/{id}(id=${r.parent.id})}">💬 Nhắn phụ huynh</a>
+      <button form="apply" th:if="${offer}">Đăng ký nhận lớp</button>
+      <button form="apply" th:if="${instant}">Nhận dạy ngay</button>
+      <button form="apply" name="accept" value="true" th:if="${invited}">Nhận lớp</button>
+    </div>
   </div>
-</div>
+  <form th:if="${invited}" th:action="@{/gs/loi-moi/{id}(id=${invite.id})}" method="post" style="margin-top:8px"><button class="link" name="accept" value="false">Từ chối lời mời</button></form>
+</th:block>
 </main></body></html>

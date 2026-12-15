@@ -37,9 +37,21 @@ public class Matching {
         else core.notify(t.getAccount(), "Bạn được mời dạy " + r.getSubject() + " " + r.getGrade(), "/gs");
     }
 
+    /** Gia sư không thể có hai buổi chồng giờ. Bỏ qua chính buổi đang đổi lịch (except). */
+    public void requireFree(TutorProfile t, LocalDateTime from, int minutes, Long except) {
+        LocalDateTime to = from.plusMinutes(minutes);
+        Core.require(lessons.findByTutorOrderByStartAtDesc(t).stream()
+                .filter(l -> l.getStatus() == LessonStatus.UPCOMING || l.getStatus() == LessonStatus.ONGOING)
+                .filter(l -> !l.getId().equals(except))
+                .noneMatch(l -> l.getStartAt().isBefore(to) && l.getStartAt().plusMinutes(l.getMinutes()).isAfter(from)),
+                "Gia sư đã có buổi học khác trùng khung giờ này.");
+    }
+
     /** Chốt ghép: cập nhật yêu cầu, từ chối các lời mời khác và tạo buổi học đầu tiên. */
     public void match(TutorRequest r, TutorProfile t) {
         Core.require(r.getStatus() == RequestStatus.OPEN, "Yêu cầu này đã được ghép hoặc đã hủy.");
+        LocalDateTime start = r.getStartAt() != null ? r.getStartAt() : LocalDateTime.now().plusHours(1);
+        requireFree(t, start, new Lesson().getMinutes(), null);
         r.setStatus(RequestStatus.MATCHED);
         requests.save(r);
         Invitation chosen = invitations.findByRequestAndTutor(r, t).orElseGet(() -> {
@@ -57,7 +69,7 @@ public class Matching {
         l.setStudentName(parents.findByAccount(r.getParent()).map(ParentProfile::getStudentName).orElse(""));
         l.setSubject(r.getSubject() + " - " + r.getGrade());
         l.setType(r.getType() == RequestType.INSTANT ? LessonType.INSTANT : r.isTrial() ? LessonType.TRIAL : LessonType.ROUTE);
-        l.setStartAt(r.getStartAt() != null ? r.getStartAt() : LocalDateTime.now().plusHours(1));
+        l.setStartAt(start);
         l.setFee(r.getFee() > 0 ? r.getFee() : t.getFee());
         l.setLocation(r.isOnline() ? "Học online" : r.getAddress());
         if (!r.isOnline()) { l.setLat(r.getLat()); l.setLng(r.getLng()); }

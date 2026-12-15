@@ -11,8 +11,7 @@
     <span class="tag" th:text="${i.trial} ? 'Có học thử' : (${i.note != null and i.note != ''} ? ${#strings.abbreviate(i.note, 26)} : ${i.type})"></span>
     <div class="row">
       <a th:href="@{/gs/lop/{id}(id=${i.id})}">Chi tiết</a>
-      <form th:if="${i.instant}" th:action="@{/gs/yeu-cau/{id}/nhan-ngay(id=${i.id})}" method="post"><button>Nhận dạy ngay</button></form>
-      <a class="btn" th:unless="${i.instant}" th:href="@{/gs/lop/{id}(id=${i.id})}">Ứng tuyển</a>
+      <a class="btn" th:href="@{/gs/lop/{id}(id=${i.id})}" th:text="${i.instant} ? 'Nhận dạy ngay' : 'Ứng tuyển'">Ứng tuyển</a>
     </div>
   </div>
 </div>

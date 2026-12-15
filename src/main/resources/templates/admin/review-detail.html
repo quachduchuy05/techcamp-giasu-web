@@ -36,8 +36,15 @@
     <div><span class="tag" th:classappend="${c.status.name() == 'APPROVED'} ? 'ok-tag' : (${c.status.name() == 'PENDING'} ? 'warn' : 'danger')" th:text="${c.status.name() == 'APPROVED'} ? '✓ Hợp lệ' : ${c.status.label}"></span></div>
   </div>
   <div class="line">
-    <div>Cam kết dạy thêm (Thông tư 29)</div>
+    <div>Cam kết dạy thêm (Thông tư 29/2024 &amp; 19/2026)</div>
     <div><span class="tag" th:classappend="${x.committedAt != null} ? 'ok-tag'" th:text="${x.committedAt != null} ? '✓ Đã xác nhận ' + ${#temporals.format(x.committedAt, 'dd/MM/yyyy')} : 'Chưa xác nhận'"></span></div>
+  </div>
+  <div class="line">
+    <div>Hợp đồng ký tại văn phòng
+      <details><summary>Ghi nhận ngày ký</summary>
+        <form th:action="@{/admin/duyet/gia-su/{id}/hop-dong(id=${x.id})}" method="post">
+          <input type="date" name="date" th:value="${x.contractSignedAt}" th:max="${#temporals.format(#temporals.createToday(), 'yyyy-MM-dd')}" aria-label="Ngày ký hợp đồng"><button>Lưu</button></form></details></div>
+    <div><span class="tag" th:classappend="${x.contractSignedAt != null} ? 'ok-tag' : 'warn'" th:text="${x.contractSignedAt != null} ? '✓ Đã ký ' + ${#temporals.format(x.contractSignedAt, 'dd/MM/yyyy')} : 'Chưa ký'"></span></div>
   </div>
   <div class="line">
     <div>Phỏng vấn chuyên môn
@@ -47,8 +54,16 @@
     <div><span class="tag blue" th:text="${x.interviewScore != null} ? ${#numbers.formatDecimal(x.interviewScore, 1, 1)} + '/10' : 'Chưa chấm'"></span></div>
   </div>
 </div>
-<div class="card tint" th:if="${state == 'wait'}">📄 Khi phê duyệt: hồ sơ được công khai và gia sư có thể nhận lớp.
-  <span th:text="${x.identityStatus.name() == 'PENDING' or x.identityStatus.name() == 'APPROVED'} ? 'Kèm tích xanh đã xác minh.' : 'Chưa có tích xanh vì gia sư chưa gửi CCCD.'"></span></div>
+<th:block th:with="idOk=${x.identityStatus.name() == 'PENDING' or x.identityStatus.name() == 'APPROVED'},
+                    teaching=${x.profileStatus.name() == 'PENDING'},
+                    missing=${ {(x.identityStatus.name() == 'PENDING' or x.identityStatus.name() == 'APPROVED') ? null : 'CCCD của gia sư',
+                        x.interviewScore == null ? 'điểm phỏng vấn' : null,
+                        x.profileStatus.name() == 'PENDING' and x.committedAt == null ? 'cam kết của gia sư' : null,
+                        x.profileStatus.name() == 'PENDING' and x.contractSignedAt == null ? 'ngày ký hợp đồng' : null} }">
+  <div class="card tint" th:if="${state == 'wait' and #strings.arrayJoin(missing, '') == ''}">📄 Khi phê duyệt: hồ sơ được công khai, gia sư có thể nhận lớp và được gắn tích xanh đã xác minh.</div>
+  <p class="muted" th:if="${state == 'wait' and #strings.arrayJoin(missing, '') != ''}"
+     th:text="'Chưa thể phê duyệt, còn thiếu: ' + ${#strings.arrayJoin(#arrays.toArray(missing.?[#this != null]), ', ')}"></p>
+</th:block>
 <p class="alert err" th:if="${x.rejectReason}" th:text="'Đã yêu cầu bổ sung: ' + ${x.rejectReason}"></p>
 <th:block th:if="${x.profileStatus.name() == 'PENDING' or x.identityStatus.name() == 'PENDING'}">
   <details class="card"><summary>Yêu cầu bổ sung</summary>
@@ -56,6 +71,6 @@
       <label>Gia sư cần bổ sung gì?</label><textarea name="reason" required maxlength="250"></textarea>
       <button class="danger wide">Gửi yêu cầu bổ sung</button></form></details>
   <div class="savebar low"><form th:action="@{/admin/duyet/gia-su/{id}/phe-duyet(id=${x.id})}" method="post" data-confirm="Phê duyệt hồ sơ này? Hãy chắc chắn đã xem ảnh giấy tờ.">
-    <button class="wide" style="margin:0" th:text="${x.identityStatus.name() == 'PENDING' or x.identityStatus.name() == 'APPROVED'} ? '✓ Phê duyệt &amp; Gắn tích xanh' : '✓ Phê duyệt hồ sơ'"></button></form></div>
+    <button class="wide" style="margin:0" th:disabled="${x.interviewScore == null or (x.identityStatus.name() != 'PENDING' and x.identityStatus.name() != 'APPROVED') or (x.profileStatus.name() == 'PENDING' and (x.committedAt == null or x.contractSignedAt == null))}" th:text="${x.identityStatus.name() == 'PENDING' or x.identityStatus.name() == 'APPROVED'} ? '✓ Phê duyệt &amp; Gắn tích xanh' : '✓ Phê duyệt hồ sơ'"></button></form></div>
 </th:block>
 </main></body></html>

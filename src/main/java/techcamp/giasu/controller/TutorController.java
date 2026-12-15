@@ -194,7 +194,7 @@ public class TutorController {
                     ParentProfile p = parents.findByAccount(r.getParent()).orElse(null);
                     if (p != null && !p.isAcceptingInvites()) return null;
                     return new ClassItem(r.getId(), r.getType() == RequestType.INSTANT, r.getType().getLabel(), r.getSubject(),
-                            r.getGrade(), t.isListed() && p != null ? p.getSchool() : null, r.isOnline() ? "Online" : r.getArea(),
+                            r.getGrade(), t.isListed() && p != null && p.isConsented() ? p.getSchool() : null, r.isOnline() ? "Online" : r.getArea(),
                             r.getFee(), r.getSchedule(), r.isTrial(), r.getNote(), distance(lat, lng, r), approx(r.getLat()), approx(r.getLng()));
                 })
                 .filter(java.util.Objects::nonNull)
@@ -237,7 +237,7 @@ public class TutorController {
         model.addAttribute("r", r);
         model.addAttribute("invite", invite);
         // chỉ gia sư đã được duyệt mới thấy thông tin của học sinh
-        model.addAttribute("p", t.isListed() ? parents.findByAccount(r.getParent()).orElse(null) : null);
+        model.addAttribute("p", t.isListed() ? parents.findByAccount(r.getParent()).filter(ParentProfile::isConsented).orElse(null) : null);
         model.addAttribute("distance", distance(t, r));
         model.addAttribute("heading", "Chi tiết học sinh");
         model.addAttribute("back", "/gs");
@@ -269,8 +269,9 @@ public class TutorController {
     }
 
     @PostMapping("/yeu-cau/{id}/nhan-ngay")
-    String takeInstant(@PathVariable Long id, Principal principal) {
+    String takeInstant(@PathVariable Long id, @RequestParam(defaultValue = "false") boolean commit, Principal principal) {
         TutorProfile t = core.tutor(principal);
+        commit(t, commit);
         TutorRequest r = requests.findById(id).orElseThrow(Core::notFound);
         Core.require(t.isListed() && t.isAvailable(), "Hãy bật trạng thái sẵn sàng (hồ sơ cần được duyệt).");
         Core.require(r.getType() == RequestType.INSTANT && fits(r, t), "Yêu cầu này không phù hợp với hồ sơ của bạn.");
@@ -280,17 +281,27 @@ public class TutorController {
     }
 
     @PostMapping("/loi-moi/{id}")
-    String answer(@PathVariable Long id, @RequestParam boolean accept, Principal principal) {
+    String answer(@PathVariable Long id, @RequestParam boolean accept,
+                  @RequestParam(defaultValue = "false") boolean commit, Principal principal) {
         Invitation i = invitations.findById(id).orElseThrow(Core::notFound);
         Core.own(i.getTutor().getId().equals(core.tutor(principal).getId()) && !i.isFromTutor());
         Core.require(i.getStatus() == InviteStatus.PENDING, "Lời mời này đã được trả lời.");
-        if (accept) matching.match(i.getRequest(), i.getTutor());
+        if (accept) {
+            commit(i.getTutor(), commit);
+            matching.match(i.getRequest(), i.getTutor());
+        }
         else {
             i.setStatus(InviteStatus.DECLINED);
             core.notify(i.getRequest().getParent(), "Gia sư " + i.getTutor().getAccount().getFullName() + " đã từ chối lời mời.",
                     "/ph/yeu-cau/" + i.getRequest().getId());
         }
         return "redirect:/gs";
+    }
+
+    /** Mọi cách nhận lớp đều phải kèm cam kết không dạy thêm học sinh chính khóa. */
+    private static void commit(TutorProfile t, boolean agreed) {
+        Core.require(agreed, "Bạn cần tích cam kết trước khi nhận lớp.");
+        t.setCommittedAt(LocalDateTime.now());
     }
 
     // ----- Học sinh, lịch dạy, thu nhập, phiếu thu -----

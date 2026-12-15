@@ -57,8 +57,11 @@ public class ParentController {
     @PostMapping("/ho-so")
     String saveProfile(Principal principal, @RequestParam String fullName, @RequestParam String studentName,
                        @RequestParam String grade, @RequestParam String school, @RequestParam String area,
-                       @RequestParam String address, @RequestParam String goal, RedirectAttributes ra) {
+                       @RequestParam String address, @RequestParam String goal,
+                       @RequestParam(defaultValue = "false") boolean consent, RedirectAttributes ra) {
         ParentProfile p = core.parent(principal);
+        Core.require(p.isConsented() || consent, "Bạn cần đồng ý cho xử lý dữ liệu của con để lưu hồ sơ học sinh.");
+        if (p.getConsentAt() == null) p.setConsentAt(LocalDateTime.now());
         Core.require(!fullName.isBlank() && !studentName.isBlank(), "Vui lòng nhập tên phụ huynh và học sinh.");
         p.getAccount().setFullName(Core.text(fullName, 80));
         p.setStudentName(Core.text(studentName, 80)); p.setGrade(grade); p.setSchool(Core.text(school, 200));
@@ -87,6 +90,8 @@ public class ParentController {
         model.addAttribute("subjects", core.names(CatalogType.SUBJECT));
         model.addAttribute("grades", core.names(CatalogType.GRADE));
         model.addAttribute("areas", core.names(CatalogType.AREA));
+        model.addAttribute("programs", core.names(CatalogType.PROGRAM));
+        model.addAttribute("buildings", core.names(CatalogType.BUILDING));
         model.addAttribute("ranks", TutorRank.values());
         return "ph/request-form";
     }
@@ -99,7 +104,11 @@ public class ParentController {
                   @RequestParam(defaultValue = "") String address, @RequestParam(required = false) Double lat,
                   @RequestParam(required = false) Double lng, @RequestParam(defaultValue = "0") long fee,
                   @RequestParam(defaultValue = "false") boolean trial, @RequestParam(defaultValue = "1") int studentCount,
-                  @RequestParam(required = false) TutorRank tutorRank, @RequestParam(defaultValue = "") String note) {
+                  @RequestParam(required = false) TutorRank tutorRank, @RequestParam(defaultValue = "") String note,
+                  @RequestParam(defaultValue = "") String program, @RequestParam(defaultValue = "") String building) {
+        requireConsent(core.parent(principal));
+        Core.require(program.isEmpty() || core.names(CatalogType.PROGRAM).contains(program), "Chương trình không hợp lệ.");
+        Core.require(building.isEmpty() || core.names(CatalogType.BUILDING).contains(building), "Tòa nhà không hợp lệ.");
         Core.require(!subject.isBlank() && !grade.isBlank(), "Vui lòng chọn môn và cấp.");
         Core.require(online || !address.isBlank(), "Vui lòng nhập địa chỉ học.");
         Core.require(fee >= 0 && studentCount >= 1 && studentCount <= 20, "Học phí hoặc số người học không hợp lệ.");
@@ -109,9 +118,14 @@ public class ParentController {
         r.setSchedule(Core.text(schedule, 200)); r.setStartAt(startAt); r.setOnline(online); r.setArea(area);
         r.setAddress(Core.text(address, 250)); r.setLat(lat); r.setLng(lng); r.setFee(fee); r.setTrial(trial);
         r.setStudentCount(studentCount); r.setTutorRank(tutorRank); r.setNote(Core.text(note, 1000));
+        r.setProgram(program.isEmpty() ? null : program); r.setBuilding(building.isEmpty() ? null : building);
         requests.save(r);
         if (type == RequestType.INSTANT) announce(r);
         return "redirect:/ph/yeu-cau/" + r.getId();
+    }
+
+    private static void requireConsent(ParentProfile p) {
+        Core.require(p.isConsented(), "Vui lòng vào Hồ sơ và đồng ý cho xử lý dữ liệu của con trước.");
     }
 
     private void announce(TutorRequest r) {
@@ -209,7 +223,10 @@ public class ParentController {
     }
 
     @GetMapping("/quet")
-    String scan() { return "ph/scan"; }
+    String scan(Model model) {
+        model.addAttribute("km", core.number("SEARCH_RADIUS_KM", 15));
+        return "ph/scan";
+    }
 
     @GetMapping("/quet/gia-su")
     @ResponseBody
@@ -228,7 +245,7 @@ public class ParentController {
                 .map(i -> i.getTutor().getAccount().getFullName()).findFirst().orElse("");
         boolean expired = r.expired(core.number("INSTANT_WAIT_MINUTES", 30));
         return new Waiting(expired ? "EXPIRED" : r.getStatus().name(), tutor,
-                r.getStatus() == RequestStatus.OPEN && !expired ? around(r.getLat(), r.getLng(), 10000, r.getSubject()) : List.of());
+                r.getStatus() == RequestStatus.OPEN && !expired ? around(r.getLat(), r.getLng(), core.number("SEARCH_RADIUS_KM", 15) * 1000, r.getSubject()) : List.of());
     }
 
     @GetMapping("/goi-y")
@@ -248,9 +265,11 @@ public class ParentController {
                  @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startAt) {
         TutorProfile t = tutors.findById(tutorId).orElseThrow(Core::notFound);
         ParentProfile p = core.parent(principal);
+        requireConsent(p);
         Core.require(t.isListed(), "Hồ sơ gia sư chưa được duyệt.");
         Core.require(startAt.isAfter(LocalDateTime.now()), "Thời gian phải ở tương lai.");
         Core.require(t.isTrialAccepted(), "Gia sư này hiện không nhận dạy học thử.");
+        matching.requireFree(t, startAt, new Lesson().getMinutes(), null);
         Lesson l = new Lesson();
         l.setTutor(t); l.setParent(p.getAccount()); l.setStudentName(p.getStudentName());
         l.setSubject(Core.text(subject, 100)); l.setType(LessonType.TRIAL); l.setStatus(LessonStatus.REQUESTED);

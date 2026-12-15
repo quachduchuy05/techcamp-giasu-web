@@ -29,6 +29,7 @@
       <span class="tag" th:classappend="${a.t.identityStatus.name() == 'APPROVED'} ? 'ok-tag'" th:text="(${a.t.identityStatus.name() == 'APPROVED'} ? '✓ ' : '') + 'CCCD' + (${a.t.identityStatus.name() == 'NONE'} ? ': chưa gửi' : (${a.t.identityStatus.name() == 'PENDING'} ? ': chờ' : ''))"></span>
       <span class="tag" th:classappend="${a.hasCertificate} ? 'ok-tag'" th:text="${a.hasCertificate} ? '✓ Bằng cấp' : 'Chưa duyệt bằng'"></span>
       <span class="tag" th:classappend="${a.t.committedAt != null} ? 'ok-tag'" th:text="${a.t.committedAt != null} ? '✓ Cam kết TT 29' : 'Chưa cam kết'"></span>
+      <span class="tag" th:classappend="${a.t.contractSignedAt != null} ? 'ok-tag'" th:text="${a.t.contractSignedAt != null} ? '✓ Đã ký HĐ' : 'Chưa ký HĐ'"></span>
     </div>
     <div class="actions" style="justify-content:space-between">
       <a class="btn ghost narrow-btn" th:href="@{/admin/duyet/gia-su/{id}(id=${a.t.id})}">Xem giấy tờ</a>

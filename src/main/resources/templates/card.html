@@ -6,7 +6,7 @@
   <img th:if="${t.avatar}" class="avatar" th:src="@{/anh/{f}(f=${t.avatar})}" alt="">
   <div th:unless="${t.avatar}" class="avatar">🎓</div>
   <h1 th:text="${t.account.fullName}"></h1>
-  <span class="tag ok-tag" th:if="${t.verified}">✔ Đã xác minh</span>
+  <span class="tag ok-tag" th:if="${t.verified}" th:text="'✔ ' + ${t.badge}"></span>
   <p th:text="${t.subjects}"></p>
   <p th:text="${t.grades} + ' · ' + ${t.area}"></p>
   <p class="big" th:text="${#numbers.formatInteger(t.fee, 1, 'POINT')} + 'đ/buổi'"></p>

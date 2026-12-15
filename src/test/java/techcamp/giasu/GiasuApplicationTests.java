@@ -34,6 +34,7 @@ class GiasuApplicationTests {
 	@Autowired Certificates certificates;
 	@Autowired Receipts receipts;
 	@Autowired PushDevices pushDevices;
+	@Autowired Catalog catalog;
 
 	final RequestPostProcessor parent = user("0900000001").roles("PARENT");
 	final RequestPostProcessor tutor = user("0900000002").roles("TUTOR");
@@ -61,6 +62,10 @@ class GiasuApplicationTests {
 		return res.getResponse().getRedirectedUrl();
 	}
 
+	private String html(String url, RequestPostProcessor who) throws Exception {
+		return mvc.perform(get(url).with(who)).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+	}
+
 	private static String at(LocalDateTime t) { return t.format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm")); }
 
 	private static MockMultipartFile png(String name) {
@@ -82,6 +87,14 @@ class GiasuApplicationTests {
 		// Link chia sẻ dùng địa chỉ công khai đã cấu hình, không lấy theo localhost
 		assertEquals("https://vidu.test/gia-su/" + t.getId(),
 				mvc.perform(get("/gia-su/" + t.getId())).andReturn().getModelAndView().getModel().get("url"));
+
+		// Trang pháp lý phải hiện đúng nội dung, không phải mã của trang
+		for (var legal : java.util.Map.of("dieu-khoan", "Người dùng cung cấp thông tin chính xác", "bao-mat", "dữ liệu",
+				"thong-tin", "đơn vị vận hành").entrySet()) {
+			String html = mvc.perform(get("/phap-ly/" + legal.getKey())).andReturn().getResponse()
+					.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+			assertEquals(true, html.contains(legal.getValue()) && !html.contains("th:text"), legal.getKey());
+		}
 
 		// Đăng ký
 		ok(post("/dang-ky").param("fullName", "Người Mới").param("username", "0911 111 111").param("password", "12345678")
@@ -116,6 +129,12 @@ class GiasuApplicationTests {
 		ok(post(base + "/diem-danh").param("lat", "21.0312").param("lng", "105.7882"), tutor);
 		page(base, tutor);
 		page(base, tutor);
+		// quá 24 giờ vẫn nộp được báo cáo (bị ghi nhận là trễ)
+		var overdue = lessons.findById(lesson.getId()).orElseThrow();
+		overdue.setCheckOutAt(LocalDateTime.now().minusHours(30));
+		lessons.save(overdue);
+		assertEquals(true, mvc.perform(get(base).with(tutor)).andReturn().getResponse()
+				.getContentAsString(java.nio.charset.StandardCharsets.UTF_8).contains("ghi nhận là nộp trễ"));
 		ok(multipart(base + "/bao-cao").file(png("photo")).param("focus", "Tốt").param("content", "Phương trình").param("comprehension", "Tốt")
 				.param("homework", "Bài 1").param("nextPlan", "Ôn tập"), tutor);
 		ok(post(base + "/xac-nhan-bao-cao"), parent);
@@ -142,11 +161,58 @@ class GiasuApplicationTests {
 				.param("address", "Số 1").param("fee", "200000").param("tutorRank", "").param("lat", "").param("lng", ""), parent);
 		page("/gs", tutor);
 		var instant = requests.findAll().stream().filter(r -> r.getType() == RequestType.INSTANT).findFirst().orElseThrow();
+		// bán kính quét mặc định lấy theo cấu hình quản trị (SEARCH_RADIUS_KM = 15)
+		assertEquals(true, mvc.perform(get("/ph/quet").with(parent)).andReturn().getResponse()
+				.getContentAsString().contains("data-radius=\"15000\""));
 		page("/ph/quet", parent);
 		page("/ph/quet/gia-su?lat=21.03&lng=105.79&r=5000", parent);
 		page("/ph/yeu-cau/" + instant.getId() + "/radar", parent);
 		assertEquals(200, call(post("/gs/radar").param("lat", "21.03").param("lng", "105.79").param("r", "3000"), tutor).getResponse().getStatus());
 		assertEquals(403, call(get("/ph/quet/gia-su"), tutor).getResponse().getStatus());
+		// Phụ huynh mới chưa đồng ý dữ liệu trẻ thì chưa gửi được yêu cầu
+		ok(post("/dang-ky").param("fullName", "PH Mới").param("username", "0922222222").param("password", "12345678")
+				.param("role", "PARENT").param("agree", "true"), null);
+		var newParent = user("0922222222").roles("PARENT");
+		var profile = post("/ph/ho-so").param("fullName", "PH Mới").param("studentName", "Bé").param("grade", "THCS")
+				.param("school", "").param("area", "Cầu Giấy").param("address", "Số 2").param("goal", "");
+		assertEquals(true, call(profile, newParent).getFlashMap().get("error") != null);
+		var newRequest = post("/ph/yeu-cau").param("type", "ROUTE").param("subject", "Toán").param("grade", "THCS")
+				.param("area", "Cầu Giấy").param("address", "Số 2");
+		assertEquals(true, call(newRequest, newParent).getFlashMap().get("error") != null);
+		page("/ph", newParent);
+		page("/ph/ho-so", newParent);
+
+		// CSKH và người duyệt hồ sơ không làm được việc của super admin
+		var support = user("cskh").authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_ADMIN"),
+				new org.springframework.security.core.authority.SimpleGrantedAuthority("ADM_SUPPORT"));
+		var staff = new techcamp.giasu.model.Account();
+		staff.setUsername("cskh"); staff.setFullName("CSKH"); staff.setRole(Role.ADMIN); staff.setAdminRole(AdminRole.SUPPORT);
+		accounts.save(staff);
+		for (var forbidden : java.util.List.of(post("/admin/danh-muc").param("type", "SUBJECT").param("name", "Vẽ"),
+				post("/admin/thong-bao").param("group", "ALL").param("body", "x"),
+				post("/admin/nguoi-dung/" + parentId + "/khoa").param("locked", "true").param("reason", "x"),
+				post("/admin/nguoi-dung/" + tutorAccountId + "/hang").param("tutorRank", "GOOD"),
+				get("/admin/nguoi-dung/xuat-csv")))
+			assertEquals(403, call(forbidden, support).getResponse().getStatus());
+		page("/admin", support);
+		page("/admin/danh-muc", support);
+		page("/admin/nguoi-dung/" + parentId, support);
+
+		// Gia sư không bị xếp hai buổi trùng giờ: đặt học thử đúng giờ buổi đã có thì bị từ chối
+		var taken = lessons.findByTutorOrderByStartAtDesc(t).stream().filter(x -> x.getStatus() == LessonStatus.UPCOMING).findFirst().orElseThrow();
+		var clash = post("/ph/hoc-thu").param("tutorId", t.getId().toString()).param("subject", "Toán")
+				.param("startAt", at(taken.getStartAt().plusMinutes(30)));
+		assertEquals("Gia sư đã có buổi học khác trùng khung giờ này.", call(clash, parent).getFlashMap().get("error"));
+		var again = post("/ph/yeu-cau").param("type", "ROUTE").param("subject", "Toán").param("grade", "THCS").param("area", "Cầu Giấy")
+				.param("address", "Số 1").param("startAt", at(taken.getStartAt()));
+		String created = ok(again, parent);
+		Long busyRequest = Long.valueOf(created.substring(created.lastIndexOf('/') + 1));
+		ok(post("/gs/yeu-cau/" + busyRequest + "/de-nghi").param("commit", "true"), tutor);
+		var offer = invitations.findByRequest(requests.findById(busyRequest).orElseThrow()).getFirst();
+		var choose = post("/ph/yeu-cau/" + busyRequest + "/tra-loi").param("inviteId", offer.getId().toString()).param("accept", "true");
+		assertEquals("Gia sư đã có buổi học khác trùng khung giờ này.", call(choose, parent).getFlashMap().get("error"));
+		assertEquals(RequestStatus.OPEN, requests.findById(busyRequest).orElseThrow().getStatus());
+
 		// Quá thời gian chờ: radar báo hết hạn, gia sư không nhận được, phụ huynh bấm tìm lại
 		instant.setSearchAt(LocalDateTime.now().minusMinutes(31));
 		requests.save(instant);
@@ -155,7 +221,10 @@ class GiasuApplicationTests {
 		page("/ph/yeu-cau/" + instant.getId(), parent);
 		assertEquals(true, call(post("/gs/yeu-cau/" + instant.getId() + "/nhan-ngay"), tutor).getFlashMap().get("error") != null);
 		ok(post("/ph/yeu-cau/" + instant.getId() + "/tim-lai"), parent);
-		ok(post("/gs/yeu-cau/" + instant.getId() + "/nhan-ngay"), tutor);
+		// không tích cam kết thì không nhận được lớp
+		assertEquals(true, call(post("/gs/yeu-cau/" + instant.getId() + "/nhan-ngay"), tutor).getFlashMap().get("error") != null);
+		page("/gs/lop/" + instant.getId(), tutor);
+		ok(post("/gs/yeu-cau/" + instant.getId() + "/nhan-ngay").param("commit", "true"), tutor);
 
 		// Tin nhắn, hỗ trợ
 		ok(post("/tin-nhan/" + tutorAccountId).param("body", "Chào thầy"), parent);
@@ -184,7 +253,12 @@ class GiasuApplicationTests {
 		page("/admin/duyet/gia-su/" + t4.getId(), admin);
 		ok(post("/admin/duyet/gia-su/" + t4.getId() + "/phong-van").param("score", "9"), admin);
 		ok(post("/admin/duyet/gia-su/" + t4.getId()).param("kind", "identity").param("approve", "true"), admin);
+		// chưa ghi nhận hợp đồng đã ký thì chưa duyệt được hồ sơ giảng dạy
+		var profileOk = post("/admin/duyet/gia-su/" + t4.getId()).param("kind", "profile").param("approve", "true");
+		assertEquals(true, call(profileOk, admin).getFlashMap().get("error") != null);
+		ok(post("/admin/duyet/gia-su/" + t4.getId() + "/hop-dong").param("date", java.time.LocalDate.now().toString()), admin);
 		ok(post("/admin/duyet/gia-su/" + t4.getId()).param("kind", "profile").param("approve", "true"), admin);
+		assertEquals("Đã xác minh & Ký HĐ", tutors.findById(t4.getId()).orElseThrow().getBadge());
 		ok(post("/admin/duyet/bang-cap/" + certificates.findAll().getFirst().getId()).param("approve", "true"), admin);
 
 		var t5 = tutors.findByAccount(accounts.findByUsername("0911111111").orElseThrow()).orElseThrow();
@@ -192,6 +266,10 @@ class GiasuApplicationTests {
 		ok(multipart("/gs/ho-so/cccd").file(png("front")).file(png("back")).file(png("portrait")), fresh);
 		ok(post("/admin/duyet/gia-su/" + t5.getId() + "/bo-sung").param("reason", "Ảnh mờ"), admin);
 		ok(multipart("/gs/ho-so/cccd").file(png("front")).file(png("back")).file(png("portrait")), fresh);
+		// chưa phỏng vấn thì không duyệt được
+		assertEquals(true, call(post("/admin/duyet/gia-su/" + t5.getId() + "/phe-duyet"), admin).getFlashMap().get("error") != null);
+		page("/admin/duyet/gia-su/" + t5.getId(), admin);
+		ok(post("/admin/duyet/gia-su/" + t5.getId() + "/phong-van").param("score", "8"), admin);
 		ok(post("/admin/duyet/gia-su/" + t5.getId() + "/phe-duyet"), admin);
 		assertEquals(true, tutors.findById(t5.getId()).orElseThrow().isVerified());
 
@@ -219,6 +297,30 @@ class GiasuApplicationTests {
 		assertEquals(403, call(get("/admin/lop"), tutor).getResponse().getStatus());
 		ok(post("/admin/phieu/" + ticket.getId()).param("status", "DONE").param("reply", "Đã xử lý"), admin);
 		ok(post("/admin/thong-bao").param("group", "ALL").param("body", "Bảo trì"), admin);
+
+		// Phân công phiếu: người được giao giữ nguyên dù người khác cập nhật phiếu
+		ok(post("/admin/phieu/" + ticket.getId() + "/phan-cong").param("staffId", staff.getId().toString()), admin);
+		ok(post("/admin/phieu/" + ticket.getId()).param("status", "PROCESSING").param("reply", "Đang xem"), admin);
+		assertEquals(staff.getId(), tickets.findById(ticket.getId()).orElseThrow().getHandler().getId());
+		page("/admin/phieu?tab=mine", support);
+		page("/admin/phieu/" + ticket.getId(), support);
+
+		// Tra cứu: danh sách lọc theo khu vực, hiện thông tin gia sư và lịch sử yêu cầu của phụ huynh
+		assertEquals(true, html("/admin/nguoi-dung?role=TUTOR&area=Cầu Giấy", admin).contains("Lớp đang dạy:"));
+		assertEquals(false, html("/admin/nguoi-dung?role=PARENT&area=Hà Đông", admin).contains("0900000001"));
+		assertEquals(true, html("/admin/nguoi-dung/" + parentId, admin).contains("/admin/yeu-cau/" + request.getId()));
+
+		// Danh mục: sửa tên thì hồ sơ đổi theo, mục đang dùng chỉ ẩn được, loại mới hiện trong form của phụ huynh
+		ok(post("/admin/danh-muc").param("type", "BUILDING").param("name", "Tòa S1.01"), admin);
+		ok(post("/admin/danh-muc").param("type", "PROGRAM").param("name", "Cambridge"), admin);
+		assertEquals(true, html("/ph/yeu-cau/moi?type=ROUTE", parent).contains("Tòa S1.01"));
+		var toan = catalog.findByTypeOrderById(CatalogType.SUBJECT).getFirst();
+		assertEquals(true, call(post("/admin/danh-muc/" + toan.getId() + "/xoa"), admin).getFlashMap().get("error") != null);
+		ok(post("/admin/danh-muc/" + toan.getId() + "/sua").param("name", "Toán học"), admin);
+		assertEquals(true, tutors.findById(t.getId()).orElseThrow().getSubjects().contains("Toán học"));
+		ok(post("/admin/danh-muc/" + toan.getId() + "/an").param("hidden", "true"), admin);
+		assertEquals(false, html("/ph/yeu-cau/moi?type=ROUTE", parent).contains("Toán học"));
+		page("/admin/danh-muc", admin);
 
 		// Quên mật khẩu: tạo một phiếu duy nhất, quản trị cấp mật khẩu tạm
 		long before = tickets.count();

@@ -10,20 +10,26 @@
   <div th:if="${tutor}">
     <p th:text="${tutor.subjects} + ' · ' + ${tutor.area} + ' · Hồ sơ: ' + ${tutor.profileStatus.label} + ' · Danh tính: ' + ${tutor.identityStatus.label}"></p>
     <a th:href="@{/gia-su/{id}(id=${tutor.id})}">Xem hồ sơ</a>
-    <form class="row" th:action="@{/admin/nguoi-dung/{id}/hang(id=${u.id})}" method="post">
+    <form th:if="${me.adminRole.name() == 'SUPER'}" class="row" th:action="@{/admin/nguoi-dung/{id}/hang(id=${u.id})}" method="post">
       <select name="tutorRank"><option th:each="x : ${ranks}" th:value="${x}" th:text="${x.label}" th:selected="${x == tutor.tutorRank}"></option></select><button>Đổi hạng</button></form>
   </div>
 </div>
 <div class="card">
   <h2>Chế tài</h2>
   <form th:action="@{/admin/nguoi-dung/{id}/mat-khau(id=${u.id})}" method="post" data-confirm="Đã gọi xác minh đúng chủ tài khoản? Mật khẩu cũ sẽ không dùng được nữa."><button class="ghost" style="margin:0 0 10px">Đặt lại mật khẩu</button></form>
-  <form class="row" th:action="@{/admin/nguoi-dung/{id}/canh-cao(id=${u.id})}" method="post"><input name="reason" placeholder="Lý do cảnh cáo" required><button class="ghost">Cảnh cáo</button></form>
-  <form class="row" th:action="@{/admin/nguoi-dung/{id}/khoa(id=${u.id})}" method="post" style="margin-top:8px">
+  <form th:if="${me.adminRole.name() == 'SUPER'}" class="row" th:action="@{/admin/nguoi-dung/{id}/canh-cao(id=${u.id})}" method="post"><input name="reason" placeholder="Lý do cảnh cáo" required><button class="ghost">Cảnh cáo</button></form>
+  <form th:if="${me.adminRole.name() == 'SUPER'}" class="row" th:action="@{/admin/nguoi-dung/{id}/khoa(id=${u.id})}" method="post" style="margin-top:8px">
     <input type="hidden" name="locked" th:value="${!u.locked}">
     <input th:unless="${u.locked}" name="reason" placeholder="Lý do khóa (bắt buộc)" required>
     <button th:text="${u.locked} ? 'Mở khóa' : 'Khóa tài khoản'"></button></form>
   <form th:action="@{/admin/nguoi-dung/{id}/an-danh(id=${u.id})}" method="post" data-confirm="Xóa dữ liệu cá nhân? Không thể hoàn tác. Hãy chắc chắn đã xác thực chủ tài khoản.">
     <button class="link">Xóa dữ liệu cá nhân theo yêu cầu</button></form>
 </div>
+<div class="card table" th:if="${u.role.name() == 'PARENT'}"><h2>Lịch sử yêu cầu tìm gia sư</h2>
+  <p class="muted" th:if="${#lists.isEmpty(requests)}">Chưa có yêu cầu nào.</p>
+  <table th:unless="${#lists.isEmpty(requests)}"><tr><th>Ngày</th><th>Yêu cầu</th><th>Trạng thái</th></tr>
+    <tr th:each="q : ${requests}"><td><a th:href="@{/admin/yeu-cau/{id}(id=${q.id})}" th:text="${#temporals.format(q.createdAt, 'dd/MM/yyyy')}"></a></td>
+      <td th:text="${q.type.label} + ': ' + ${q.subject} + ' ' + ${q.grade}"></td>
+      <td th:text="${q.status.label} + (${q.cancelReason != null} ? ' (' + ${q.cancelReason} + ')' : '')"></td></tr></table></div>
 <div class="card"><h2>Lịch sử buổi học</h2><div th:replace="~{parts :: lessons(${lessons}, '/admin/buoi-hoc')}"></div></div>
 </main></body></html>
