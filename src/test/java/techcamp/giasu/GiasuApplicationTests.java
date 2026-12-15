@@ -224,6 +224,10 @@ class GiasuApplicationTests {
 		ok(multipart("/gs/ho-so/cccd").file(png("front")).file(png("back")).file(png("portrait")), fresh);
 		ok(post("/admin/duyet/gia-su/" + t5.getId() + "/bo-sung").param("reason", "Ảnh mờ"), admin);
 		ok(multipart("/gs/ho-so/cccd").file(png("front")).file(png("back")).file(png("portrait")), fresh);
+		// chưa phỏng vấn thì không duyệt được
+		assertEquals(true, call(post("/admin/duyet/gia-su/" + t5.getId() + "/phe-duyet"), admin).getFlashMap().get("error") != null);
+		page("/admin/duyet/gia-su/" + t5.getId(), admin);
+		ok(post("/admin/duyet/gia-su/" + t5.getId() + "/phong-van").param("score", "8"), admin);
 		ok(post("/admin/duyet/gia-su/" + t5.getId() + "/phe-duyet"), admin);
 		assertEquals(true, tutors.findById(t5.getId()).orElseThrow().isVerified());
 

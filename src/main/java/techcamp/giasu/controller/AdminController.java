@@ -259,10 +259,17 @@ public class AdminController {
     }
 
     /** Duyệt một lần mọi mục đang chờ (hồ sơ giảng dạy và danh tính). Bằng cấp duyệt riêng từng tấm. */
+    /** Gia sư chỉ được nhận lớp khi đã đối chiếu CCCD và phỏng vấn. */
+    private static void requireComplete(TutorProfile t, boolean identityOk) {
+        Core.require(identityOk, "Chưa thể duyệt: gia sư chưa gửi CCCD hoặc CCCD chưa đạt.");
+        Core.require(t.getInterviewScore() != null, "Chưa thể duyệt: hãy nhập điểm phỏng vấn trước.");
+    }
+
     @PostMapping("/duyet/gia-su/{id}/phe-duyet")
     String approveAll(@PathVariable Long id, Principal principal, RedirectAttributes ra) {
         TutorProfile t = tutors.findById(id).orElseThrow(Core::notFound);
         Core.require(t.getProfileStatus() == Approval.PENDING || t.getIdentityStatus() == Approval.PENDING, "Không có mục nào chờ duyệt.");
+        requireComplete(t, t.getIdentityStatus() == Approval.PENDING || t.isVerified());
         if (t.getProfileStatus() == Approval.PENDING) t.setProfileStatus(Approval.APPROVED);
         if (t.getIdentityStatus() == Approval.PENDING) t.setIdentityStatus(Approval.APPROVED);
         t.setRejectReason(null);
@@ -302,6 +309,7 @@ public class AdminController {
         Approval result = approve ? Approval.APPROVED : Approval.REJECTED;
         boolean identity = "identity".equals(kind);
         Core.require((identity ? t.getIdentityStatus() : t.getProfileStatus()) == Approval.PENDING, "Mục này không còn chờ duyệt.");
+        if (approve && !identity) requireComplete(t, t.isVerified());
         if (identity) t.setIdentityStatus(result); else t.setProfileStatus(result);
         t.setRejectReason(approve ? null : Core.text(reason, 250));
         String what = identity ? "Xác minh danh tính" : "Hồ sơ giảng dạy";

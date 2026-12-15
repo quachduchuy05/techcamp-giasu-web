@@ -47,8 +47,10 @@
     <div><span class="tag blue" th:text="${x.interviewScore != null} ? ${#numbers.formatDecimal(x.interviewScore, 1, 1)} + '/10' : 'Chưa chấm'"></span></div>
   </div>
 </div>
-<div class="card tint" th:if="${state == 'wait'}">📄 Khi phê duyệt: hồ sơ được công khai và gia sư có thể nhận lớp.
-  <span th:text="${x.identityStatus.name() == 'PENDING' or x.identityStatus.name() == 'APPROVED'} ? 'Kèm tích xanh đã xác minh.' : 'Chưa có tích xanh vì gia sư chưa gửi CCCD.'"></span></div>
+<th:block th:with="idOk=${x.identityStatus.name() == 'PENDING' or x.identityStatus.name() == 'APPROVED'}, ready=${(x.identityStatus.name() == 'PENDING' or x.identityStatus.name() == 'APPROVED') and x.interviewScore != null}">
+  <div class="card tint" th:if="${state == 'wait' and ready}">📄 Khi phê duyệt: hồ sơ được công khai, gia sư có thể nhận lớp và được gắn tích xanh đã xác minh.</div>
+  <p class="alert err" th:if="${state == 'wait' and !ready}" th:text="'Chưa thể phê duyệt, còn thiếu: ' + (${!idOk} ? 'CCCD của gia sư' : '') + (${!idOk and x.interviewScore == null} ? ' và ' : '') + (${x.interviewScore == null} ? 'điểm phỏng vấn' : '')"></p>
+</th:block>
 <p class="alert err" th:if="${x.rejectReason}" th:text="'Đã yêu cầu bổ sung: ' + ${x.rejectReason}"></p>
 <th:block th:if="${x.profileStatus.name() == 'PENDING' or x.identityStatus.name() == 'PENDING'}">
   <details class="card"><summary>Yêu cầu bổ sung</summary>
@@ -56,6 +58,6 @@
       <label>Gia sư cần bổ sung gì?</label><textarea name="reason" required maxlength="250"></textarea>
       <button class="danger wide">Gửi yêu cầu bổ sung</button></form></details>
   <div class="savebar low"><form th:action="@{/admin/duyet/gia-su/{id}/phe-duyet(id=${x.id})}" method="post" data-confirm="Phê duyệt hồ sơ này? Hãy chắc chắn đã xem ảnh giấy tờ.">
-    <button class="wide" style="margin:0" th:text="${x.identityStatus.name() == 'PENDING' or x.identityStatus.name() == 'APPROVED'} ? '✓ Phê duyệt &amp; Gắn tích xanh' : '✓ Phê duyệt hồ sơ'"></button></form></div>
+    <button class="wide" style="margin:0" th:disabled="${x.interviewScore == null or (x.identityStatus.name() != 'PENDING' and x.identityStatus.name() != 'APPROVED')}" th:text="${x.identityStatus.name() == 'PENDING' or x.identityStatus.name() == 'APPROVED'} ? '✓ Phê duyệt &amp; Gắn tích xanh' : '✓ Phê duyệt hồ sơ'"></button></form></div>
 </th:block>
 </main></body></html>
