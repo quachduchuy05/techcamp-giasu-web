@@ -83,6 +83,14 @@ class GiasuApplicationTests {
 		assertEquals("https://vidu.test/gia-su/" + t.getId(),
 				mvc.perform(get("/gia-su/" + t.getId())).andReturn().getModelAndView().getModel().get("url"));
 
+		// Trang pháp lý phải hiện đúng nội dung, không phải mã của trang
+		for (var legal : java.util.Map.of("dieu-khoan", "Người dùng cung cấp thông tin chính xác", "bao-mat", "dữ liệu",
+				"thong-tin", "đơn vị vận hành").entrySet()) {
+			String html = mvc.perform(get("/phap-ly/" + legal.getKey())).andReturn().getResponse()
+					.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+			assertEquals(true, html.contains(legal.getValue()) && !html.contains("th:text"), legal.getKey());
+		}
+
 		// Đăng ký
 		ok(post("/dang-ky").param("fullName", "Người Mới").param("username", "0911 111 111").param("password", "12345678")
 				.param("role", "TUTOR").param("agree", "true"), null);

@@ -214,8 +214,8 @@ public class PublicController {
             case "thong-tin" -> new String[]{"Thông tin pháp lý", "LEGAL_INFO"};
             default -> throw Core.notFound();
         };
-        model.addAttribute("title", info[0]);
-        model.addAttribute("content", core.setting(info[1], "Đang cập nhật."));
+        model.addAttribute("legalTitle", info[0]);
+        model.addAttribute("legalText", core.setting(info[1], "Đang cập nhật."));
         return "legal";
     }
 
