@@ -70,6 +70,7 @@ public class TutorController {
     @PostMapping("/san-sang")
     String toggleAvailable(Principal principal) {
         TutorProfile t = core.tutor(principal);
+        Core.require(t.isAvailable() || t.isListed(), "Hồ sơ cần được duyệt trước khi bật nhận lớp.");
         t.setAvailable(!t.isAvailable());
         return "redirect:/gs";
     }
@@ -85,6 +86,9 @@ public class TutorController {
         model.addAttribute("grades", core.names(CatalogType.GRADE));
         model.addAttribute("areas", core.names(CatalogType.AREA));
         model.addAttribute("slots", Core.SLOTS);
+        model.addAttribute("programs", core.names(CatalogType.PROGRAM));
+        model.addAttribute("buildings", core.names(CatalogType.BUILDING));
+        model.addAttribute("myPrograms", split(t.getPrograms()));
         model.addAttribute("mySubjects", split(t.getSubjects()));
         model.addAttribute("myGrades", split(t.getGrades()));
         model.addAttribute("mySlots", split(t.getSchedule()));
@@ -107,7 +111,10 @@ public class TutorController {
                        @RequestParam(required = false) List<String> slots,
                        @RequestParam(defaultValue = "false") boolean acceptTrial,
                        @RequestParam(defaultValue = "false") boolean publicOnGoogle,
-                       @RequestParam(defaultValue = "") String school, RedirectAttributes ra) {
+                       @RequestParam(defaultValue = "") String school,
+                       @RequestParam(defaultValue = "false") boolean resident, @RequestParam(defaultValue = "") String building,
+                       @RequestParam(required = false) List<String> programs, @RequestParam(defaultValue = "") String strengths,
+                       RedirectAttributes ra) {
         TutorProfile t = core.tutor(principal);
         Core.require(!fullName.isBlank(), "Vui lòng nhập họ tên.");
         Core.require(subjects != null && grades != null, "Chọn ít nhất một môn và một cấp.");
@@ -119,6 +126,10 @@ public class TutorController {
         t.setExperienceYears(experienceYears); t.setAchievements(Core.text(achievements, 2000));
         t.setSchool(Core.text(school, 150)); t.setRadiusKm(radiusKm); t.setAcceptTrial(acceptTrial); t.setPublicOnGoogle(publicOnGoogle);
         t.setSchedule(slots == null ? "" : String.join(", ", slots.stream().filter(Core.SLOTS::contains).toList()));
+        t.setResident(resident);
+        t.setBuilding(core.names(CatalogType.BUILDING).contains(building) ? building : null);
+        t.setPrograms(programs == null ? "" : String.join(", ", programs.stream().filter(core.names(CatalogType.PROGRAM)::contains).toList()));
+        t.setStrengths(Core.text(strengths, 500));
         String file = core.saveImage(avatar, false);
         if (file != null) t.setAvatar(file);
         return saved(ra);
@@ -190,11 +201,15 @@ public class TutorController {
         return requests.findByStatusOrderByCreatedAtDesc(RequestStatus.OPEN).stream()
                 .filter(r -> r.getType() != RequestType.INSTANT
                         || (t.isListed() && t.isAvailable() && !r.expired(wait) && fits(r, t)))
+                // chưa khai môn/cấp thì xem được tất cả
+                .filter(r -> (t.getSubjects() == null || t.getSubjects().isBlank() || Matching.contains(t.getSubjects(), r.getSubject()))
+                        && (t.getGrades() == null || t.getGrades().isBlank() || Matching.contains(t.getGrades(), r.getGrade())))
                 .map(r -> {
                     ParentProfile p = parents.findByAccount(r.getParent()).orElse(null);
                     if (p != null && !p.isAcceptingInvites()) return null;
                     return new ClassItem(r.getId(), r.getType() == RequestType.INSTANT, r.getType().getLabel(), r.getSubject(),
-                            r.getGrade(), t.isListed() && p != null && p.isConsented() ? p.getSchool() : null, r.isOnline() ? "Online" : r.getArea(),
+                            r.getGrade(), t.isListed() && p != null && p.isConsented() ? p.getSchool() : null,
+                            r.isOnline() ? "Online" : r.getBuilding() != null ? r.getBuilding() + ", " + r.getArea() : r.getArea(),
                             r.getFee(), r.getSchedule(), r.isTrial(), r.getNote(), distance(lat, lng, r), approx(r.getLat()), approx(r.getLng()));
                 })
                 .filter(java.util.Objects::nonNull)

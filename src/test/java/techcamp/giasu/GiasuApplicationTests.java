@@ -63,8 +63,10 @@ class GiasuApplicationTests {
 		return res.getResponse().getRedirectedUrl();
 	}
 
-	private String html(String url, RequestPostProcessor who) throws Exception {
-		return mvc.perform(get(url).with(who)).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		private String html(String url, RequestPostProcessor who) throws Exception {
+		var req = get(url);
+		if (who != null) req.with(who);
+		return mvc.perform(req).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
 	}
 
 	private static String at(LocalDateTime t) { return t.format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm")); }
@@ -214,6 +216,16 @@ class GiasuApplicationTests {
 		assertEquals("Gia sư đã có buổi học khác trùng khung giờ này.", call(choose, parent).getFlashMap().get("error"));
 		assertEquals(RequestStatus.OPEN, requests.findById(busyRequest).orElseThrow().getStatus());
 
+				// Lọc theo học thử và có khoảng cách; hồ sơ lưu được nhãn cư dân, thế mạnh
+		ok(multipart("/gs/ho-so").param("fullName", t.getAccount().getFullName()).param("area", t.getArea()).param("bio", "x")
+				.param("lat", "21.0300").param("lng", "105.7900").param("subjects", "Toán", "Vật lý").param("grades", "THCS", "THPT")
+				.param("fee", "200000").param("experienceYears", "3").param("acceptTrial", "true")
+				.param("resident", "true").param("strengths", "Hình học"), tutor);
+		String found = html("/gia-su?trial=true&lat=21.031&lng=105.791", null);
+		assertEquals(true, found.contains("Cư dân nội khu") && found.contains("Cách khoảng"));
+		assertEquals(true, html("/ph/goi-y?subject=Toán", parent).contains("Thế mạnh: Hình học"));
+		assertEquals(true, html("/ph/yeu-cau/moi?type=ROUTE", parent).contains("Mất gốc"));
+
 		// Quá thời gian chờ: radar báo hết hạn, gia sư không nhận được, phụ huynh bấm tìm lại
 		instant.setSearchAt(LocalDateTime.now().minusMinutes(31));
 		requests.save(instant);
@@ -314,7 +326,8 @@ class GiasuApplicationTests {
 		// Điều phối theo khoảng cách: gần nhất xếp trước, lọc được dưới 500 m
 		var open = new techcamp.giasu.model.TutorRequest();
 		open.setParent(accounts.findById(parentId).orElseThrow()); open.setType(RequestType.ROUTE); open.setSubject("Toán");
-		open.setGrade("THCS"); open.setLat(t.getLat()); open.setLng(t.getLng());
+		var here = tutors.findById(t.getId()).orElseThrow();
+		open.setGrade("THCS"); open.setLat(here.getLat()); open.setLng(here.getLng());
 		requests.save(open);
 		assertEquals(true, html("/admin/yeu-cau/" + open.getId() + "?within=500", admin).contains("/gia-su/" + t.getId() + "\""));
 		open.setLat(10.0); open.setLng(106.0);

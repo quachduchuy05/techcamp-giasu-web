@@ -33,6 +33,12 @@ public class TutorProfile {
     private Boolean acceptTrial;
     private Integer radiusKm;
     private String school;
+    /** Gia sư sống trong khu đô thị, hiện nhãn "Cư dân nội khu". */
+    private Boolean resident;
+    private String building;
+    private String programs;
+    /** Chuyên đề thế mạnh, làm dữ liệu gợi ý. */
+    @Column(length = 500) private String strengths;
     private java.time.LocalDateTime committedAt;
     /** Ngày ký hợp đồng tại văn phòng, do quản trị viên ghi nhận. */
     private java.time.LocalDate contractSignedAt;
@@ -43,6 +49,7 @@ public class TutorProfile {
     @Enumerated(EnumType.STRING) private TutorRank tutorRank = TutorRank.STANDARD;
 
     public boolean isVerified() { return identityStatus == Approval.APPROVED; }
+    public boolean isLocal() { return Boolean.TRUE.equals(resident); }
     public String getBadge() { return contractSignedAt != null ? "Đã xác minh & Ký HĐ" : "Đã xác minh"; }
     public boolean isListed() { return profileStatus == Approval.APPROVED && !account.isLocked(); }
 }

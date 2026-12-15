@@ -14,7 +14,11 @@
     <label>Giới thiệu ngắn</label><textarea name="bio" maxlength="2000" th:text="${t.bio}"></textarea>
     <label>Môn dạy</label><div class="pick"><label th:each="s : ${subjects}"><input type="checkbox" name="subjects" th:value="${s}" th:checked="${mySubjects.contains(s)}"><span th:text="${s}"></span></label></div>
     <label>Cấp dạy</label><div class="pick"><label th:each="s : ${grades}"><input type="checkbox" name="grades" th:value="${s}" th:checked="${myGrades.contains(s)}"><span th:text="${s}"></span></label></div>
-    <label>Trường / nơi đào tạo</label><input name="school" th:value="${t.school}" maxlength="150">
+    <th:block th:if="${!#lists.isEmpty(programs)}"><label>Chương trình nhận dạy</label><div class="pick"><label th:each="s : ${programs}"><input type="checkbox" name="programs" th:value="${s}" th:checked="${myPrograms.contains(s)}"><span th:text="${s}"></span></label></div></th:block>
+  <label>Chuyên đề thế mạnh</label><input name="strengths" th:value="${t.strengths}" maxlength="500" placeholder="VD: Hình học, ôn thi vào 10">
+  <label style="display:flex;gap:10px"><input type="checkbox" name="resident" value="true" th:checked="${t.local}"> Tôi là cư dân nội khu</label>
+  <th:block th:if="${!#lists.isEmpty(buildings)}"><label>Tòa nhà / phân khu đang ở</label><select name="building"><option value="">Không chọn</option><option th:each="s : ${buildings}" th:value="${s}" th:text="${s}" th:selected="${s == t.building}"></option></select></th:block>
+  <label>Trường / nơi đào tạo</label><input name="school" th:value="${t.school}" maxlength="150">
     <label>Số năm kinh nghiệm</label><input type="number" name="experienceYears" min="0" max="59" th:value="${t.experienceYears}">
     <label>Thành tích nổi bật</label><textarea name="achievements" maxlength="2000" th:text="${t.achievements}"></textarea>
   </div>
