@@ -8,26 +8,40 @@
   <a th:href="@{/gs/lich-day(tab=${tab},type='INSTANT')}" th:classappend="${type != null and type.name() == 'INSTANT'} ? 'on'">Học ngay</a>
 </div>
 <div class="chips">
+  <a th:href="@{/gs/lich-day(tab='week',type=${type})}" th:classappend="${tab == 'week'} ? 'on'">Lịch tuần</a>
   <a th:href="@{/gs/lich-day(tab='next',type=${type})}" th:classappend="${tab == 'next'} ? 'on'">Sắp tới</a>
   <a th:href="@{/gs/lich-day(tab='live',type=${type})}" th:classappend="${tab == 'live'} ? 'on'">Đang dạy</a>
   <a th:href="@{/gs/lich-day(tab='wait',type=${type})}" th:classappend="${tab == 'wait'} ? 'on'">Chờ PH duyệt</a>
   <a th:href="@{/gs/lich-day(tab='done',type=${type})}" th:classappend="${tab == 'done'} ? 'on'">Hoàn thành</a>
   <a th:href="@{/gs/lich-day(tab='cancelled',type=${type})}" th:classappend="${tab == 'cancelled'} ? 'on'">Đã hủy</a>
 </div>
-<p class="muted" th:if="${#lists.isEmpty(lessons)}">Không có buổi học nào.</p>
-<div class="cards"><div class="card" th:each="l, st : ${lessons}" th:classappend="${(tab == 'next' and st.first) or tab == 'live'} ? 'active'">
+<th:block th:if="${tab == 'week'}">
+  <div class="row between">
+    <a th:href="@{/gs/lich-day(tab='week',week=${week - 1},type=${type})}">← Tuần trước</a>
+    <a th:href="@{/gs/lich-day(tab='week',type=${type})}">Tuần này</a>
+    <a th:href="@{/gs/lich-day(tab='week',week=${week + 1},type=${type})}">Tuần sau →</a></div>
+  <div class="card" th:each="d : ${days}">
+    <b th:text="${d.name} + ' · ' + ${#temporals.format(d.date, 'dd/MM')}"></b>
+    <p class="muted" th:if="${#lists.isEmpty(d.lessons)}" style="margin:4px 0 0">Trống</p>
+    <p th:each="l : ${d.lessons}" style="margin:6px 0 0"><a th:href="@{/buoi-hoc/{id}(id=${l.id})}" th:text="${#temporals.format(l.startAt, 'HH:mm')} + ' – ' + ${#temporals.format(l.startAt.plusMinutes(l.minutes), 'HH:mm')} + ' · ' + ${l.studentName} + ' · ' + ${l.subject} + ' (' + ${l.status.label} + ')'"></a></p>
+  </div>
+</th:block>
+<p class="muted" th:if="${tab != 'week' and #lists.isEmpty(lessons)}">Không có buổi học nào.</p>
+<div class="cards" th:if="${tab != 'week'}"><div class="card" th:each="l, st : ${lessons}" th:classappend="${(tab == 'next' and st.first) or tab == 'live'} ? 'active'">
   <div class="top"><span class="tag" th:text="${l.type.label}"></span>
     <span class="tag" th:classappend="${l.reportedAt != null} ? 'ok-tag'" th:text="${l.reportedAt != null} ? '✓ Đã nộp báo cáo' : ${l.status.label} + ' · ' + ${#temporals.format(l.startAt, 'HH:mm')}"></span></div>
   <h3 style="margin:12px 0 0;font-size:16px" th:text="${l.studentName} + ' · ' + ${l.subject}"></h3>
-  <p class="meta" th:if="${l.parent != null or l.location != null}" th:text="(${l.parent != null} ? 'Phụ huynh: ' + ${l.parent.fullName} : '') + (${l.location != null} ? ' · ' + ${l.location} : '')"></p>
+  <p class="meta" th:if="${l.parent != null or l.location != null}" th:text="(${l.parent != null} ? 'Phụ huynh: ' + ${l.parent.fullName} : '') + (${l.location != null and l.status.name() != 'REQUESTED'} ? ' · ' + ${l.location} : '')"></p>
   <p style="margin:6px 0 0" th:text="${#temporals.format(l.startAt, 'dd/MM/yyyy · HH:mm')} + ' – ' + ${#temporals.format(l.startAt.plusMinutes(l.minutes), 'HH:mm')}"></p>
+  <p class="meta" th:if="${l.status.name() == 'REQUESTED' and l.proposedBy != null and l.proposedBy.id == me.id}">⏳ Đang chờ phụ huynh đồng ý lịch học thử</p>
+  <p class="meta" th:if="${l.overdue}" style="color:#9a6200">⚠ Đã qua giờ, chưa điểm danh</p>
   <p class="zone" hidden th:if="${l.lat != null and (l.status.name() == 'ONGOING' or (l.status.name() == 'UPCOMING' and l.startAt.isBefore(soon)))}" th:attr="data-zone=${radius},data-lat=${l.lat},data-lng=${l.lng}"></p>
   <div class="actions" th:if="${l.status.name() == 'UPCOMING' or l.status.name() == 'ONGOING'}">
     <a class="btn outline narrow-btn" th:if="${l.status.name() == 'UPCOMING'}" th:href="@{/buoi-hoc/{id}(id=${l.id})}" th:text="${l.parent != null} ? 'Đổi lịch' : 'Chi tiết'"></a>
     <form th:action="@{/buoi-hoc/{id}/diem-danh(id=${l.id})}" method="post" data-geo-submit><input type="hidden" name="lat"><input type="hidden" name="lng">
       <button th:text="${l.status.name() == 'UPCOMING'} ? '📍 Điểm danh GPS' : '📍 Kết thúc buổi'"></button></form>
   </div>
-  <div class="actions" th:if="${l.status.name() == 'REQUESTED'}">
+  <div class="actions" th:if="${l.status.name() == 'REQUESTED' and !(l.proposedBy != null and l.proposedBy.id == me.id)}">
     <form th:action="@{/buoi-hoc/{id}/xac-nhan(id=${l.id})}" method="post"><label style="display:flex;gap:10px;flex-basis:100%"><input type="checkbox" name="commit" value="true" required> <span>Tôi cam kết không dạy thêm thu tiền học sinh chính khóa của mình.</span></label><button name="accept" value="true">Nhận học thử</button></form>
     <form class="narrow-btn" th:action="@{/buoi-hoc/{id}/xac-nhan(id=${l.id})}" method="post"><button class="ghost" name="accept" value="false">Từ chối</button></form>
   </div>

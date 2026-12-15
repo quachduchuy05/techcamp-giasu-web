@@ -226,6 +226,28 @@ class GiasuApplicationTests {
 		assertEquals(true, html("/ph/goi-y?subject=Toán", parent).contains("Thế mạnh: Hình học"));
 		assertEquals(true, html("/ph/yeu-cau/moi?type=ROUTE", parent).contains("Mất gốc"));
 
+				// Gia sư đề xuất học thử 60 phút, phụ huynh mới là người trả lời
+		var trialClass = post("/ph/yeu-cau").param("type", "ROUTE").param("subject", "Toán").param("grade", "THPT").param("area", "Cầu Giấy").param("address", "Số 9");
+		String openUrl = ok(trialClass, parent);
+		Long openId = Long.valueOf(openUrl.substring(openUrl.lastIndexOf('/') + 1));
+		page("/gs/lop/" + openId, tutor);
+		String proposed = ok(post("/gs/yeu-cau/" + openId + "/hoc-thu").param("commit", "true").param("startAt", at(LocalDateTime.now().plusDays(40))), tutor);
+		var offered = lessons.findById(Long.valueOf(proposed.substring(proposed.lastIndexOf('/') + 1))).orElseThrow();
+		assertEquals(60, offered.getMinutes());
+		page(proposed, parent);
+		page(proposed, tutor);
+		assertEquals(404, call(post(proposed + "/xac-nhan").param("accept", "true"), tutor).getResponse().getStatus());
+		ok(post(proposed + "/xac-nhan").param("accept", "true"), parent);
+		assertEquals("Số 9", lessons.findById(offered.getId()).orElseThrow().getLocation());
+
+		// Báo cáo quá 24 giờ không ai phản đối thì tự xác nhận
+		var quiet = lessons.findById(offered.getId()).orElseThrow();
+		quiet.setStatus(LessonStatus.DONE); quiet.setCheckOutAt(LocalDateTime.now().minusHours(30)); quiet.setReportedAt(LocalDateTime.now().minusHours(25));
+		lessons.save(quiet);
+		page("/buoi-hoc", parent);
+		assertEquals(true, lessons.findById(offered.getId()).orElseThrow().isSelfConfirmed());
+		page("/gs/lich-day?tab=week", tutor);
+
 		// Quá thời gian chờ: radar báo hết hạn, gia sư không nhận được, phụ huynh bấm tìm lại
 		instant.setSearchAt(LocalDateTime.now().minusMinutes(31));
 		requests.save(instant);

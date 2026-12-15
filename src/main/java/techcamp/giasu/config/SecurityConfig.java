@@ -75,6 +75,8 @@ public class SecurityConfig implements WebMvcConfigurer {
                 .formLogin(f -> f.loginPage("/login")
                         .successHandler((req, res, auth) -> {
                             guard.succeeded(req.getParameter("username"), req.getRemoteAddr());
+                            boolean isAdmin = auth.getAuthorities().stream().anyMatch(x -> "ROLE_ADMIN".equals(x.getAuthority()));
+                            req.getSession().setMaxInactiveInterval(isAdmin ? 30 * 60 : 14 * 24 * 3600);
                             success.onAuthenticationSuccess(req, res, auth);
                         })
                         .failureHandler((req, res, ex) -> {

@@ -11,6 +11,9 @@
   <p class="meta" th:if="${l.adminNote}" th:text="${l.adminNote}"></p>
   <div th:replace="~{parts :: gps(${l})}"></div>
 </div>
+<form class="card" th:if="${l.status.name() == 'REQUESTED' and l.proposedBy != null and l.proposedBy.id != me.id}" th:action="@{/buoi-hoc/{id}/xac-nhan(id=${l.id})}" method="post">
+  <h2>Gia sư đề xuất buổi học thử này</h2>
+  <div class="actions"><button name="accept" value="true">Đồng ý</button><button name="accept" value="false" class="ghost">Từ chối</button></div></form>
 <div class="actions" style="margin:0 0 14px" th:if="${l.parent != null}">
   <a class="btn outline" th:href="@{/tin-nhan/{id}(id=${l.tutor.account.id})}">💬 Nhắn gia sư</a>
   <a class="btn ghost" th:href="@{/ho-tro(lesson=${l.id})}">Khiếu nại</a>

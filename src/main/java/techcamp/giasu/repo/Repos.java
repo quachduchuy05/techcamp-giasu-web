@@ -44,12 +44,13 @@ public interface Repos {
         List<TutorRequest> findByParentOrderByCreatedAtDesc(Account parent);
         List<TutorRequest> findByStatusOrderByCreatedAtDesc(RequestStatus s);
     }
-    interface Invitations extends JpaRepository<Invitation, Long> {
+        interface Invitations extends JpaRepository<Invitation, Long> {
         List<Invitation> findByRequest(TutorRequest r);
         List<Invitation> findByTutorOrderByCreatedAtDesc(TutorProfile t);
         Optional<Invitation> findByRequestAndTutor(TutorRequest r, TutorProfile t);
     }
     interface Lessons extends JpaRepository<Lesson, Long> {
+        List<Lesson> findByParentConfirmedFalseAndReportedAtBefore(java.time.LocalDateTime time);
         List<Lesson> findByParentOrderByStartAtDesc(Account parent);
         List<Lesson> findByTutorOrderByStartAtDesc(TutorProfile t);
         List<Lesson> findAllByOrderByStartAtDesc();

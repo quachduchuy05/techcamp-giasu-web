@@ -1,5 +1,5 @@
 // Lấy vị trí hiện tại của thiết bị
-function locate(done) {
+function locate(done, fail) {
   if (!navigator.geolocation) return alert('Trình duyệt không hỗ trợ định vị.');
   navigator.geolocation.getCurrentPosition(
     p => {
@@ -7,15 +7,15 @@ function locate(done) {
       if (m > 500 && !confirm(`Thiết bị chỉ xác định được vị trí trong khoảng ${m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km'} nên có thể sai. Vẫn dùng vị trí này?`)) return;
       done(p.coords.latitude, p.coords.longitude);
     },
-    () => alert('Không lấy được vị trí. Hãy cho phép quyền định vị (trên điện thoại cần truy cập bằng HTTPS).'),
+    () => fail ? fail() : alert('Không lấy được vị trí. Hãy cho phép quyền định vị (trên điện thoại cần truy cập bằng HTTPS).'),
     { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
 }
 const fill = (form, lat, lng) => { form.querySelector('[name=lat]').value = lat; form.querySelector('[name=lng]').value = lng; };
 
-document.querySelectorAll('[data-geo]').forEach(b => b.addEventListener('click', () => locate((a, o) => {
+document.querySelectorAll('[data-geo]').forEach(b => b.addEventListener('click', e => locate((a, o) => {
   fill(b.closest('form'), a, o);
   b.textContent = 'Đã lấy vị trí ✓';
-})));
+}, e.isTrusted ? null : () => b.textContent = '📍 Chưa lấy được vị trí, bấm để thử lại')));
 document.querySelectorAll('form[data-geo-submit]').forEach(f => f.addEventListener('submit', e => {
   e.preventDefault();
   locate((a, o) => { fill(f, a, o); f.submit(); });
@@ -158,3 +158,19 @@ if (document.body.classList.contains('admin-app') && !matchMedia('(prefers-reduc
     requestAnimationFrame(step);
   });
 }
+
+// Soạn nhanh báo cáo buổi học theo mẫu từ vài từ khóa
+document.querySelectorAll('[data-composer]').forEach(box => {
+  box.querySelectorAll('[data-word]').forEach(b => b.addEventListener('click', () => b.classList.toggle('on')));
+  box.querySelector('[data-compose]').addEventListener('click', e => {
+    const form = box.closest('form'), words = [...box.querySelectorAll('[data-word].on')].map(b => b.dataset.word.toLowerCase());
+    const topic = box.querySelector('[data-topic]').value.trim(), homework = box.querySelector('[data-homework]').value.trim();
+    const { student, subject } = e.target.dataset;
+    const good = words.filter(w => w === 'tiếp thu tốt' || w === 'chăm chỉ'), more = words.filter(w => !good.includes(w));
+    form.content.value = `Hôm nay con ${student} học ${subject}${topic ? ', chủ đề ' + topic : ''}.`
+      + (good.length ? ` Con ${good.join(' và ')}.` : '') + (more.length ? ` Con ${more.join(', ')}.` : '');
+    if (homework) form.homework.value = 'Bài tập về nhà: ' + homework + '.';
+    form.nextPlan.value = more.length ? `Buổi sau ôn lại phần con chưa vững${topic ? ' về ' + topic : ''} rồi mới học tiếp.`
+      : 'Buổi sau tiếp tục phần kế tiếp và nâng dần độ khó.';
+  });
+});

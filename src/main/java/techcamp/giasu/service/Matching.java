@@ -51,7 +51,8 @@ public class Matching {
     public void match(TutorRequest r, TutorProfile t) {
         Core.require(r.getStatus() == RequestStatus.OPEN, "Yêu cầu này đã được ghép hoặc đã hủy.");
         LocalDateTime start = r.getStartAt() != null ? r.getStartAt() : LocalDateTime.now().plusHours(1);
-        requireFree(t, start, new Lesson().getMinutes(), null);
+        int minutes = r.isTrial() ? Core.TRIAL_MINUTES : new Lesson().getMinutes();
+        requireFree(t, start, minutes, null);
         r.setStatus(RequestStatus.MATCHED);
         requests.save(r);
         Invitation chosen = invitations.findByRequestAndTutor(r, t).orElseGet(() -> {
@@ -70,6 +71,7 @@ public class Matching {
         l.setSubject(r.getSubject() + " - " + r.getGrade());
         l.setType(r.getType() == RequestType.INSTANT ? LessonType.INSTANT : r.isTrial() ? LessonType.TRIAL : LessonType.ROUTE);
         l.setStartAt(start);
+        l.setMinutes(minutes);
         l.setFee(r.getFee() > 0 ? r.getFee() : t.getFee());
         l.setLocation(r.isOnline() ? "Học online" : r.getAddress());
         if (!r.isOnline()) { l.setLat(r.getLat()); l.setLng(r.getLng()); }

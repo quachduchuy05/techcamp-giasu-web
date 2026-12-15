@@ -287,11 +287,11 @@ public class ParentController {
         Core.require(t.isListed(), "Hồ sơ gia sư chưa được duyệt.");
         Core.require(startAt.isAfter(LocalDateTime.now()), "Thời gian phải ở tương lai.");
         Core.require(t.isTrialAccepted(), "Gia sư này hiện không nhận dạy học thử.");
-        matching.requireFree(t, startAt, new Lesson().getMinutes(), null);
+        matching.requireFree(t, startAt, Core.TRIAL_MINUTES, null);
         Lesson l = new Lesson();
         l.setTutor(t); l.setParent(p.getAccount()); l.setStudentName(p.getStudentName());
         l.setSubject(Core.text(subject, 100)); l.setType(LessonType.TRIAL); l.setStatus(LessonStatus.REQUESTED);
-        l.setStartAt(startAt); l.setFee(t.getFee()); l.setLocation(p.getAddress());
+        l.setStartAt(startAt); l.setMinutes(Core.TRIAL_MINUTES); l.setFee(t.getFee()); l.setLocation(p.getAddress());
         lessons.save(l);
         core.notify(t.getAccount(), p.getAccount().getFullName() + " muốn đặt lịch học thử.", "/buoi-hoc/" + l.getId());
         return "redirect:/buoi-hoc/" + l.getId();
