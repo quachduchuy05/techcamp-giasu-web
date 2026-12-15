@@ -35,6 +35,7 @@ class GiasuApplicationTests {
 	@Autowired Receipts receipts;
 	@Autowired PushDevices pushDevices;
 	@Autowired Catalog catalog;
+	@Autowired Settings settings;
 
 	final RequestPostProcessor parent = user("0900000001").roles("PARENT");
 	final RequestPostProcessor tutor = user("0900000002").roles("TUTOR");
@@ -309,6 +310,54 @@ class GiasuApplicationTests {
 		assertEquals(true, html("/admin/nguoi-dung?role=TUTOR&area=Cầu Giấy", admin).contains("Lớp đang dạy:"));
 		assertEquals(false, html("/admin/nguoi-dung?role=PARENT&area=Hà Đông", admin).contains("0900000001"));
 		assertEquals(true, html("/admin/nguoi-dung/" + parentId, admin).contains("/admin/yeu-cau/" + request.getId()));
+
+		// Điều phối theo khoảng cách: gần nhất xếp trước, lọc được dưới 500 m
+		var open = new techcamp.giasu.model.TutorRequest();
+		open.setParent(accounts.findById(parentId).orElseThrow()); open.setType(RequestType.ROUTE); open.setSubject("Toán");
+		open.setGrade("THCS"); open.setLat(t.getLat()); open.setLng(t.getLng());
+		requests.save(open);
+		assertEquals(true, html("/admin/yeu-cau/" + open.getId() + "?within=500", admin).contains("/gia-su/" + t.getId() + "\""));
+		open.setLat(10.0); open.setLng(106.0);
+		requests.save(open);
+		assertEquals(false, html("/admin/yeu-cau/" + open.getId() + "?within=500", admin).contains("/gia-su/" + t.getId() + "\""));
+		page("/admin/lop", admin);
+
+		// Xếp hạng theo tiêu chí
+		for (var setting : settings.findAll()) if (setting.getCode().startsWith("RANK_GOOD"))
+			ok(post("/admin/cau-hinh/" + setting.getId()).param("content", setting.getCode().endsWith("RATING") ? "3.5" : "1"), admin);
+		assertEquals(true, html("/admin/nguoi-dung/" + tutorAccountId, admin).contains("Áp dụng hạng đề xuất"));
+		ok(post("/admin/nguoi-dung/" + tutorAccountId + "/hang").param("tutorRank", "GOOD"), admin);
+
+		// Trang chi tiết phải hiện được hồ sơ học sinh và hồ sơ gia sư (từng bị biến của khung trang che mất)
+		assertEquals(true, html("/admin/nguoi-dung/" + parentId, admin).contains("Học sinh: Minh An"));
+		assertEquals(true, html("/admin/nguoi-dung/" + tutorAccountId, admin).contains("Đổi hạng"));
+
+		// Chế tài theo cấp độ, lưu lịch sử; tạm khóa hết hạn thì tự mở
+		String sanction = "/admin/nguoi-dung/" + tutorAccountId + "/che-tai";
+		assertEquals(403, call(post(sanction).param("level", "WARNING").param("reason", "x"), support).getResponse().getStatus());
+		ok(post(sanction).param("level", "DEMOTE").param("reason", "Đến muộn"), admin);
+		assertEquals(TutorRank.STANDARD, tutors.findById(t.getId()).orElseThrow().getTutorRank());
+		ok(post(sanction).param("level", "TEMP_LOCK").param("days", "3").param("reason", "Tái phạm"), admin);
+		var punished = accounts.findById(tutorAccountId).orElseThrow();
+		assertEquals(true, punished.isLocked());
+		punished.setLockedUntil(LocalDateTime.now().minusMinutes(1));
+		accounts.save(punished);
+		assertEquals(false, accounts.findById(tutorAccountId).orElseThrow().isLocked());
+		assertEquals(true, html("/admin/nguoi-dung/" + tutorAccountId, admin).contains("Tái phạm"));
+
+		// Văn bản pháp lý: sửa thì lên phiên bản và có ngày hiệu lực
+		var terms = settings.findByCode("LEGAL_TERMS").orElseThrow();
+		ok(post("/admin/cau-hinh/" + terms.getId()).param("content", terms.getContent() + " Bổ sung.").param("effectiveDate", "2027-01-05"), admin);
+		assertEquals(true, html("/phap-ly/dieu-khoan", parent).contains("Phiên bản 2 · Hiệu lực từ 05/01/2027"));
+		page("/admin/cau-hinh", admin);
+
+		// Xóa dữ liệu chỉ làm được sau khi đã xác minh chủ tài khoản
+		var erase = post("/admin/nguoi-dung/" + parentId + "/an-danh");
+		assertEquals(true, call(erase, admin).getFlashMap().get("error") != null);
+		assertEquals("0900000001", accounts.findById(parentId).orElseThrow().getUsername());
+		Long gone = accounts.findByUsername("0922222222").orElseThrow().getId();
+		ok(post("/admin/nguoi-dung/" + gone + "/an-danh").param("verified", "true").param("note", "Đã gọi"), admin);
+		assertEquals("deleted-" + gone, accounts.findById(gone).orElseThrow().getUsername());
 
 		// Danh mục: sửa tên thì hồ sơ đổi theo, mục đang dùng chỉ ẩn được, loại mới hiện trong form của phụ huynh
 		ok(post("/admin/danh-muc").param("type", "BUILDING").param("name", "Tòa S1.01"), admin);

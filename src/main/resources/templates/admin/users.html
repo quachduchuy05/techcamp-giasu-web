@@ -19,6 +19,7 @@
     <th:block th:if="${x.tutor != null}">
       <p class="meta" th:text="(${x.tutor.verified} ? '✔ ' + ${x.tutor.badge} : 'Danh tính: ' + ${x.tutor.identityStatus.label}) + ' · Hồ sơ: ' + ${x.tutor.profileStatus.label}"></p>
       <p class="meta" th:text="'Phỏng vấn: ' + (${x.tutor.interviewScore != null} ? ${#numbers.formatDecimal(x.tutor.interviewScore, 1, 1)} + '/10' : 'chưa chấm') + ' · Lớp đang dạy: ' + ${x.classes} + ' · Đánh giá: ' + (${x.rating > 0} ? ${#numbers.formatDecimal(x.rating, 1, 1)} + ' ★' : 'chưa có')"></p>
+      <p class="meta" th:text="'Hạng ' + ${x.tutor.tutorRank.label} + (${x.suggested != x.tutor.tutorRank} ? ' · Đề xuất: ' + ${x.suggested.label} : '')"></p>
     </th:block>
   </div>
 </div>

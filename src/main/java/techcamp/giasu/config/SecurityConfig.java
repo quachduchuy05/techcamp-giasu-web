@@ -63,7 +63,7 @@ public class SecurityConfig implements WebMvcConfigurer {
                         .requestMatchers("/gs/**").hasRole("TUTOR")
                         // Theo ma trận phân quyền: chỉ super admin được quản trị hệ thống và áp chế tài
                         .requestMatchers("/admin/quan-tri-vien/**", "/admin/nhat-ky/**", "/admin/cau-hinh/**", "/admin/thong-bao/**",
-                                "/admin/nguoi-dung/xuat-csv", "/admin/nguoi-dung/*/khoa", "/admin/nguoi-dung/*/canh-cao",
+                                "/admin/nguoi-dung/xuat-csv", "/admin/nguoi-dung/*/khoa", "/admin/nguoi-dung/*/che-tai",
                                 "/admin/nguoi-dung/*/hang").hasAuthority("ADM_SUPER")
                         .requestMatchers(HttpMethod.POST, "/admin/danh-muc/**").hasAuthority("ADM_SUPER")
                         .requestMatchers("/admin/danh-muc/**").hasAnyAuthority("ADM_SUPER", "ADM_SUPPORT")

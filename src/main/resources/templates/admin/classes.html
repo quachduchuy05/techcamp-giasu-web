@@ -17,7 +17,7 @@
       <div class="top"><span class="tag" th:classappend="${c.urgent} ? 'danger'" th:text="(${c.urgent} ? '🔥 Cần ghép gấp · ' : '') + ${c.r.type.label}"></span><span class="code" th:text="'Mã #LP-' + ${c.r.id}"></span></div>
       <h3 style="margin:12px 0 0;font-size:16px" th:text="${c.r.subject} + ' ' + ${c.r.grade} + (${c.school != null and c.school != ''} ? ' · ' + ${c.school} : '')"></h3>
       <p class="meta" th:text="'Phụ huynh: ' + ${c.r.parent.fullName} + ' · ' + (${c.r.online} ? 'Online' : ${c.r.area}) + (${c.r.startAt != null} ? ' · ' + ${#temporals.format(c.r.startAt, 'dd/MM HH:mm')} : '')"></p>
-      <div class="hint">📍 <span th:text="${c.nearby > 0} ? 'Gợi ý ' + ${c.nearby} + ' gia sư đã xác minh cách dưới 2 km' : 'Chưa có gia sư đã xác minh trong 2 km'"></span></div>
+      <div class="hint">📍 <span th:text="'Gia sư đã xác minh: ' + ${c.within500} + ' trong 500 m, ' + ${c.within1000} + ' trong 1 km'"></span></div>
       <div class="actions"><a class="btn outline" th:href="@{/admin/yeu-cau/{id}(id=${c.r.id})}">Xem yêu cầu</a><a class="btn" th:href="@{/admin/yeu-cau/{id}(id=${c.r.id})}">Điều phối ghép lớp</a></div>
     </div>
   </div>
