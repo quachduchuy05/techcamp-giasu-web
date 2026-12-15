@@ -269,8 +269,9 @@ public class TutorController {
     }
 
     @PostMapping("/yeu-cau/{id}/nhan-ngay")
-    String takeInstant(@PathVariable Long id, Principal principal) {
+    String takeInstant(@PathVariable Long id, @RequestParam(defaultValue = "false") boolean commit, Principal principal) {
         TutorProfile t = core.tutor(principal);
+        commit(t, commit);
         TutorRequest r = requests.findById(id).orElseThrow(Core::notFound);
         Core.require(t.isListed() && t.isAvailable(), "Hãy bật trạng thái sẵn sàng (hồ sơ cần được duyệt).");
         Core.require(r.getType() == RequestType.INSTANT && fits(r, t), "Yêu cầu này không phù hợp với hồ sơ của bạn.");
@@ -280,17 +281,27 @@ public class TutorController {
     }
 
     @PostMapping("/loi-moi/{id}")
-    String answer(@PathVariable Long id, @RequestParam boolean accept, Principal principal) {
+    String answer(@PathVariable Long id, @RequestParam boolean accept,
+                  @RequestParam(defaultValue = "false") boolean commit, Principal principal) {
         Invitation i = invitations.findById(id).orElseThrow(Core::notFound);
         Core.own(i.getTutor().getId().equals(core.tutor(principal).getId()) && !i.isFromTutor());
         Core.require(i.getStatus() == InviteStatus.PENDING, "Lời mời này đã được trả lời.");
-        if (accept) matching.match(i.getRequest(), i.getTutor());
+        if (accept) {
+            commit(i.getTutor(), commit);
+            matching.match(i.getRequest(), i.getTutor());
+        }
         else {
             i.setStatus(InviteStatus.DECLINED);
             core.notify(i.getRequest().getParent(), "Gia sư " + i.getTutor().getAccount().getFullName() + " đã từ chối lời mời.",
                     "/ph/yeu-cau/" + i.getRequest().getId());
         }
         return "redirect:/gs";
+    }
+
+    /** Mọi cách nhận lớp đều phải kèm cam kết không dạy thêm học sinh chính khóa. */
+    private static void commit(TutorProfile t, boolean agreed) {
+        Core.require(agreed, "Bạn cần tích cam kết trước khi nhận lớp.");
+        t.setCommittedAt(LocalDateTime.now());
     }
 
     // ----- Học sinh, lịch dạy, thu nhập, phiếu thu -----

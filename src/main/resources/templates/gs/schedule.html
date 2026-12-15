@@ -28,7 +28,7 @@
       <button th:text="${l.status.name() == 'UPCOMING'} ? '📍 Điểm danh GPS' : '📍 Kết thúc buổi'"></button></form>
   </div>
   <div class="actions" th:if="${l.status.name() == 'REQUESTED'}">
-    <form th:action="@{/buoi-hoc/{id}/xac-nhan(id=${l.id})}" method="post"><button name="accept" value="true">Nhận học thử</button></form>
+    <form th:action="@{/buoi-hoc/{id}/xac-nhan(id=${l.id})}" method="post"><label style="display:flex;gap:10px;flex-basis:100%"><input type="checkbox" name="commit" value="true" required> <span>Tôi cam kết không dạy thêm thu tiền học sinh chính khóa của mình.</span></label><button name="accept" value="true">Nhận học thử</button></form>
     <form class="narrow-btn" th:action="@{/buoi-hoc/{id}/xac-nhan(id=${l.id})}" method="post"><button class="ghost" name="accept" value="false">Từ chối</button></form>
   </div>
   <div class="foot" th:if="${l.status.name() == 'DONE' or l.status.name() == 'CANCELLED'}" style="justify-content:flex-end">

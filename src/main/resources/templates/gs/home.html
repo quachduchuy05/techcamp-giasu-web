@@ -30,7 +30,7 @@
     <p class="meta" th:text="'Phụ huynh: ' + ${i.request.parent.fullName}"></p>
     <div class="actions">
       <a class="btn outline" th:href="@{/gs/lop/{id}(id=${i.request.id})}">Chi tiết</a>
-      <form th:if="${!i.fromTutor}" th:action="@{/gs/loi-moi/{id}(id=${i.id})}" method="post"><button name="accept" value="true">Nhận lớp</button></form>
+      <a class="btn" th:if="${!i.fromTutor}" th:href="@{/gs/lop/{id}(id=${i.request.id})}">Nhận lớp</a>
       <form class="narrow-btn" th:if="${!i.fromTutor}" th:action="@{/gs/loi-moi/{id}(id=${i.id})}" method="post"><button class="ghost" name="accept" value="false">Từ chối</button></form>
     </div>
   </div></div>
