@@ -17,7 +17,7 @@
 <p class="muted" th:if="${#lists.isEmpty(cases)}">Không có phiếu nào.</p>
 <div class="cards">
   <div class="card" th:each="c : ${cases}" th:with="x=${c.x}" th:classappend="${x.changeTutor == true} ? 'active'">
-    <div class="top"><span class="tag" th:classappend="${x.changeTutor == true} ? 'blue' : 'warn'" th:text="${x.changeTutor == true} ? '⇄ Đổi gia sư' : '⚠ ' + ${x.type.label}"></span><span class="code" th:text="'Mã #HT-' + ${x.id}"></span></div>
+    <div class="top"><span class="tag" th:classappend="${x.urgent} ? 'danger' : (${x.changeTutor == true} ? 'blue' : 'warn')" th:text="${x.urgent} ? '🆘 SOS' : (${x.changeTutor == true} ? '⇄ Đổi gia sư' : '⚠ ' + ${x.type.label})"></span><span class="code" th:text="'Mã #HT-' + ${x.id}"></span></div>
     <h3 style="margin:12px 0 8px;font-size:16px" th:text="${x.lesson != null} ? 'Lớp ' + ${x.lesson.subject} + ' · ' + ${x.lesson.tutor.account.fullName} + (${x.lesson.parent != null} ? ' & ' + ${x.lesson.parent.fullName} : '') : ${x.subject}"></h3>
     <p class="meta" th:text="'Phụ trách: ' + (${x.handler != null} ? ${x.handler.fullName} : 'Chưa giao')"></p>
     <p class="pre" style="margin:0" th:text="'Phản ánh (' + ${x.author.fullName} + '): ' + ${x.content}"></p>

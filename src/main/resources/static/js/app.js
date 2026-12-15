@@ -174,3 +174,47 @@ document.querySelectorAll('[data-composer]').forEach(box => {
       : 'Buổi sau tiếp tục phần kế tiếp và nâng dần độ khó.';
   });
 });
+
+// Nút khẩn cấp: hỏi lại một lần, lấy được vị trí thì kèm, không lấy được vẫn gửi ngay
+document.querySelectorAll('form[data-sos]').forEach(f => f.addEventListener('submit', e => {
+  e.preventDefault();
+  if (!confirm('Gửi báo động khẩn cấp đến trung tâm?')) return;
+  let sent = false;
+  const send = () => { if (!sent) { sent = true; f.submit(); } };
+  setTimeout(send, 5000);
+  if (!navigator.geolocation) return send();
+  navigator.geolocation.getCurrentPosition(p => { fill(f, p.coords.latitude, p.coords.longitude); send(); }, send, { enableHighAccuracy: true, timeout: 4000 });
+}));
+
+// Xuất danh thiếp thành ảnh để gửi qua mạng xã hội
+document.querySelectorAll('[data-card-image]').forEach(b => b.addEventListener('click', async () => {
+  const d = b.dataset, qr = new Image();
+  qr.src = d.qr;
+  try { await qr.decode(); } catch { return alert('Chưa tải được mã QR, hãy thử lại.'); }
+  const c = document.createElement('canvas'), x = c.getContext('2d');
+  c.width = 1080; c.height = 1350;
+  const bg = x.createLinearGradient(0, 0, 1080, 1350);
+  bg.addColorStop(0, '#eaf1ff'); bg.addColorStop(1, '#ffffff');
+  x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height);
+  x.textAlign = 'center';
+  const line = (text, y, size, color, weight = 400) => {
+    if (!text) return;
+    x.fillStyle = color;
+    do { x.font = weight + ' ' + size + 'px "Be Vietnam Pro", system-ui, sans-serif'; size -= 2; } while (x.measureText(text).width > 980 && size > 22);
+    x.fillText(text, 540, y);
+  };
+  line('CoreLink · Danh thiếp gia sư', 110, 36, '#4f7cf3', 700);
+  line(d.name, 250, 76, '#14224a', 800);
+  line(d.badge, 320, 38, '#1d8a5b', 600);
+  line(d.subjects, 420, 44, '#14224a', 600);
+  line(d.detail, 490, 36, '#56618a');
+  line(d.fee, 590, 58, '#4f7cf3', 800);
+  x.drawImage(qr, 290, 680, 500, 500);
+  line('Quét mã để xem hồ sơ đầy đủ', 1260, 34, '#56618a');
+  c.toBlob(async blob => {
+    const file = new File([blob], 'danh-thiep-gia-su.png', { type: 'image/png' });
+    if (navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file] }).catch(() => {});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
+  }, 'image/png');
+}));

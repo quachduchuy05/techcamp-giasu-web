@@ -86,7 +86,7 @@ public class AdminController {
             model.addAttribute("stats", stats.stream().filter(s -> mine.contains(s.label())).toList());
         }
         model.addAttribute("cancelReasons", all.stream().filter(r -> r.getStatus() == RequestStatus.CANCELLED)
-                .collect(Collectors.groupingBy(TutorRequest::getCancelReason, Collectors.counting())).entrySet());
+                .collect(Collectors.groupingBy(x -> x.getCancelGroup() != null ? x.getCancelGroup() : "Khác", Collectors.counting())).entrySet());
         var lessonList = lessons.findAll();
         model.addAttribute("quality", tutors.findAll().stream().map(t -> new TutorStat(t,
                 lessonList.stream().filter(l -> l.getTutor().getId().equals(t.getId()) && l.getStatus() == LessonStatus.DONE).count(),
@@ -563,7 +563,8 @@ public class AdminController {
             case "done" -> x.getStatus() == TicketStatus.DONE;
             case "mine" -> x.getHandler() != null && x.getHandler().getId().equals(core.me(principal).getId()) && x.getStatus() != TicketStatus.DONE;
             default -> x.getStatus() != TicketStatus.DONE;
-        }).map(x -> new Case(x, tutorOf(x))).toList());
+        }).sorted(Comparator.comparing((Ticket x) -> !(x.isUrgent() && x.getStatus() != TicketStatus.DONE)))
+                .map(x -> new Case(x, tutorOf(x))).toList());
         model.addAttribute("waiting", all.stream().filter(x -> x.getStatus() != TicketStatus.DONE).count());
         model.addAttribute("solved", all.stream().filter(x -> x.getResolvedAt() != null && x.getResolvedAt().isAfter(week)).count());
         model.addAttribute("tab", tab);
@@ -795,6 +796,10 @@ public class AdminController {
             java.util.Map.entry("RANK_GOOD_RATING", "Hạng Giỏi: điểm đánh giá tối thiểu"),
             java.util.Map.entry("RANK_EXCELLENT_LESSONS", "Hạng Xuất sắc: số buổi đã dạy tối thiểu"),
             java.util.Map.entry("RANK_EXCELLENT_RATING", "Hạng Xuất sắc: điểm đánh giá tối thiểu"),
+            java.util.Map.entry("SUPPORT_PHONE", "Số điện thoại chăm sóc khách hàng"),
+            java.util.Map.entry("SUPPORT_ZALO", "Zalo chăm sóc khách hàng (số hoặc đường dẫn)"),
+            java.util.Map.entry("SUPPORT_EMAIL", "Email chăm sóc khách hàng"),
+            java.util.Map.entry("SOS_ENABLED", "Bật nút khẩn cấp SOS (1 = bật, chỉ bật khi có người trực)"),
             java.util.Map.entry("LEGAL_TERMS", "Điều khoản sử dụng"),
             java.util.Map.entry("LEGAL_PRIVACY", "Chính sách bảo mật dữ liệu"),
             java.util.Map.entry("LEGAL_INFO", "Thông tin pháp lý"));
@@ -812,6 +817,8 @@ public class AdminController {
                 s.setVersion(s.getVersionNumber() + 1);
                 s.setEffectiveDate(date);
             }
+        } else if (s.getCode().startsWith("SUPPORT_")) {
+            value = Core.text(value, 120);
         } else if (s.getCode().endsWith("_RATING")) {
             Core.require(value.matches("[0-4](\\.\\d)?|5(\\.0)?"), "Điểm đánh giá từ 0 đến 5.");
         } else Core.require(value.matches("\\d{1,4}"), "Giá trị phải là số.");

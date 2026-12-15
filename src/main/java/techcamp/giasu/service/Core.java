@@ -92,7 +92,10 @@ public class Core {
         catch (NumberFormatException e) { return fallback; }
     }
 
-            /** Buổi học thử thống nhất 60 phút. */
+            public static final java.util.List<String> CANCEL_GROUPS = java.util.List.of("Học phí", "Lịch học", "Thiếu gia sư phù hợp",
+            "Đã tìm được ở nơi khác", "Không còn nhu cầu", "Khác");
+
+    /** Buổi học thử thống nhất 60 phút. */
     public static final int TRIAL_MINUTES = 60;
 
     /** Điểm yếu, mục tiêu chọn nhanh khi tạo yêu cầu. */

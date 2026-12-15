@@ -248,6 +248,27 @@ class GiasuApplicationTests {
 		assertEquals(true, lessons.findById(offered.getId()).orElseThrow().isSelfConfirmed());
 		page("/gs/lich-day?tab=week", tutor);
 
+				// Hủy yêu cầu phải chọn nhóm lý do
+		String cancelUrl = ok(post("/ph/yeu-cau").param("type", "ROUTE").param("subject", "Toán").param("grade", "THCS").param("area", "Cầu Giấy").param("address", "Số 3"), parent);
+		assertEquals(true, call(post(cancelUrl + "/huy").param("group", "Khác"), parent).getFlashMap().get("error") != null);
+		ok(post(cancelUrl + "/huy").param("group", "Học phí").param("reason", "Cao quá"), parent);
+		assertEquals("Học phí: Cao quá", requests.findById(Long.valueOf(cancelUrl.substring(cancelUrl.lastIndexOf('/') + 1))).orElseThrow().getCancelReason());
+
+		// SOS mặc định tắt; bật lên thì tạo một phiếu khẩn duy nhất
+		assertEquals(true, call(post("/sos"), parent).getFlashMap().get("error") != null);
+		var sosSetting = settings.findByCode("SOS_ENABLED").orElseThrow();
+		ok(post("/admin/cau-hinh/" + sosSetting.getId()).param("content", "1"), admin);
+		long beforeSos = tickets.count();
+		ok(post("/sos").param("lat", "21.03").param("lng", "105.79"), parent);
+		ok(post("/sos"), parent);
+		assertEquals(beforeSos + 1, tickets.count());
+		assertEquals(true, html("/admin/phieu", admin).contains("🆘 SOS"));
+		page("/ho-tro", parent);
+		var phone = settings.findByCode("SUPPORT_PHONE").orElseThrow();
+		ok(post("/admin/cau-hinh/" + phone.getId()).param("content", "0988000111"), admin);
+		assertEquals(true, html("/tro-giup", null).contains("tel:0988000111"));
+		assertEquals(true, html("/gia-su/" + t.getId() + "/danh-thiep", null).contains("data-card-image"));
+
 		// Quá thời gian chờ: radar báo hết hạn, gia sư không nhận được, phụ huynh bấm tìm lại
 		instant.setSearchAt(LocalDateTime.now().minusMinutes(31));
 		requests.save(instant);
@@ -315,7 +336,7 @@ class GiasuApplicationTests {
 			page(url, parent);
 		for (String url : new String[]{"/gs", "/gs/tim-lop?r=1000", "/gs/lich-day", "/gs/thu-nhap", "/thong-bao", "/tin-nhan", "/ho-tro", "/tai-khoan"})
 			page(url, tutor);
-		var ticket = tickets.findAll().getFirst();
+		var ticket = tickets.findAll().stream().filter(x -> x.getType() == TicketType.DISPUTE).findFirst().orElseThrow();
 		for (String url : new String[]{"/admin", "/admin/nguoi-dung", "/admin/nguoi-dung?role=TUTOR&locked=",
 				"/admin/nguoi-dung/" + parentId, "/admin/nguoi-dung/" + tutorAccountId, "/admin/nguoi-dung/xuat-csv",
 				"/admin/yeu-cau", "/admin/yeu-cau/" + request.getId(), "/admin/buoi-hoc", "/admin/buoi-hoc?late=true",

@@ -13,10 +13,11 @@
   <label>Nội dung</label><textarea name="content" required maxlength="2000"></textarea>
   <button>Gửi</button>
 </form>
+<th:block th:replace="~{sos :: button(null)}"></th:block>
 <div class="card"><h2>Yêu cầu của tôi</h2>
   <p class="muted" th:if="${#lists.isEmpty(tickets)}">Chưa có.</p>
   <div th:each="x : ${tickets}" style="border-bottom:1px solid var(--line);padding:6px 0">
-    <b th:text="${x.subject}"></b> <span class="tag" th:text="${x.type.label}"></span> <span class="tag" th:text="${x.status.label}"></span>
+    <b th:text="${x.subject}"></b> <span class="code" th:text="'Mã #HT-' + ${x.id}"></span> <span class="tag" th:text="${x.type.label}"></span> <span class="tag" th:text="${x.status.label}"></span>
     <p class="pre" th:if="${x.reply}" th:text="'Phản hồi: ' + ${x.reply}"></p></div>
 </div>
 </main></body></html>

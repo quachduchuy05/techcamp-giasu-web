@@ -48,5 +48,6 @@
 </th:block>
 <details class="card" th:if="${r.status.name() == 'OPEN'}"><summary>Hủy yêu cầu</summary>
   <form th:action="@{/ph/yeu-cau/{id}/huy(id=${r.id})}" method="post" data-confirm="Hủy yêu cầu này?">
-    <input name="reason" placeholder="Lý do hủy (bắt buộc)" required maxlength="250"><button class="wide ghost">Xác nhận hủy</button></form></details>
+    <select name="group" required><option value="">Chọn lý do hủy</option><option th:each="g : ${cancelGroups}" th:value="${g}" th:text="${g}"></option></select>
+    <input name="reason" placeholder="Ghi thêm (bắt buộc nếu chọn Khác)" maxlength="200"><button class="wide ghost">Xác nhận hủy</button></form></details>
 </main></body></html>

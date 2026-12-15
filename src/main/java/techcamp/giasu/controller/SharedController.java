@@ -350,7 +350,31 @@ public class SharedController {
         }
         t.setChangeTutor(changeTutor && me.getRole() == Role.PARENT && t.getLesson() != null);
         tickets.save(t);
-        ra.addFlashAttribute("ok", "Đã gửi yêu cầu, chúng tôi sẽ phản hồi sớm.");
+        ra.addFlashAttribute("ok", "Đã gửi yêu cầu, mã theo dõi #HT-" + t.getId() + ".");
+        return "redirect:/ho-tro";
+    }
+
+        /** Báo khẩn cấp: tạo phiếu ưu tiên và báo ngay cho mọi người trực. Vị trí có thì kèm, không có vẫn gửi. */
+    @PostMapping("/sos")
+    String sos(Principal principal, @RequestParam(required = false) Double lat, @RequestParam(required = false) Double lng,
+               @RequestParam(required = false) Long lessonId, RedirectAttributes ra) {
+        Account me = core.me(principal);
+        Core.own(me.getRole() == Role.PARENT || me.getRole() == Role.TUTOR);
+        Core.require("1".equals(core.setting("SOS_ENABLED", "0")), "Chức năng SOS đang tắt. Nếu nguy hiểm, hãy gọi 113 hoặc 115.");
+        boolean pending = tickets.findByAuthorOrderByCreatedAtDesc(me).stream()
+                .anyMatch(x -> x.isUrgent() && x.getStatus() == TicketStatus.NEW);
+        Ticket t = new Ticket();
+        t.setAuthor(me); t.setType(TicketType.SUPPORT); t.setSos(true); t.setSubject("🆘 SOS khẩn cấp: " + me.getFullName());
+        t.setContent("Số đăng nhập: " + me.getUsername() + (lat != null && lng != null && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
+                ? ". Vị trí: https://www.google.com/maps?q=" + lat + "," + lng : ". Không lấy được vị trí."));
+        if (lessonId != null) t.setLesson(mine(lessonId, me));
+        if (!pending) {
+            tickets.save(t);
+            accounts.findByRoleOrderByCreatedAtDesc(Role.ADMIN).stream()
+                    .filter(a -> !a.isLocked() && a.getAdminRole() != AdminRole.REVIEWER)
+                    .forEach(a -> core.notify(a, t.getSubject(), "/admin/phieu/" + t.getId()));
+        }
+        ra.addFlashAttribute("ok", "Đã báo khẩn cấp cho trung tâm. Nếu đang nguy hiểm, hãy gọi ngay 113 hoặc 115.");
         return "redirect:/ho-tro";
     }
 

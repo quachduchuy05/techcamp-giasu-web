@@ -19,9 +19,10 @@ public class Advice {
     private final Accounts accounts;
     private final Notifications notifications;
     private final Messages messages;
+    private final Settings settings;
 
-    public Advice(Accounts accounts, Notifications notifications, Messages messages) {
-        this.accounts = accounts; this.notifications = notifications; this.messages = messages;
+    public Advice(Accounts accounts, Notifications notifications, Messages messages, Settings settings) {
+        this.accounts = accounts; this.notifications = notifications; this.messages = messages; this.settings = settings;
     }
 
     @ModelAttribute
@@ -31,6 +32,7 @@ public class Advice {
         Account me = accounts.findByUsername(principal.getName()).orElse(null);
         if (me == null) return;
         model.addAttribute("me", me);
+        model.addAttribute("sosOn", settings.findByCode("SOS_ENABLED").map(x -> "1".equals(x.getContent())).orElse(false));
         model.addAttribute("newNotes", notifications.countByAccountAndSeenFalse(me));
         model.addAttribute("newMessages", messages.countByReceiverAndSeenFalse(me));
     }
