@@ -531,3 +531,5 @@ body.tutor-app.glass .seg{background:#ffffff80}
 body.tutor-app.glass .seg a.on{background:linear-gradient(135deg,#4f7cf3,#38a5f8)}
 @media (prefers-reduced-motion:reduce){body.tutor-app.glass a.tile:hover{transform:none}}
 body.tutor-app.glass button.outline,body.tutor-app.glass .btn.outline{color:var(--pink);background:#ffffffb3;border:1.5px solid var(--pink)}
+
+button:disabled:not(.google){opacity:.45;cursor:not-allowed;box-shadow:none;transform:none}
