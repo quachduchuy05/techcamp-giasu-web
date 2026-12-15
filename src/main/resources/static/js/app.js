@@ -45,16 +45,6 @@ if (chat) {
   }, 5000);
 }
 
-// Chờ điện thoại xác nhận đăng nhập QR
-const qr = document.getElementById('qr-state');
-if (qr) {
-  const timer = setInterval(async () => {
-    const { state } = await (await fetch(qr.dataset.url)).json();
-    if (state === 'ok') { clearInterval(timer); location.href = qr.dataset.home; }
-    if (state === 'expired') { clearInterval(timer); qr.textContent = 'Mã đã hết hạn, hãy tải lại trang.'; }
-  }, 2000);
-}
-
 // Lọc nhanh danh sách lớp theo từ khóa và thẻ chọn
 const search = document.querySelector('[data-search]');
 if (search) {

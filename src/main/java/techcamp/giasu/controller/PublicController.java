@@ -3,28 +3,19 @@ package techcamp.giasu.controller;
 import com.google.zxing.BarcodeFormat;
 import com.google.zxing.client.j2se.MatrixToImageWriter;
 import com.google.zxing.qrcode.QRCodeWriter;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpSession;
 import java.io.ByteArrayOutputStream;
 import java.security.Principal;
-import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.Map;
-import java.util.UUID;
 import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
-import techcamp.giasu.config.SecurityConfig;
 import techcamp.giasu.model.*;
 import techcamp.giasu.model.Types.*;
 import techcamp.giasu.repo.Repos.*;
@@ -42,15 +33,14 @@ public class PublicController {
     private final Requests requests;
     private final Core core;
     private final PublicUrl links;
-    private final QrSessions qrSessions;
     private final Tickets tickets;
     private final PasswordEncoder encoder;
 
     private final Settings settings;
 
-    public PublicController(QrSessions qrSessions, PublicUrl links, Tickets tickets, Accounts accounts, Parents parents, Tutors tutors, Certificates certificates,
+    public PublicController(PublicUrl links, Tickets tickets, Accounts accounts, Parents parents, Tutors tutors, Certificates certificates,
                             Reviews reviews, Requests requests, Core core, PasswordEncoder encoder, Settings settings) {
-        this.qrSessions = qrSessions; this.links = links; this.tickets = tickets; this.accounts = accounts; this.parents = parents; this.tutors = tutors; this.certificates = certificates;
+        this.links = links; this.tickets = tickets; this.accounts = accounts; this.parents = parents; this.tutors = tutors; this.certificates = certificates;
         this.settings = settings; this.reviews = reviews; this.requests = requests; this.core = core; this.encoder = encoder;
     }
 
@@ -251,68 +241,5 @@ public class PublicController {
     String help(Model model) {
         for (String key : new String[]{"PHONE", "ZALO", "EMAIL"}) model.addAttribute("support" + key, core.setting("SUPPORT_" + key, ""));
         return "help";
-    }
-
-    // ----- Đăng nhập máy tính bằng mã QR -----
-
-    private QrSession live(String token) {
-        if (token == null) return null;
-        return qrSessions.findByToken(token).filter(t -> t.getExpires().isAfter(LocalDateTime.now())).orElse(null);
-    }
-
-    @GetMapping("/qr-login")
-    String qrLogin(HttpSession session) {
-        qrSessions.deleteAll(qrSessions.findByExpiresBefore(LocalDateTime.now()));
-        Core.require(qrSessions.count() < 1000, "Hệ thống đang bận, thử lại sau.");
-        String token = UUID.randomUUID().toString();
-        QrSession fresh = new QrSession();
-        fresh.setToken(token); fresh.setExpires(LocalDateTime.now().plusMinutes(2));
-        qrSessions.save(fresh);
-        session.setAttribute("qrToken", token);
-        return "qr-login";
-    }
-
-    @GetMapping("/qr-login/anh")
-    ResponseEntity<byte[]> qrImage(HttpSession session) throws Exception {
-        String token = (String) session.getAttribute("qrToken");
-        Core.own(live(token) != null);
-        return png(links.of("/qr-xac-nhan?t=" + token));
-    }
-
-    /** Chỉ phiên đã tạo mã mới được đăng nhập sau khi điện thoại xác nhận. */
-    @GetMapping("/qr-login/trang-thai")
-    @ResponseBody
-    Map<String, String> qrStatus(HttpServletRequest req, HttpServletResponse res) {
-        HttpSession session = req.getSession();
-        String token = (String) session.getAttribute("qrToken");
-        QrSession ticket = live(token);
-        if (ticket == null) return Map.of("state", "expired");
-        if (ticket.getUsername() == null) return Map.of("state", "waiting");
-        qrSessions.delete(ticket);
-        Account a = accounts.findByUsername(ticket.getUsername()).orElse(null);
-        if (a == null || a.isLocked()) return Map.of("state", "expired");
-        var context = SecurityContextHolder.createEmptyContext();
-        var user = SecurityConfig.toUser(a);
-        context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(user, null, user.getAuthorities()));
-        req.changeSessionId();
-        new HttpSessionSecurityContextRepository().saveContext(context, req, res);
-        return Map.of("state", "ok");
-    }
-
-    @GetMapping("/qr-xac-nhan")
-    String qrConfirm(@RequestParam("t") String token, Model model) {
-        model.addAttribute("token", token);
-        model.addAttribute("valid", live(token) != null);
-        return "qr-confirm";
-    }
-
-    @PostMapping("/qr-xac-nhan")
-    String qrApprove(@RequestParam("t") String token, Principal principal, RedirectAttributes ra) {
-        QrSession ticket = live(token);
-        Core.require(ticket != null, "Mã QR đã hết hạn.");
-        ticket.setUsername(principal.getName());
-        qrSessions.save(ticket);
-        ra.addFlashAttribute("ok", "Đã xác nhận đăng nhập trên máy tính.");
-        return "redirect:/";
     }
 }

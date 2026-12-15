@@ -22,10 +22,6 @@ public interface Repos {
     interface LoginFailures extends JpaRepository<LoginFailure, Long> {
         Optional<LoginFailure> findByAttemptKey(String attemptKey);
     }
-    interface QrSessions extends JpaRepository<QrSession, Long> {
-        Optional<QrSession> findByToken(String token);
-        List<QrSession> findByExpiresBefore(java.time.LocalDateTime time);
-    }
     interface Accounts extends JpaRepository<Account, Long> {
         Optional<Account> findByUsername(String username);
         List<Account> findByRoleOrderByCreatedAtDesc(Role role);
