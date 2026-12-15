@@ -103,7 +103,24 @@ public class Matching {
         return csv != null && List.of(csv.split(",\\s*")).contains(value);
     }
 
-        /** Vì sao gia sư này được gợi ý. */
+        /** Một trong hai bên chưa khai khung giờ thì không loại, vì chưa biết là trùng hay không. */
+    public static boolean fitsTime(TutorProfile t, String wanted) {
+        if (wanted == null || wanted.isBlank() || t.getSchedule() == null || t.getSchedule().isBlank()) return true;
+        return List.of(wanted.split(",\\s*")).stream().anyMatch(slot -> contains(t.getSchedule(), slot));
+    }
+
+    /** Thế mạnh gia sư khai có nhắc tới điểm yếu, mục tiêu của yêu cầu, hoặc ghi chú của phụ huynh nhắc tới thế mạnh đó. */
+    public static boolean fitsStrength(TutorProfile t, techcamp.giasu.model.TutorRequest r) {
+        if (t.getStrengths() == null || t.getStrengths().isBlank()) return false;
+        String strengths = t.getStrengths().toLowerCase();
+        String note = r.getNote() == null ? "" : r.getNote().toLowerCase();
+        boolean weak = r.getWeakPoints() != null && java.util.Arrays.stream(r.getWeakPoints().split(",\\s+(?=\\p{Lu})"))
+                .anyMatch(w -> strengths.contains(w.toLowerCase()));
+        return weak || java.util.Arrays.stream(strengths.split("[,;]")).map(String::strip)
+                .anyMatch(s -> s.length() >= 3 && note.contains(s));
+    }
+
+    /** Vì sao gia sư này được gợi ý. */
     public static List<String> reasons(TutorProfile t, String grade, String area, long budget) {
         var list = new java.util.ArrayList<String>();
         if (grade != null && !grade.isBlank() && contains(t.getGrades(), grade)) list.add("Dạy đúng cấp " + grade);

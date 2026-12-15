@@ -9,6 +9,7 @@
     <span class="price"><th:block th:text="${#numbers.formatInteger(t.fee, 1, 'POINT')} + 'đ'"></th:block><small>/buổi</small></span>
   </div>
   <p class="meta" th:text="${t.subjects} + ' · ' + ${t.grades}"></p>
+  <p class="meta" th:text="${@ratings.text(t)}"></p>
   <p class="meta" th:text="(${t.school != null and t.school != ''} ? ${t.school} + ' · ' : '') + ${t.area} + ' · ' + ${t.experienceYears} + ' năm kinh nghiệm'"></p>
   <p class="meta" th:if="${distances != null and distances.containsKey(t.id)}" th:text="'📍 Cách ' + ${distances.get(t.id)}"></p>
   <div class="foot">
