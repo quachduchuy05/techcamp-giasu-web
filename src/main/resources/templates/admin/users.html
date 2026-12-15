@@ -6,10 +6,20 @@
 <form class="card row" method="get" th:action="@{/admin/nguoi-dung}">
   <select name="role"><option value="PARENT" th:selected="${role.name() == 'PARENT'}">Phụ huynh &amp; học sinh</option><option value="TUTOR" th:selected="${role.name() == 'TUTOR'}">Gia sư</option></select>
   <input name="q" th:value="${q}" placeholder="Tên hoặc số điện thoại">
+  <select name="area"><option value="">Mọi khu vực</option><option th:each="x : ${areas}" th:value="${x}" th:text="${x}" th:selected="${x == area}"></option></select>
   <select name="locked"><option value="">Mọi trạng thái</option><option value="false" th:selected="${locked == false}">Hoạt động</option><option value="true" th:selected="${locked == true}">Bị khóa</option></select>
   <button>Tìm</button>
 </form>
-<div class="card table"><table><tr><th>Họ tên</th><th>Số điện thoại</th><th>Ngày tạo</th><th>Trạng thái</th></tr>
-  <tr th:each="u : ${users}"><td><a th:href="@{/admin/nguoi-dung/{id}(id=${u.id})}" th:text="${u.fullName}"></a></td><td th:text="${u.username}"></td>
-    <td th:text="${#temporals.format(u.createdAt, 'dd/MM/yyyy')}"></td><td th:text="${u.locked} ? 'Bị khóa' : 'Hoạt động'"></td></tr></table></div>
+<p class="muted" th:if="${#lists.isEmpty(users)}">Không tìm thấy ai.</p>
+<div class="cards">
+  <div class="card" th:each="x : ${users}">
+    <div class="row between"><h3 style="margin:0;font-size:16px"><a th:href="@{/admin/nguoi-dung/{id}(id=${x.u.id})}" th:text="${x.u.fullName}"></a></h3>
+      <span class="tag" th:classappend="${x.u.locked} ? 'danger' : 'ok-tag'" th:text="${x.u.locked} ? 'Bị khóa' : 'Hoạt động'"></span></div>
+    <p class="meta" th:text="${x.u.username} + (${x.area != null and x.area != ''} ? ' · ' + ${x.area} : '') + (${role.name() == 'PARENT'} ? ' · Tạo ' + ${#temporals.format(x.u.createdAt, 'dd/MM/yyyy')} : '')"></p>
+    <th:block th:if="${x.tutor != null}">
+      <p class="meta" th:text="(${x.tutor.verified} ? '✔ ' + ${x.tutor.badge} : 'Danh tính: ' + ${x.tutor.identityStatus.label}) + ' · Hồ sơ: ' + ${x.tutor.profileStatus.label}"></p>
+      <p class="meta" th:text="'Phỏng vấn: ' + (${x.tutor.interviewScore != null} ? ${#numbers.formatDecimal(x.tutor.interviewScore, 1, 1)} + '/10' : 'chưa chấm') + ' · Lớp đang dạy: ' + ${x.classes} + ' · Đánh giá: ' + (${x.rating > 0} ? ${#numbers.formatDecimal(x.rating, 1, 1)} + ' ★' : 'chưa có')"></p>
+    </th:block>
+  </div>
+</div>
 </main></body></html>

@@ -11,7 +11,7 @@
   <p class="meta" th:text="${t.subjects} + ' · ' + ${t.grades}"></p>
   <p class="meta" th:text="(${t.school != null and t.school != ''} ? ${t.school} + ' · ' : '') + ${t.area} + ' · ' + ${t.experienceYears} + ' năm kinh nghiệm'"></p>
   <div class="foot">
-    <div class="row"><span class="tag ok-tag" th:if="${t.verified}">✔ Đã xác minh</span><span class="tag" th:text="'Hạng ' + ${t.tutorRank.label}"></span></div>
+    <div class="row"><span class="tag ok-tag" th:if="${t.verified}" th:text="'✔ ' + ${t.badge}"></span><span class="tag" th:text="'Hạng ' + ${t.tutorRank.label}"></span></div>
     <a class="btn" th:href="@{/gia-su/{id}(id=${t.id})}">Xem hồ sơ</a>
   </div>
 </div>

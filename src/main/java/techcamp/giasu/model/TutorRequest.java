@@ -19,6 +19,8 @@ public class TutorRequest {
     private LocalDateTime startAt;
     private boolean online;
     private String area;
+    private String program;
+    private String building;
     private String address;
     private Double lat;
     private Double lng;

@@ -39,7 +39,7 @@
 <div class="card">
   <div class="top"><h2>Trạng thái hồ sơ</h2><span class="tag" th:text="${t.profileStatus.label}"></span></div>
   <p class="meta" th:if="${t.rejectReason}" th:text="'Lý do từ chối: ' + ${t.rejectReason}"></p>
-  <form th:if="${t.profileStatus.name() == 'NONE' or t.profileStatus.name() == 'REJECTED'}" th:action="@{/gs/ho-so/gui-duyet}" method="post"><label style="display:flex;gap:10px"><input type="checkbox" name="commit" value="true" required> <span>Tôi cam kết thông tin đúng sự thật và không dạy thêm thu tiền học sinh chính khóa của mình (Thông tư 29/2024/TT-BGDĐT).</span></label><button class="wide">Gửi duyệt hồ sơ</button></form>
+  <form th:if="${t.profileStatus.name() == 'NONE' or t.profileStatus.name() == 'REJECTED'}" th:action="@{/gs/ho-so/gui-duyet}" method="post"><label style="display:flex;gap:10px"><input type="checkbox" name="commit" value="true" required> <span>Tôi cam kết thông tin đúng sự thật và không dạy thêm thu tiền học sinh chính khóa của mình (Thông tư 29/2024/TT-BGDĐT và Thông tư 19/2026).</span></label><button class="wide">Gửi duyệt hồ sơ</button></form>
 </div>
 <div class="card">
   <h2>Bằng cấp &amp; chứng chỉ</h2>

@@ -9,6 +9,8 @@
   <label>Cấp học</label><select name="grade" required><option th:each="s : ${grades}" th:value="${s}" th:text="${s}" th:selected="${s == p.grade}"></option></select>
   <label>Hình thức</label><select name="online"><option value="false">Tại nhà</option><option value="true">Online</option></select>
   <label>Khu vực</label><select name="area"><option th:each="s : ${areas}" th:value="${s}" th:text="${s}" th:selected="${s == p.area}"></option></select>
+  <th:block th:if="${!#lists.isEmpty(buildings)}"><label>Tòa nhà / phân khu (nếu có)</label><select name="building"><option value="">Không chọn</option><option th:each="s : ${buildings}" th:value="${s}" th:text="${s}"></option></select></th:block>
+  <th:block th:if="${!#lists.isEmpty(programs)}"><label>Chương trình học (nếu có)</label><select name="program"><option value="">Không chọn</option><option th:each="s : ${programs}" th:value="${s}" th:text="${s}"></option></select></th:block>
   <label>Địa chỉ học</label><input name="address" th:value="${p.address}" maxlength="250">
   <input type="hidden" name="lat"><input type="hidden" name="lng">
   <button type="button" class="ghost" data-geo th:attr="data-geo-auto=${type.name() == 'INSTANT'} ? '1'">📍 Gắn vị trí hiện tại (để gia sư gần bạn tìm thấy)</button>

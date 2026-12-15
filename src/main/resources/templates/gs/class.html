@@ -14,6 +14,7 @@
     <span class="tag" th:if="${r.fee > 0}" th:text="${#numbers.formatInteger(r.fee, 1, 'POINT')} + 'đ/buổi'"></span>
     <span class="tag" th:text="${r.online} ? 'Online' : ${r.area} + (${distance != null} ? ' · Cách ' + ${distance} + ' km' : '')"></span>
   </div>
+  <p class="meta" th:if="${r.program != null or r.building != null}" th:text="(${r.building != null} ? '🏢 ' + ${r.building} : '') + (${r.building != null and r.program != null} ? ' · ' : '') + (${r.program != null} ? '📘 ' + ${r.program} : '')"></p>
   <p class="meta">🔒 Địa chỉ chi tiết hiển thị sau khi nhận lớp</p>
   <p th:if="${p == null}" class="meta">Thông tin học sinh hiển thị sau khi hồ sơ của bạn được duyệt.</p>
 </div>
@@ -38,7 +39,7 @@
   <form id="apply" th:if="${offer or instant or invited}" method="post"
         th:action="${offer} ? @{/gs/yeu-cau/{id}/de-nghi(id=${r.id})} : (${instant} ? @{/gs/yeu-cau/{id}/nhan-ngay(id=${r.id})} : @{/gs/loi-moi/{id}(id=${invite.id})})">
     <label style="display:flex;gap:10px;align-items:flex-start;margin-bottom:20px"><input type="checkbox" name="commit" value="true" required style="margin-top:4px">
-      <span>Tôi cam kết không dạy thêm thu tiền đối với học sinh chính khóa của mình (Thông tư 29/2024/TT-BGDĐT).</span></label>
+      <span>Tôi cam kết không dạy thêm thu tiền đối với học sinh chính khóa của mình (Thông tư 29/2024/TT-BGDĐT và Thông tư 19/2026).</span></label>
   </form>
   <div class="savebar low">
     <div class="actions" style="margin:0">

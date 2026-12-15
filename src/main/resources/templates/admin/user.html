@@ -25,5 +25,11 @@
   <form th:action="@{/admin/nguoi-dung/{id}/an-danh(id=${u.id})}" method="post" data-confirm="Xóa dữ liệu cá nhân? Không thể hoàn tác. Hãy chắc chắn đã xác thực chủ tài khoản.">
     <button class="link">Xóa dữ liệu cá nhân theo yêu cầu</button></form>
 </div>
+<div class="card table" th:if="${u.role.name() == 'PARENT'}"><h2>Lịch sử yêu cầu tìm gia sư</h2>
+  <p class="muted" th:if="${#lists.isEmpty(requests)}">Chưa có yêu cầu nào.</p>
+  <table th:unless="${#lists.isEmpty(requests)}"><tr><th>Ngày</th><th>Yêu cầu</th><th>Trạng thái</th></tr>
+    <tr th:each="q : ${requests}"><td><a th:href="@{/admin/yeu-cau/{id}(id=${q.id})}" th:text="${#temporals.format(q.createdAt, 'dd/MM/yyyy')}"></a></td>
+      <td th:text="${q.type.label} + ': ' + ${q.subject} + ' ' + ${q.grade}"></td>
+      <td th:text="${q.status.label} + (${q.cancelReason != null} ? ' (' + ${q.cancelReason} + ')' : '')"></td></tr></table></div>
 <div class="card"><h2>Lịch sử buổi học</h2><div th:replace="~{parts :: lessons(${lessons}, '/admin/buoi-hoc')}"></div></div>
 </main></body></html>

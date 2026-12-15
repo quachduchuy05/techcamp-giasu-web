@@ -11,7 +11,7 @@
     <span class="price" th:text="${#numbers.formatInteger(t.fee, 1, 'POINT')} + 'đ'"></span>
   </div>
   <div class="checks-row">
-    <span class="tag ok-tag" th:if="${t.verified}">✔ Đã xác minh danh tính</span>
+    <span class="tag ok-tag" th:if="${t.verified}" th:text="'✔ ' + ${t.badge}"></span>
     <span class="tag" th:text="'Hạng ' + ${t.tutorRank.label}"></span>
     <span class="tag" th:if="${rating > 0}" th:text="'★ ' + ${#numbers.formatDecimal(rating, 1, 1)}"></span>
   </div>
