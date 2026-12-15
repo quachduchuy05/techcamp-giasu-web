@@ -69,6 +69,16 @@ public class PublicController {
         };
     }
 
+    /** Menu "Tìm gia sư" ở trang chủ: mỗi vai trò đi đúng chỗ, không bị lỗi 403. */
+    @GetMapping("/quet")
+    String scanEntry(Principal principal, jakarta.servlet.http.HttpSession session) {
+        if (principal == null) {
+            session.setAttribute("QUET_SAU_DANG_NHAP", true);
+            return "redirect:/login";
+        }
+        return core.me(principal).getRole() == Role.PARENT ? "redirect:/ph/quet" : "redirect:/";
+    }
+
     @GetMapping("/login")
     String login() { return "login"; }
 
