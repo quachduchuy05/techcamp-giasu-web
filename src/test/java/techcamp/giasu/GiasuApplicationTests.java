@@ -184,6 +184,21 @@ class GiasuApplicationTests {
 		page("/admin/danh-muc", support);
 		page("/admin/nguoi-dung/" + parentId, support);
 
+		// Gia sư không bị xếp hai buổi trùng giờ: đặt học thử đúng giờ buổi đã có thì bị từ chối
+		var taken = lessons.findByTutorOrderByStartAtDesc(t).stream().filter(x -> x.getStatus() == LessonStatus.UPCOMING).findFirst().orElseThrow();
+		var clash = post("/ph/hoc-thu").param("tutorId", t.getId().toString()).param("subject", "Toán")
+				.param("startAt", at(taken.getStartAt().plusMinutes(30)));
+		assertEquals("Gia sư đã có buổi học khác trùng khung giờ này.", call(clash, parent).getFlashMap().get("error"));
+		var again = post("/ph/yeu-cau").param("type", "ROUTE").param("subject", "Toán").param("grade", "THCS").param("area", "Cầu Giấy")
+				.param("address", "Số 1").param("startAt", at(taken.getStartAt()));
+		String created = ok(again, parent);
+		Long busyRequest = Long.valueOf(created.substring(created.lastIndexOf('/') + 1));
+		ok(post("/gs/yeu-cau/" + busyRequest + "/de-nghi").param("commit", "true"), tutor);
+		var offer = invitations.findByRequest(requests.findById(busyRequest).orElseThrow()).getFirst();
+		var choose = post("/ph/yeu-cau/" + busyRequest + "/tra-loi").param("inviteId", offer.getId().toString()).param("accept", "true");
+		assertEquals("Gia sư đã có buổi học khác trùng khung giờ này.", call(choose, parent).getFlashMap().get("error"));
+		assertEquals(RequestStatus.OPEN, requests.findById(busyRequest).orElseThrow().getStatus());
+
 		// Quá thời gian chờ: radar báo hết hạn, gia sư không nhận được, phụ huynh bấm tìm lại
 		instant.setSearchAt(LocalDateTime.now().minusMinutes(31));
 		requests.save(instant);

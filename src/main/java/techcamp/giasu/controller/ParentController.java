@@ -260,6 +260,7 @@ public class ParentController {
         Core.require(t.isListed(), "Hồ sơ gia sư chưa được duyệt.");
         Core.require(startAt.isAfter(LocalDateTime.now()), "Thời gian phải ở tương lai.");
         Core.require(t.isTrialAccepted(), "Gia sư này hiện không nhận dạy học thử.");
+        matching.requireFree(t, startAt, new Lesson().getMinutes(), null);
         Lesson l = new Lesson();
         l.setTutor(t); l.setParent(p.getAccount()); l.setStudentName(p.getStudentName());
         l.setSubject(Core.text(subject, 100)); l.setType(LessonType.TRIAL); l.setStatus(LessonStatus.REQUESTED);

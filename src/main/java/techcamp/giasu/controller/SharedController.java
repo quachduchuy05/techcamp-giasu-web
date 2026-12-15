@@ -38,13 +38,14 @@ public class SharedController {
     private final Notifications notifications;
     private final Certificates certificates;
     private final Core core;
+    private final Matching matching;
     private final PushService push;
     private final PasswordEncoder encoder;
 
-    public SharedController(PushService push, Requests requests, Parents parents, Lessons lessons, Messages messages, Accounts accounts, Tutors tutors, Invitations invitations,
+    public SharedController(Matching matching, PushService push, Requests requests, Parents parents, Lessons lessons, Messages messages, Accounts accounts, Tutors tutors, Invitations invitations,
                             Tickets tickets, Notifications notifications, Certificates certificates, Core core,
                             PasswordEncoder encoder) {
-        this.push = push; this.requests = requests; this.parents = parents; this.lessons = lessons; this.messages = messages; this.accounts = accounts; this.tutors = tutors;
+        this.matching = matching; this.push = push; this.requests = requests; this.parents = parents; this.lessons = lessons; this.messages = messages; this.accounts = accounts; this.tutors = tutors;
         this.invitations = invitations; this.tickets = tickets; this.notifications = notifications;
         this.certificates = certificates; this.core = core; this.encoder = encoder;
     }
@@ -117,6 +118,7 @@ public class SharedController {
         if (accept) {
             Core.require(commit, "Bạn cần tích cam kết trước khi nhận lớp.");
             l.getTutor().setCommittedAt(LocalDateTime.now());
+            matching.requireFree(l.getTutor(), l.getStartAt(), l.getMinutes(), l.getId());
         }
         l.setStatus(accept ? LessonStatus.UPCOMING : LessonStatus.CANCELLED);
         tellOther(l, me, accept ? "Gia sư đã nhận lịch học thử." : "Gia sư đã từ chối lịch học thử.");
@@ -143,6 +145,7 @@ public class SharedController {
         Core.require(l.getStatus() == LessonStatus.UPCOMING && l.getParent() != null, "Không đổi lịch được buổi này.");
         Core.require(time.isAfter(LocalDateTime.now()), "Giờ mới phải ở tương lai.");
         Core.require(l.getProposedAt() == null, "Đang có một đề nghị đổi lịch chờ phản hồi.");
+        matching.requireFree(l.getTutor(), time, l.getMinutes(), l.getId());
         l.setProposedAt(time); l.setProposedBy(me);
         tellOther(l, me, me.getFullName() + " đề nghị đổi lịch học.");
         return "redirect:/buoi-hoc/" + id;
@@ -154,7 +157,10 @@ public class SharedController {
         Lesson l = mine(id, me);
         Core.require(l.getProposedAt() != null && l.getStatus() == LessonStatus.UPCOMING, "Không có đề nghị đổi lịch.");
         Core.own(!l.getProposedBy().getId().equals(me.getId()));
-        if (accept) l.setStartAt(l.getProposedAt());
+        if (accept) {
+            matching.requireFree(l.getTutor(), l.getProposedAt(), l.getMinutes(), l.getId());
+            l.setStartAt(l.getProposedAt());
+        }
         l.setProposedAt(null); l.setProposedBy(null);
         tellOther(l, me, accept ? "Đề nghị đổi lịch đã được đồng ý." : "Đề nghị đổi lịch bị từ chối, giữ lịch cũ.");
         return "redirect:/buoi-hoc/" + id;
