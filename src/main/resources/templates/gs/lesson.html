@@ -32,6 +32,8 @@
   <h2>Báo cáo buổi học</h2>
   <div th:replace="~{parts :: report(${l})}"></div>
 </div>
+<p class="zone" th:if="${canReport and l.reportedAt == null and l.checkOutAt.plusHours(reportHours).isBefore(#temporals.createNow())}"
+   th:text="'Đã quá hạn ' + ${reportHours} + ' giờ. Bạn vẫn nộp được, báo cáo sẽ được ghi nhận là nộp trễ.'"></p>
 <form th:if="${canReport}" th:action="@{/buoi-hoc/{id}/bao-cao(id=${l.id})}" method="post" enctype="multipart/form-data">
   <div class="card">
     <h2>Mức độ tập trung</h2>

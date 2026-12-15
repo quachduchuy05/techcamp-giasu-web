@@ -45,6 +45,7 @@
 </div>
 
 <div th:fragment="report(l)">
+  <p th:if="${reportHours != null and l.reportedAt != null and l.checkOutAt != null and l.reportedAt.isAfter(l.checkOutAt.plusHours(reportHours))}"><span class="tag warn">Nộp trễ hạn</span></p>
   <p th:unless="${l.reportedAt}" class="muted">Chưa có báo cáo.</p>
   <div th:if="${l.reportedAt}">
     <p class="pre"><b>Nội dung đã dạy:</b> <span th:text="${l.reportContent}"></span></p>

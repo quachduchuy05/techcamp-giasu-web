@@ -217,7 +217,10 @@ public class ParentController {
     }
 
     @GetMapping("/quet")
-    String scan() { return "ph/scan"; }
+    String scan(Model model) {
+        model.addAttribute("km", core.number("SEARCH_RADIUS_KM", 15));
+        return "ph/scan";
+    }
 
     @GetMapping("/quet/gia-su")
     @ResponseBody
@@ -236,7 +239,7 @@ public class ParentController {
                 .map(i -> i.getTutor().getAccount().getFullName()).findFirst().orElse("");
         boolean expired = r.expired(core.number("INSTANT_WAIT_MINUTES", 30));
         return new Waiting(expired ? "EXPIRED" : r.getStatus().name(), tutor,
-                r.getStatus() == RequestStatus.OPEN && !expired ? around(r.getLat(), r.getLng(), 10000, r.getSubject()) : List.of());
+                r.getStatus() == RequestStatus.OPEN && !expired ? around(r.getLat(), r.getLng(), core.number("SEARCH_RADIUS_KM", 15) * 1000, r.getSubject()) : List.of());
     }
 
     @GetMapping("/goi-y")

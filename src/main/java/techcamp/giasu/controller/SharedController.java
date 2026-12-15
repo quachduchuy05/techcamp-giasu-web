@@ -90,6 +90,7 @@ public class SharedController {
         model.addAttribute("l", l);
         model.addAttribute("isTutor", isTutor(l, me));
         model.addAttribute("canReport", isTutor(l, me) && canReport(l));
+        model.addAttribute("reportHours", core.number("REPORT_DEADLINE_HOURS", 24));
         if (!isTutor(l, me)) return "lesson";
         model.addAttribute("number", lessons.findByTutorOrderByStartAtDesc(l.getTutor()).stream()
                 .filter(x -> x.getStatus() != LessonStatus.CANCELLED && java.util.Objects.equals(x.getStudentName(), l.getStudentName())
@@ -102,10 +103,9 @@ public class SharedController {
 
     private boolean canReport(Lesson l) {
         if (l.getStatus() != LessonStatus.DONE || l.getCheckOutAt() == null || l.isParentConfirmed()) return false;
-        LocalDateTime now = LocalDateTime.now();
+        // Quá hạn vẫn nộp được (ghi nhận là trễ), để buổi học không bị thiếu báo cáo
         return l.getReportedAt() == null
-                ? now.isBefore(l.getCheckOutAt().plusHours(core.number("REPORT_DEADLINE_HOURS", 24)))
-                : now.isBefore(l.getReportedAt().plusHours(core.number("REPORT_EDIT_HOURS", 2)));
+                || LocalDateTime.now().isBefore(l.getReportedAt().plusHours(core.number("REPORT_EDIT_HOURS", 2)));
     }
 
     @PostMapping("/buoi-hoc/{id}/xac-nhan")
