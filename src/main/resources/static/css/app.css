@@ -497,12 +497,12 @@ body.landing{color-scheme:light;--bg:#fff;--card:#fff;--line:#e8ebf3;--line-stro
 html:has(body.landing){scroll-behavior:smooth}
 .landing section[id]{scroll-margin-top:90px}
 
-.lp-hero{text-align:center;padding:clamp(32px,4.5vw,60px) 20px 48px;overflow:hidden}
-.lp-title{font-size:clamp(36px,5vw,64px);line-height:1.06;font-weight:800;letter-spacing:-.05em;margin:0 0 18px;color:var(--text)}
+.lp-hero{text-align:center;padding:clamp(24px,3vw,40px) 20px 48px;overflow:hidden}
+.lp-title{font-size:clamp(30px,3.6vw,46px);line-height:1.1;font-weight:800;letter-spacing:-.04em;margin:0 0 14px;color:var(--text)}
 .lp-title span{color:var(--pink)}
-.lp-sub{max-width:760px;margin:0 auto 26px;font-size:clamp(15px,1.35vw,18px);line-height:1.6;color:var(--muted)}
+.lp-sub{max-width:640px;margin:0 auto 22px;font-size:clamp(14px,1.05vw,16px);line-height:1.6;color:var(--muted)}
 .lp-actions{display:flex;flex-wrap:wrap;gap:14px;justify-content:center}
-.lp-btn{display:inline-block;border-radius:99px;padding:17px 34px;font-size:17px;font-weight:600;text-decoration:none;border:1.5px solid transparent;transition:transform .2s,box-shadow .2s}
+.lp-btn{display:inline-block;border-radius:99px;padding:12px 26px;font-size:15px;font-weight:600;text-decoration:none;border:1.5px solid transparent;transition:transform .2s,box-shadow .2s}
 .lp-btn:hover{transform:translateY(-2px)}
 .lp-btn.dark{background:var(--text);color:#fff}
 .lp-btn.dark:hover{box-shadow:0 14px 30px -12px #14162bb0}
