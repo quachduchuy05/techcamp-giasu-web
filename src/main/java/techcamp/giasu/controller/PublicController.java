@@ -248,7 +248,10 @@ public class PublicController {
     }
 
     @GetMapping("/tro-giup")
-    String help() { return "help"; }
+    String help(Model model) {
+        for (String key : new String[]{"PHONE", "ZALO", "EMAIL"}) model.addAttribute("support" + key, core.setting("SUPPORT_" + key, ""));
+        return "help";
+    }
 
     // ----- Đăng nhập máy tính bằng mã QR -----
 

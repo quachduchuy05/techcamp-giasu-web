@@ -31,6 +31,7 @@
   <form th:if="${l.proposedAt == null}" th:action="@{/buoi-hoc/{id}/doi-lich(id=${l.id})}" method="post">
     <input type="datetime-local" name="time" required><button class="wide ghost">Đề nghị giờ mới</button></form>
 </div>
+<th:block th:if="${l.status.name() == 'ONGOING' or l.status.name() == 'UPCOMING'}" th:replace="~{sos :: button(${l.id})}"></th:block>
 <div class="card" th:if="${l.status.name() == 'DONE' and !canReport}">
   <h2>Báo cáo buổi học</h2>
   <div th:replace="~{parts :: report(${l})}"></div>

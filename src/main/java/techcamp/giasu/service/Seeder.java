@@ -37,6 +37,8 @@ public class Seeder implements CommandLineRunner {
         for (var rank : new String[][]{{"RANK_GOOD_LESSONS", "20"}, {"RANK_GOOD_RATING", "4.0"},
                 {"RANK_EXCELLENT_LESSONS", "50"}, {"RANK_EXCELLENT_RATING", "4.5"}})
             if (settings.findByCode(rank[0]).isEmpty()) setting(rank[0], rank[1]);
+        for (var extra : new String[][]{{"SUPPORT_PHONE", ""}, {"SUPPORT_ZALO", ""}, {"SUPPORT_EMAIL", ""}, {"SOS_ENABLED", "0"}})
+            if (extra[1] != null && settings.findByCode(extra[0]).isEmpty()) setting(extra[0], extra[1]);
         if (accounts.count() > 0) return;
         if (!demo && adminPassword.length() < 10)
             throw new IllegalStateException("Đặt ADMIN_PASSWORD từ 10 ký tự trở lên trước khi chạy thật.");

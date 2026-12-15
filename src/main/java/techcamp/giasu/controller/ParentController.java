@@ -173,6 +173,7 @@ public class ParentController {
         model.addAttribute("r", r);
         boolean expired = r.expired(core.number("INSTANT_WAIT_MINUTES", 30));
         model.addAttribute("expired", expired);
+        model.addAttribute("cancelGroups", Core.CANCEL_GROUPS);
         model.addAttribute("searching", !expired && r.getType() == RequestType.INSTANT && r.getStatus() == RequestStatus.OPEN && r.getLat() != null);
         model.addAttribute("startedAt", (r.getSearchAt() != null ? r.getSearchAt() : r.getCreatedAt()).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli());
         model.addAttribute("invites", invitations.findByRequest(r));
@@ -203,12 +204,14 @@ public class ParentController {
     }
 
     @PostMapping("/yeu-cau/{id}/huy")
-    String cancel(@PathVariable Long id, @RequestParam String reason, Principal principal) {
+    String cancel(@PathVariable Long id, @RequestParam String group, @RequestParam(defaultValue = "") String reason, Principal principal) {
         TutorRequest r = mine(id, principal);
         Core.require(r.getStatus() == RequestStatus.OPEN, "Chỉ hủy được yêu cầu đang tìm gia sư.");
-        Core.require(!reason.isBlank(), "Vui lòng nhập lý do hủy.");
+        Core.require(Core.CANCEL_GROUPS.contains(group), "Vui lòng chọn lý do hủy.");
+        Core.require(!"Khác".equals(group) || !reason.isBlank(), "Vui lòng ghi rõ lý do hủy.");
         r.setStatus(RequestStatus.CANCELLED);
-        r.setCancelReason(Core.text(reason, 250));
+        r.setCancelGroup(group);
+        r.setCancelReason(Core.text(reason.isBlank() ? group : group + ": " + reason, 250));
         invitations.findByRequest(r).stream().filter(i -> i.getStatus() == InviteStatus.PENDING).forEach(i -> {
             i.setStatus(InviteStatus.DECLINED);
             core.notify(i.getTutor().getAccount(), "Yêu cầu học " + r.getSubject() + " đã bị hủy.", "/gs");

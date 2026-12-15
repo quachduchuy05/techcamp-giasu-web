@@ -33,6 +33,7 @@ public class TutorRequest {
     @Column(length = 1000) private String note;
     @Enumerated(EnumType.STRING) private RequestStatus status = RequestStatus.OPEN;
     private String cancelReason;
+    private String cancelGroup;
     private LocalDateTime createdAt = LocalDateTime.now();
     /** Lần gần nhất phụ huynh bấm "Tìm lại" (null = tính từ lúc tạo). */
     private LocalDateTime searchAt;
