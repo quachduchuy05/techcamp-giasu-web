@@ -16,7 +16,11 @@
     <span class="ring r1"></span><span class="ring r2"></span>
     <span class="ring-label l1">1 km</span><span class="ring-label l2">2 km</span>
     <div class="bubble" th:each="b, i : ${bubbles}" th:classappend="'p' + ${i.count} + ' c' + ${i.count}" th:text="${b}"></div>
-    <img class="mascot" th:src="@{/css/linko.svg}" alt="" width="200" height="200">
+    <div class="mascot">
+      <img th:src="@{/css/mascot-base.png}" alt="" width="509" height="537">
+      <img class="arm" th:src="@{/css/mascot-arm.png}" alt="" width="509" height="537">
+      <img class="blink" th:src="@{/css/mascot-blink.png}" alt="" width="509" height="537">
+    </div>
     <div class="say">Chào bạn! Cần tìm gia sư thì nhắn Linko nhé!</div>
   </div>
   <p class="lp-status"><i></i><span th:if="${verified > 0}">Đang quét bán kính 2 km · <b th:text="${verified} + ' gia sư đã xác minh'"></b> quanh bạn</span>

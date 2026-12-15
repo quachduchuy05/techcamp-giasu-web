@@ -497,10 +497,10 @@ body.landing{color-scheme:light;--bg:#fff;--card:#fff;--line:#e8ebf3;--line-stro
 html:has(body.landing){scroll-behavior:smooth}
 .landing section[id]{scroll-margin-top:90px}
 
-.lp-hero{text-align:center;padding:clamp(48px,8vw,112px) 20px 56px;overflow:hidden}
-.lp-title{font-size:clamp(38px,6.6vw,88px);line-height:1.06;font-weight:800;letter-spacing:-.05em;margin:0 0 26px;color:var(--text)}
+.lp-hero{text-align:center;padding:clamp(32px,4.5vw,60px) 20px 48px;overflow:hidden}
+.lp-title{font-size:clamp(36px,5vw,64px);line-height:1.06;font-weight:800;letter-spacing:-.05em;margin:0 0 18px;color:var(--text)}
 .lp-title span{color:var(--pink)}
-.lp-sub{max-width:700px;margin:0 auto 34px;font-size:clamp(15px,1.6vw,20px);line-height:1.7;color:var(--muted)}
+.lp-sub{max-width:760px;margin:0 auto 26px;font-size:clamp(15px,1.35vw,18px);line-height:1.6;color:var(--muted)}
 .lp-actions{display:flex;flex-wrap:wrap;gap:14px;justify-content:center}
 .lp-btn{display:inline-block;border-radius:99px;padding:17px 34px;font-size:17px;font-weight:600;text-decoration:none;border:1.5px solid transparent;transition:transform .2s,box-shadow .2s}
 .lp-btn:hover{transform:translateY(-2px)}
@@ -511,7 +511,7 @@ html:has(body.landing){scroll-behavior:smooth}
 .lp-btn.white{background:#fff;color:var(--text)}
 .lp-btn.outline{border-color:#ffffff66;color:#fff}
 
-.lp-radar{position:relative;width:min(760px,94vw);aspect-ratio:1;margin:60px auto 0;--c:#4f7cf3}
+.lp-radar{position:relative;width:min(600px,94vw);aspect-ratio:1;margin:22px auto 0;--c:#4f7cf3}
 .lp-radar .disc{position:absolute;inset:2%;border-radius:50%;overflow:hidden;
   background:
     linear-gradient(35deg,transparent 47%,#d6defa 47.5%,#d6defa 49.5%,transparent 50%),
@@ -527,7 +527,10 @@ html:has(body.landing){scroll-behavior:smooth}
 .lp-radar .ring-label{position:absolute;left:50%;transform:translate(-50%,-50%);background:#fff;border:1px solid #dbe3fa;border-radius:99px;padding:2px 11px;font-size:13px;font-weight:600;color:#3f5ec4}
 .lp-radar .l1{top:19%}
 .lp-radar .l2{top:2%}
-.lp-radar .mascot{position:absolute;left:50%;top:50%;width:27%;height:auto;transform:translate(-50%,-50%);z-index:3;animation:lp-float 4.5s ease-in-out infinite;filter:drop-shadow(0 18px 24px #4f7cf355)}
+.lp-radar .mascot{position:absolute;left:50%;top:50%;width:20%;aspect-ratio:509/537;transform:translate(-50%,-50%);z-index:3;animation:lp-float 4.5s ease-in-out infinite;filter:drop-shadow(0 16px 20px #4f7cf344)}
+.lp-radar .mascot img{position:absolute;inset:0;width:100%;height:100%;display:block}
+.lp-radar .mascot .arm{transform-origin:78.1% 51.6%;animation:lp-wave 3.2s ease-in-out infinite}
+.lp-radar .mascot .blink{opacity:0;animation:lp-blink 4.4s steps(1,end) infinite}
 .lp-radar .bubble{position:absolute;z-index:2;width:clamp(40px,8.4%,66px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;
   font-weight:700;font-size:clamp(12px,1.9vw,16px);color:#1b2142;border:4px solid #fff;box-shadow:0 10px 24px -8px #4f7cf388;transform:translate(-50%,-50%);animation:lp-pop .6s both,lp-bob 5s ease-in-out infinite}
 .lp-radar .p1{left:10%;top:43%;animation-delay:.1s,0s}.lp-radar .p2{left:42%;top:35%;animation-delay:.25s,.8s}
@@ -546,6 +549,8 @@ html:has(body.landing){scroll-behavior:smooth}
 .lp-status b{color:var(--text)}
 @keyframes lp-spin{to{transform:rotate(360deg)}}
 @keyframes lp-ping{0%{transform:scale(.3);opacity:.55}100%{transform:scale(1);opacity:0}}
+@keyframes lp-wave{0%,55%,100%{transform:rotate(0)}10%{transform:rotate(-13deg)}22%{transform:rotate(9deg)}34%{transform:rotate(-13deg)}46%{transform:rotate(7deg)}}
+@keyframes lp-blink{0%,90%,95%,100%{opacity:0}91%,94%{opacity:1}}
 @keyframes lp-float{50%{transform:translate(-50%,-54%)}}
 @keyframes lp-bob{50%{margin-top:-8px}}
 @keyframes lp-pop{from{opacity:0;scale:.4}to{opacity:1;scale:1}}
@@ -587,6 +592,6 @@ html:has(body.landing){scroll-behavior:smooth}
   .lp-radar .say{padding:10px 13px;border-radius:14px}
 }
 @media (prefers-reduced-motion:reduce){
-  .lp-radar .sweep,.lp-radar .mascot,.lp-radar .bubble,.lp-status i,.lp-radar .wave,.lp-radar .bubble::after{animation:none}
+  .lp-radar .sweep,.lp-radar .mascot,.lp-radar .mascot .arm,.lp-radar .mascot .blink,.lp-radar .bubble,.lp-status i,.lp-radar .wave,.lp-radar .bubble::after{animation:none}
   .lp-radar .wave,.lp-radar .bubble::after{display:none}
 }
