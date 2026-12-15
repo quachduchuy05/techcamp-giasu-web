@@ -46,10 +46,12 @@ public class PublicController {
     private final Tickets tickets;
     private final PasswordEncoder encoder;
 
+    private final Settings settings;
+
     public PublicController(QrSessions qrSessions, PublicUrl links, Tickets tickets, Accounts accounts, Parents parents, Tutors tutors, Certificates certificates,
-                            Reviews reviews, Requests requests, Core core, PasswordEncoder encoder) {
+                            Reviews reviews, Requests requests, Core core, PasswordEncoder encoder, Settings settings) {
         this.qrSessions = qrSessions; this.links = links; this.tickets = tickets; this.accounts = accounts; this.parents = parents; this.tutors = tutors; this.certificates = certificates;
-        this.reviews = reviews; this.requests = requests; this.core = core; this.encoder = encoder;
+        this.settings = settings; this.reviews = reviews; this.requests = requests; this.core = core; this.encoder = encoder;
     }
 
     @GetMapping("/")
@@ -216,6 +218,7 @@ public class PublicController {
         };
         model.addAttribute("legalTitle", info[0]);
         model.addAttribute("legalText", core.setting(info[1], "Đang cập nhật."));
+        model.addAttribute("legal", settings.findByCode(info[1]).orElse(null));
         return "legal";
     }
 

@@ -10,9 +10,15 @@
   <p th:each="i : ${invites}" th:text="${i.tutor.account.fullName} + ' - ' + ${i.status.label}"></p>
 </div>
 <div class="card" th:if="${r.status.name() == 'OPEN'}"><h2>Ghép thủ công</h2>
+  <p class="muted">Gia sư đã xác minh dạy đúng môn, gần điểm học nhất xếp trước.</p>
+  <div class="chips" th:if="${located}">
+    <a th:each="m : ${ {500, 1000, 2000} }" th:href="@{/admin/yeu-cau/{id}(id=${r.id},within=${m})}" th:classappend="${within == m} ? 'on'" th:text="${m < 1000} ? '&lt; ' + ${m} + ' m' : '&lt; ' + ${m / 1000} + ' km'"></a>
+    <a th:href="@{/admin/yeu-cau/{id}(id=${r.id})}" th:classappend="${within == 0} ? 'on'">Tất cả</a>
+  </div>
+  <p class="muted" th:unless="${located}">Yêu cầu online hoặc chưa gắn vị trí nên không tính được khoảng cách.</p>
   <p class="muted" th:if="${#lists.isEmpty(suggested)}">Không có gia sư phù hợp.</p>
-  <form class="row between" th:each="t : ${suggested}" th:action="@{/admin/yeu-cau/{id}/moi(id=${r.id})}" method="post">
-    <a th:href="@{/gia-su/{id}(id=${t.id})}" th:text="${t.account.fullName} + ' · ' + ${t.area} + ' · ' + ${t.fee} + 'đ'"></a>
-    <input type="hidden" name="tutorId" th:value="${t.id}"><button>Mời</button></form>
+  <form class="row between" th:each="c : ${suggested}" th:action="@{/admin/yeu-cau/{id}/moi(id=${r.id})}" method="post">
+    <a th:href="@{/gia-su/{id}(id=${c.tutor.id})}" th:text="${c.tutor.account.fullName} + ' · ' + (${c.meters == null} ? ${c.tutor.area} : (${c.meters < 1000} ? ${c.meters} + ' m' : ${#numbers.formatDecimal(c.meters / 1000.0, 1, 1)} + ' km')) + ' · ' + ${c.tutor.fee} + 'đ'"></a>
+    <input type="hidden" name="tutorId" th:value="${c.tutor.id}"><button>Mời</button></form>
 </div>
 </main></body></html>

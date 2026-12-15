@@ -13,4 +13,9 @@ public class Setting {
     @Column(unique = true, length = 60) private String code;
     @Column(length = 4000) private String content;
     private LocalDateTime updatedAt = LocalDateTime.now();
+    /** Chỉ dùng cho văn bản pháp lý (mã LEGAL_...). */
+    private Integer version;
+    private java.time.LocalDate effectiveDate;
+
+    public int getVersionNumber() { return version == null ? 1 : version; }
 }
