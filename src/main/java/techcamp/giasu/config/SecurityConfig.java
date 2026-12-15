@@ -59,7 +59,7 @@ public class SecurityConfig implements WebMvcConfigurer {
         return http
                 .addFilterBefore(limit, UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(a -> a
-                        .requestMatchers("/", "/login", "/dang-ky", "/quen-mat-khau", "/css/**", "/js/**", "/sw.js", "/manifest.webmanifest", "/error", "/gia-su/**", "/phap-ly/**",
+                        .requestMatchers("/", "/quet", "/login", "/dang-ky", "/quen-mat-khau", "/css/**", "/js/**", "/sw.js", "/manifest.webmanifest", "/error", "/gia-su/**", "/phap-ly/**",
                                 "/tro-giup", "/anh/**", "/qr/ho-so/**").permitAll()
                         .requestMatchers("/ph/**").hasRole("PARENT")
                         .requestMatchers("/gs/**").hasRole("TUTOR")
@@ -81,6 +81,20 @@ public class SecurityConfig implements WebMvcConfigurer {
                             req.getSession().setMaxInactiveInterval(isAdmin ? 30 * 60 : 14 * 24 * 3600);
                             if (isAdmin && accounts.findByUsername(auth.getName()).map(a -> a.getTotpSecret() != null).orElse(false))
                                 req.getSession().setAttribute(OTP_PENDING, true);
+                            // bấm "Tìm gia sư" khi chưa đăng nhập: phụ huynh đăng nhập xong vào thẳng trang quét
+
+                            var ses = req.getSession();
+
+                            if (ses.getAttribute("QUET_SAU_DANG_NHAP") != null) {
+
+                                ses.removeAttribute("QUET_SAU_DANG_NHAP");
+
+                                boolean parent = auth.getAuthorities().stream().anyMatch(x -> "ROLE_PARENT".equals(x.getAuthority()));
+
+                                if (parent) { res.sendRedirect(req.getContextPath() + "/ph/quet"); return; }
+
+                            }
+
                             success.onAuthenticationSuccess(req, res, auth);
                         })
                         .failureHandler((req, res, ex) -> {

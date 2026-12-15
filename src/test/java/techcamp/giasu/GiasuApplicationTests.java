@@ -95,6 +95,8 @@ class GiasuApplicationTests {
 		for (String part : new String[]{"ngay quanh nhà bạn", "id=\"linko\"", "id=\"quy-trinh\"", "id=\"cam-ket\"", "id=\"hoi-dap\"", "Đang quét bán kính 2 km"})
 			assertEquals(true, landing.contains(part), part);
 		assertEquals(false, landing.contains("th:text"));
+		// Menu "Tìm gia sư": chưa đăng nhập thì sang trang đăng nhập (không báo 403)
+		assertEquals("/login", mvc.perform(get("/quet")).andReturn().getResponse().getRedirectedUrl());
 
 		// Link chia sẻ dùng địa chỉ công khai đã cấu hình, không lấy theo localhost
 		assertEquals("https://vidu.test/gia-su/" + t.getId(),
