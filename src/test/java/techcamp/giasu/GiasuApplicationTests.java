@@ -86,7 +86,7 @@ class GiasuApplicationTests {
 
 		for (String url : new String[]{"/", "/login", "/dang-ky", "/gia-su", "/gia-su?subject=Toán&verified=true",
 				"/gia-su/" + t.getId(), "/gia-su/" + t.getId() + "/danh-thiep", "/qr/ho-so/" + t.getId(), "/tro-giup",
-				"/phap-ly/dieu-khoan", "/qr-login", "/dang-ky?role=TUTOR", "/quen-mat-khau"})
+				"/phap-ly/dieu-khoan", "/dang-ky?role=TUTOR", "/quen-mat-khau"})
 			page(url, null);
 
 		// Link chia sẻ dùng địa chỉ công khai đã cấu hình, không lấy theo localhost
@@ -523,16 +523,8 @@ class GiasuApplicationTests {
 		page("/manifest.webmanifest", null);
 		assertEquals(200, call(get("/push/khoa"), tutor).getResponse().getStatus());
 
-		// Đăng nhập máy tính bằng mã QR: chỉ phiên đã tạo mã mới được đăng nhập
-		var desktop = mvc.perform(get("/qr-login")).andReturn().getResponse().getCookie("SESSION");
-		byte[] png = mvc.perform(get("/qr-login/anh").cookie(desktop)).andReturn().getResponse().getContentAsByteArray();
-		String link = new com.google.zxing.MultiFormatReader().decode(new com.google.zxing.BinaryBitmap(new com.google.zxing.common.HybridBinarizer(
-				new com.google.zxing.client.j2se.BufferedImageLuminanceSource(javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png)))))).getText();
-		ok(post("/qr-xac-nhan").param("t", link.substring(link.indexOf("t=") + 2)), tutor);
-		var status = mvc.perform(get("/qr-login/trang-thai").cookie(desktop)).andReturn().getResponse();
-		assertEquals(true, status.getContentAsString().contains("ok"));
-		var signedIn = status.getCookie("SESSION") != null ? status.getCookie("SESSION") : desktop;
-		assertEquals(200, mvc.perform(get("/gs").cookie(signedIn)).andReturn().getResponse().getStatus());
+		// Đăng nhập bằng mã QR đã bỏ theo sheet
+		assertEquals(404, call(get("/qr-login"), tutor).getResponse().getStatus());
 
 		// Khóa tài khoản thì phiên đang mở bị chặn
 		ok(post("/admin/nguoi-dung/" + parentId + "/khoa").param("locked", "true").param("reason", "Thử"), admin);

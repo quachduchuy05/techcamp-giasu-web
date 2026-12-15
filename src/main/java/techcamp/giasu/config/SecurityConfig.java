@@ -60,7 +60,7 @@ public class SecurityConfig implements WebMvcConfigurer {
                 .addFilterBefore(limit, UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/", "/login", "/dang-ky", "/quen-mat-khau", "/css/**", "/js/**", "/sw.js", "/manifest.webmanifest", "/error", "/gia-su/**", "/phap-ly/**",
-                                "/tro-giup", "/anh/**", "/qr-login/**", "/qr/ho-so/**").permitAll()
+                                "/tro-giup", "/anh/**", "/qr/ho-so/**").permitAll()
                         .requestMatchers("/ph/**").hasRole("PARENT")
                         .requestMatchers("/gs/**").hasRole("TUTOR")
                         // Theo ma trận phân quyền: chỉ super admin được quản trị hệ thống và áp chế tài
