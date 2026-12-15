@@ -90,6 +90,12 @@ class GiasuApplicationTests {
 				"/phap-ly/dieu-khoan", "/dang-ky?role=TUTOR", "/quen-mat-khau"})
 			page(url, null);
 
+				// Trang chủ mới: có đủ các mục mà menu trên cùng trỏ tới
+		String landing = html("/", null);
+		for (String part : new String[]{"ngay quanh nhà bạn", "id=\"linko\"", "id=\"quy-trinh\"", "id=\"cam-ket\"", "id=\"hoi-dap\"", "Đang quét bán kính 2 km"})
+			assertEquals(true, landing.contains(part), part);
+		assertEquals(false, landing.contains("th:text"));
+
 		// Link chia sẻ dùng địa chỉ công khai đã cấu hình, không lấy theo localhost
 		assertEquals("https://vidu.test/gia-su/" + t.getId(),
 				mvc.perform(get("/gia-su/" + t.getId())).andReturn().getModelAndView().getModel().get("url"));

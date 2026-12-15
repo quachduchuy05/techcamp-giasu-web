@@ -14,15 +14,17 @@
 <body th:with="tutor=${me != null and me.role.name() == 'TUTOR'}, admin=${me != null and me.role.name() == 'ADMIN'}, parent=${me != null and me.role.name() == 'PARENT'}"
       th:classappend="${landing == true} ? 'landing' : ('tutor-app' + (${admin} ? ' admin-app' : '') + (${me != null} ? ' glass' : '') + (${parent} ? ' parent-app' : '') + (${me == null} ? ' no-tabs' : ''))">
 <header class="noprint" th:if="${landing == true}">
-  <div class="bar">
-    <a class="logo" th:href="@{/}"><img th:src="@{/css/linko.svg}" alt="" width="40" height="40">CoreLink<i>.</i></a>
-    <nav th:if="${me == null}">
-      <a th:href="@{/gia-su}">Tìm gia sư</a>
-      <a th:href="@{/tro-giup}">Trợ giúp</a>
-      <a th:href="@{/login}">Đăng nhập</a>
-      <a class="cta" th:href="@{/dang-ky}">Đăng ký ngay</a>
-    </nav>
-  </div>
+<div class="bar">
+<a class="logo" th:href="@{/}"><img th:src="@{/css/linko.svg}" alt="" width="48" height="48"><span>CoreLink<small>Tutor</small></span></a>
+<nav class="topnav" aria-label="Menu chính">
+<a th:href="@{/gia-su}">Tìm gia sư</a>
+<a href="#linko">Trợ lý Linko</a>
+<a href="#quy-trinh">Quy trình</a>
+<a href="#cam-ket">Cam kết</a>
+<a href="#hoi-dap">Hỏi đáp</a>
+</nav>
+<a class="login" th:href="@{/login}">Đăng nhập</a>
+</div>
 </header>
 <header class="app-bar noprint" th:if="${parent}">
   <div class="bar">
