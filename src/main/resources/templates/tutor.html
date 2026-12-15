@@ -13,6 +13,7 @@
   <div class="checks-row">
     <span class="tag ok-tag" th:if="${t.verified}" th:text="'✔ ' + ${t.badge}"></span>
     <span class="tag" th:text="'Hạng ' + ${t.tutorRank.label}"></span>
+    <span class="tag blue" th:if="${t.local}">🏠 Cư dân nội khu</span>
     <span class="tag" th:if="${rating > 0}" th:text="'★ ' + ${#numbers.formatDecimal(rating, 1, 1)}"></span>
   </div>
 </div>
@@ -21,6 +22,9 @@
   <div class="line"><div>Môn dạy</div><div th:text="${t.subjects}"></div></div>
   <div class="line"><div>Cấp dạy</div><div th:text="${t.grades}"></div></div>
   <div class="line" th:if="${t.school != null and t.school != ''}"><div>Trường</div><div th:text="${t.school}"></div></div>
+  <div class="line" th:if="${t.programs != null and t.programs != ''}"><div>Chương trình</div><div th:text="${t.programs}"></div></div>
+  <div class="line" th:if="${t.strengths != null and t.strengths != ''}"><div>Thế mạnh</div><div th:text="${t.strengths}"></div></div>
+  <div class="line" th:if="${t.building != null}"><div>Tòa nhà</div><div th:text="${t.building}"></div></div>
   <div class="line"><div>Khu vực</div><div th:text="${t.area}"></div></div>
   <div class="line"><div>Kinh nghiệm</div><div th:text="${t.experienceYears} + ' năm'"></div></div>
   <p th:if="${t.schedule != null and t.schedule != ''}"><b>Lịch rảnh:</b> <span th:text="${t.schedule}"></span></p>
@@ -33,7 +37,7 @@
 </div>
 <th:block th:if="${me != null and me.role.name() == 'PARENT'}">
   <div class="card">
-    <h2>Liên hệ &amp; mời dạy</h2>
+    <h2 id="moi">Liên hệ &amp; mời dạy</h2>
     <a class="btn wide" th:href="@{/tin-nhan/{id}(id=${t.account.id})}">💬 Nhắn tin</a>
     <form th:each="r : ${myRequests}" th:action="@{/ph/yeu-cau/{id}/moi(id=${r.id})}" method="post">
       <input type="hidden" name="tutorId" th:value="${t.id}">
@@ -43,7 +47,7 @@
     <p style="margin-bottom:0"><a th:href="@{/ho-tro(about=${t.account.id})}">Báo cáo vi phạm</a></p>
   </div>
   <form class="card tint" th:if="${t.trialAccepted}" th:action="@{/ph/hoc-thu}" method="post">
-    <h2>Đặt lịch học thử (có phí)</h2>
+    <h2>Đặt lịch học thử (60 phút, có phí)</h2>
     <input type="hidden" name="tutorId" th:value="${t.id}">
     <label>Môn học</label><input name="subject" required maxlength="100">
     <label>Thời gian</label><input type="datetime-local" name="startAt" required>

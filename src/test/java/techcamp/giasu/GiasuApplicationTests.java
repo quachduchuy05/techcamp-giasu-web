@@ -35,6 +35,9 @@ class GiasuApplicationTests {
 	@Autowired Receipts receipts;
 	@Autowired PushDevices pushDevices;
 	@Autowired Catalog catalog;
+	@Autowired Notifications notifications;
+	@Autowired Questions questions;
+	@Autowired TestResults results;
 	@Autowired Settings settings;
 
 	final RequestPostProcessor parent = user("0900000001").roles("PARENT");
@@ -63,8 +66,10 @@ class GiasuApplicationTests {
 		return res.getResponse().getRedirectedUrl();
 	}
 
-	private String html(String url, RequestPostProcessor who) throws Exception {
-		return mvc.perform(get(url).with(who)).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		private String html(String url, RequestPostProcessor who) throws Exception {
+		var req = get(url);
+		if (who != null) req.with(who);
+		return mvc.perform(req).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
 	}
 
 	private static String at(LocalDateTime t) { return t.format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm")); }
@@ -82,7 +87,7 @@ class GiasuApplicationTests {
 
 		for (String url : new String[]{"/", "/login", "/dang-ky", "/gia-su", "/gia-su?subject=Toán&verified=true",
 				"/gia-su/" + t.getId(), "/gia-su/" + t.getId() + "/danh-thiep", "/qr/ho-so/" + t.getId(), "/tro-giup",
-				"/phap-ly/dieu-khoan", "/qr-login", "/dang-ky?role=TUTOR", "/quen-mat-khau"})
+				"/phap-ly/dieu-khoan", "/dang-ky?role=TUTOR", "/quen-mat-khau"})
 			page(url, null);
 
 		// Link chia sẻ dùng địa chỉ công khai đã cấu hình, không lấy theo localhost
@@ -214,6 +219,126 @@ class GiasuApplicationTests {
 		assertEquals("Gia sư đã có buổi học khác trùng khung giờ này.", call(choose, parent).getFlashMap().get("error"));
 		assertEquals(RequestStatus.OPEN, requests.findById(busyRequest).orElseThrow().getStatus());
 
+				// Lọc theo học thử và có khoảng cách; hồ sơ lưu được nhãn cư dân, thế mạnh
+		ok(multipart("/gs/ho-so").param("fullName", t.getAccount().getFullName()).param("area", t.getArea()).param("bio", "x")
+				.param("lat", "21.0300").param("lng", "105.7900").param("subjects", "Toán", "Vật lý").param("grades", "THCS", "THPT")
+				.param("fee", "200000").param("experienceYears", "3").param("acceptTrial", "true")
+				.param("resident", "true").param("strengths", "Hình học"), tutor);
+		String found = html("/gia-su?trial=true&lat=21.031&lng=105.791", null);
+		assertEquals(true, found.contains("Cư dân nội khu") && found.contains("Cách khoảng"));
+		assertEquals(true, html("/ph/goi-y?subject=Toán", parent).contains("Thế mạnh: Hình học"));
+		assertEquals(true, html("/ph/yeu-cau/moi?type=ROUTE", parent).contains("Mất gốc"));
+
+				// Gia sư đề xuất học thử 60 phút, phụ huynh mới là người trả lời
+		var trialClass = post("/ph/yeu-cau").param("type", "ROUTE").param("subject", "Toán").param("grade", "THPT").param("area", "Cầu Giấy").param("address", "Số 9");
+		String openUrl = ok(trialClass, parent);
+		Long openId = Long.valueOf(openUrl.substring(openUrl.lastIndexOf('/') + 1));
+		page("/gs/lop/" + openId, tutor);
+		String proposed = ok(post("/gs/yeu-cau/" + openId + "/hoc-thu").param("commit", "true").param("startAt", at(LocalDateTime.now().plusDays(40))), tutor);
+		var offered = lessons.findById(Long.valueOf(proposed.substring(proposed.lastIndexOf('/') + 1))).orElseThrow();
+		assertEquals(60, offered.getMinutes());
+		page(proposed, parent);
+		page(proposed, tutor);
+		assertEquals(404, call(post(proposed + "/xac-nhan").param("accept", "true"), tutor).getResponse().getStatus());
+		ok(post(proposed + "/xac-nhan").param("accept", "true"), parent);
+		assertEquals("Số 9", lessons.findById(offered.getId()).orElseThrow().getLocation());
+
+		// Báo cáo quá 24 giờ không ai phản đối thì tự xác nhận
+		var quiet = lessons.findById(offered.getId()).orElseThrow();
+		quiet.setStatus(LessonStatus.DONE); quiet.setCheckOutAt(LocalDateTime.now().minusHours(30)); quiet.setReportedAt(LocalDateTime.now().minusHours(25));
+		lessons.save(quiet);
+		page("/buoi-hoc", parent);
+		assertEquals(true, lessons.findById(offered.getId()).orElseThrow().isSelfConfirmed());
+		page("/gs/lich-day?tab=week", tutor);
+
+				// Hủy yêu cầu phải chọn nhóm lý do
+		String cancelUrl = ok(post("/ph/yeu-cau").param("type", "ROUTE").param("subject", "Toán").param("grade", "THCS").param("area", "Cầu Giấy").param("address", "Số 3"), parent);
+		assertEquals(true, call(post(cancelUrl + "/huy").param("group", "Khác"), parent).getFlashMap().get("error") != null);
+		ok(post(cancelUrl + "/huy").param("group", "Học phí").param("reason", "Cao quá"), parent);
+		assertEquals("Học phí: Cao quá", requests.findById(Long.valueOf(cancelUrl.substring(cancelUrl.lastIndexOf('/') + 1))).orElseThrow().getCancelReason());
+
+		// SOS mặc định tắt; bật lên thì tạo một phiếu khẩn duy nhất
+		assertEquals(true, call(post("/sos"), parent).getFlashMap().get("error") != null);
+		var sosSetting = settings.findByCode("SOS_ENABLED").orElseThrow();
+		ok(post("/admin/cau-hinh/" + sosSetting.getId()).param("content", "1"), admin);
+		long beforeSos = tickets.count();
+		ok(post("/sos").param("lat", "21.03").param("lng", "105.79"), parent);
+		ok(post("/sos"), parent);
+		assertEquals(beforeSos + 1, tickets.count());
+		assertEquals(true, html("/admin/phieu", admin).contains("🆘 SOS"));
+		page("/ho-tro", parent);
+		var phone = settings.findByCode("SUPPORT_PHONE").orElseThrow();
+		ok(post("/admin/cau-hinh/" + phone.getId()).param("content", "0988000111"), admin);
+		assertEquals(true, html("/tro-giup", null).contains("tel:0988000111"));
+		assertEquals(true, html("/gia-su/" + t.getId() + "/danh-thiep", null).contains("data-card-image"));
+
+				// Báo cáo vận hành: chỉ super admin, tệp Excel đúng định dạng
+		var xlsx = mvc.perform(get("/admin/bao-cao/excel").with(admin)).andReturn().getResponse().getContentAsByteArray();
+		var parts = new java.util.ArrayList<String>();
+		try (var zip = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(xlsx))) {
+			for (var e = zip.getNextEntry(); e != null; e = zip.getNextEntry()) {
+				parts.add(e.getName());
+				javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder()
+						.parse(new java.io.ByteArrayInputStream(zip.readAllBytes()));
+			}
+		}
+		assertEquals(true, parts.contains("xl/worksheets/sheet3.xml"));
+		page("/admin/bao-cao", admin);
+		page("/admin", admin);
+		assertEquals(403, call(get("/admin/bao-cao/excel"), support).getResponse().getStatus());
+
+		// Bài kiểm tra đầu vào: chấm theo đúng đề đã phát, mỗi ngày một lần
+		var subject = tutors.findById(t.getId()).orElseThrow().getSubjects().split(",")[0];
+		ok(post("/admin/cau-hoi").param("subject", subject).param("content", "1 + 1 = ?").param("a", "1").param("b", "2")
+				.param("c", "3").param("d", "4").param("answer", "2"), admin);
+		page("/admin/cau-hoi", admin);
+				var opened = mvc.perform(get("/gs/kiem-tra").param("subject", subject).with(tutor)).andReturn().getResponse();
+		assertEquals(200, opened.getStatus());
+		var exam = opened.getCookie("SESSION");
+		var question = questions.findAll().getFirst();
+		ok(post("/gs/kiem-tra").param("subject", subject).param("q" + question.getId(), "2").cookie(exam), tutor);
+		assertEquals(1, results.findAll().getFirst().getCorrect());
+		assertEquals(true, call(post("/gs/kiem-tra").param("subject", subject).cookie(exam), tutor).getFlashMap().get("error") != null);
+		page("/gs/kiem-tra", tutor);
+		page("/admin/duyet/gia-su/" + t.getId(), admin);
+
+		// Xác thực 2 lớp: mã đúng chuẩn RFC 6238; đã bật thì đăng nhập phải nhập mã
+		assertEquals("287082", techcamp.giasu.service.Totp.code("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", 1));
+		var boss = new techcamp.giasu.model.Account();
+		boss.setUsername("boss"); boss.setFullName("Boss"); boss.setRole(Role.ADMIN); boss.setAdminRole(AdminRole.SUPER);
+		boss.setPassword(new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder().encode("matkhau-dai-123"));
+		boss.setTotpSecret(techcamp.giasu.service.Totp.newSecret());
+		accounts.save(boss);
+		var otp = mvc.perform(post("/login").param("username", "boss").param("password", "matkhau-dai-123").with(csrf())).andReturn()
+				.getResponse().getCookie("SESSION");
+		assertEquals("/xac-thuc", mvc.perform(get("/admin").cookie(otp)).andReturn().getResponse().getRedirectedUrl());
+		var entered = mvc.perform(post("/xac-thuc").param("code", techcamp.giasu.service.Totp.code(boss.getTotpSecret(), System.currentTimeMillis() / 30_000))
+				.cookie(otp).with(csrf())).andReturn().getResponse();
+		assertEquals("/admin", entered.getRedirectedUrl());
+		assertEquals(200, mvc.perform(get("/admin").cookie(otp)).andReturn().getResponse().getStatus());
+		page("/tai-khoan", admin);
+
+				// Thẻ gia sư có điểm đánh giá
+		assertEquals(true, html("/gia-su", null).contains("★ 5,0 (1 đánh giá)"));
+		// Gợi ý lớp chỉ báo gia sư rảnh đúng giờ; đúng thế mạnh thì ghi rõ
+		var free = tutors.findById(t.getId()).orElseThrow();
+		free.setSchedule("T2 Tối, T4 Tối");
+		free.setStrengths("Ôn thi vào 10, hình học");
+		free.setAvailable(true);
+		tutors.save(free);
+		java.util.function.LongSupplier alerts = () -> notifications.findAll().stream()
+				.filter(n -> n.getAccount().getId().equals(tutorAccountId) && n.getBody().startsWith("Lớp mới gần bạn")).count();
+		var lesson10 = post("/ph/yeu-cau").param("type", "ROUTE").param("subject", "Toán").param("grade", "THCS").param("area", free.getArea())
+				.param("address", "Số 5").param("lat", String.valueOf(free.getLat())).param("lng", String.valueOf(free.getLng()));
+		long before10 = alerts.getAsLong();
+		ok(lesson10.param("slots", "CN Sáng"), parent);
+		assertEquals(before10, alerts.getAsLong());
+		ok(post("/ph/yeu-cau").param("type", "ROUTE").param("subject", "Toán").param("grade", "THCS").param("area", free.getArea())
+				.param("address", "Số 5").param("lat", String.valueOf(free.getLat())).param("lng", String.valueOf(free.getLng()))
+				.param("slots", "CN Sáng", "T2 Tối").param("weak", "Ôn thi vào 10"), parent);
+		assertEquals(before10 + 1, alerts.getAsLong());
+		assertEquals(true, notifications.findAll().stream().anyMatch(n -> n.getBody().endsWith("(đúng thế mạnh của bạn)")));
+
 		// Quá thời gian chờ: radar báo hết hạn, gia sư không nhận được, phụ huynh bấm tìm lại
 		instant.setSearchAt(LocalDateTime.now().minusMinutes(31));
 		requests.save(instant);
@@ -281,7 +406,7 @@ class GiasuApplicationTests {
 			page(url, parent);
 		for (String url : new String[]{"/gs", "/gs/tim-lop?r=1000", "/gs/lich-day", "/gs/thu-nhap", "/thong-bao", "/tin-nhan", "/ho-tro", "/tai-khoan"})
 			page(url, tutor);
-		var ticket = tickets.findAll().getFirst();
+		var ticket = tickets.findAll().stream().filter(x -> x.getType() == TicketType.DISPUTE).findFirst().orElseThrow();
 		for (String url : new String[]{"/admin", "/admin/nguoi-dung", "/admin/nguoi-dung?role=TUTOR&locked=",
 				"/admin/nguoi-dung/" + parentId, "/admin/nguoi-dung/" + tutorAccountId, "/admin/nguoi-dung/xuat-csv",
 				"/admin/yeu-cau", "/admin/yeu-cau/" + request.getId(), "/admin/buoi-hoc", "/admin/buoi-hoc?late=true",
@@ -314,7 +439,8 @@ class GiasuApplicationTests {
 		// Điều phối theo khoảng cách: gần nhất xếp trước, lọc được dưới 500 m
 		var open = new techcamp.giasu.model.TutorRequest();
 		open.setParent(accounts.findById(parentId).orElseThrow()); open.setType(RequestType.ROUTE); open.setSubject("Toán");
-		open.setGrade("THCS"); open.setLat(t.getLat()); open.setLng(t.getLng());
+		var here = tutors.findById(t.getId()).orElseThrow();
+		open.setGrade("THCS"); open.setLat(here.getLat()); open.setLng(here.getLng());
 		requests.save(open);
 		assertEquals(true, html("/admin/yeu-cau/" + open.getId() + "?within=500", admin).contains("/gia-su/" + t.getId() + "\""));
 		open.setLat(10.0); open.setLng(106.0);
@@ -419,16 +545,8 @@ class GiasuApplicationTests {
 		page("/manifest.webmanifest", null);
 		assertEquals(200, call(get("/push/khoa"), tutor).getResponse().getStatus());
 
-		// Đăng nhập máy tính bằng mã QR: chỉ phiên đã tạo mã mới được đăng nhập
-		var desktop = mvc.perform(get("/qr-login")).andReturn().getResponse().getCookie("SESSION");
-		byte[] png = mvc.perform(get("/qr-login/anh").cookie(desktop)).andReturn().getResponse().getContentAsByteArray();
-		String link = new com.google.zxing.MultiFormatReader().decode(new com.google.zxing.BinaryBitmap(new com.google.zxing.common.HybridBinarizer(
-				new com.google.zxing.client.j2se.BufferedImageLuminanceSource(javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png)))))).getText();
-		ok(post("/qr-xac-nhan").param("t", link.substring(link.indexOf("t=") + 2)), tutor);
-		var status = mvc.perform(get("/qr-login/trang-thai").cookie(desktop)).andReturn().getResponse();
-		assertEquals(true, status.getContentAsString().contains("ok"));
-		var signedIn = status.getCookie("SESSION") != null ? status.getCookie("SESSION") : desktop;
-		assertEquals(200, mvc.perform(get("/gs").cookie(signedIn)).andReturn().getResponse().getStatus());
+		// Đăng nhập bằng mã QR đã bỏ theo sheet
+		assertEquals(404, call(get("/qr-login"), tutor).getResponse().getStatus());
 
 		// Khóa tài khoản thì phiên đang mở bị chặn
 		ok(post("/admin/nguoi-dung/" + parentId + "/khoa").param("locked", "true").param("reason", "Thử"), admin);

@@ -7,7 +7,8 @@
   <label th:text="${labels[s.code] ?: s.code}"></label>
   <span class="muted" th:if="${s.code.startsWith('LEGAL_')}" th:text="'Đang là phiên bản ' + ${s.versionNumber}"></span>
   <textarea th:if="${s.code.startsWith('LEGAL_')}" name="content" maxlength="4000" th:text="${s.content}"></textarea>
-  <input th:unless="${s.code.startsWith('LEGAL_')}" type="number" name="content" min="0" max="9999" th:step="${s.code.endsWith('_RATING')} ? '0.1' : '1'" th:value="${s.content}">
+  <input th:if="${s.code.startsWith('SUPPORT_')}" type="text" name="content" maxlength="120" th:value="${s.content}">
+  <input th:unless="${s.code.startsWith('LEGAL_') or s.code.startsWith('SUPPORT_')}" type="number" name="content" min="0" max="9999" th:step="${s.code.endsWith('_RATING')} ? '0.1' : '1'" th:value="${s.content}">
   <th:block th:if="${s.code.startsWith('LEGAL_')}"><label>Ngày hiệu lực</label><input type="date" name="effectiveDate" th:value="${s.effectiveDate}"></th:block>
   <span class="muted" th:text="'Cập nhật: ' + ${#temporals.format(s.updatedAt, 'dd/MM/yyyy HH:mm')}"></span><br>
   <button>Lưu</button>

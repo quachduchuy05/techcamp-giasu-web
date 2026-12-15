@@ -5,12 +5,13 @@ import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.Setter;
 
-/** Mã QR đăng nhập đang chờ điện thoại xác nhận. */
 @Entity @Getter @Setter
-public class QrSession {
+public class TestResult {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    @Column(unique = true, nullable = false, length = 40) private String token;
-    private String username;
-    private LocalDateTime expires;
+    @ManyToOne(optional = false) private TutorProfile tutor;
+    private String subject;
+    private int correct;
+    private int total;
+    private LocalDateTime createdAt = LocalDateTime.now();
 }

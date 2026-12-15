@@ -9,9 +9,11 @@
     <span class="price"><th:block th:text="${#numbers.formatInteger(t.fee, 1, 'POINT')} + 'đ'"></th:block><small>/buổi</small></span>
   </div>
   <p class="meta" th:text="${t.subjects} + ' · ' + ${t.grades}"></p>
+  <p class="meta" th:text="${@ratings.text(t)}"></p>
   <p class="meta" th:text="(${t.school != null and t.school != ''} ? ${t.school} + ' · ' : '') + ${t.area} + ' · ' + ${t.experienceYears} + ' năm kinh nghiệm'"></p>
+  <p class="meta" th:if="${distances != null and distances.containsKey(t.id)}" th:text="'📍 Cách ' + ${distances.get(t.id)}"></p>
   <div class="foot">
-    <div class="row"><span class="tag ok-tag" th:if="${t.verified}" th:text="'✔ ' + ${t.badge}"></span><span class="tag" th:text="'Hạng ' + ${t.tutorRank.label}"></span></div>
+    <div class="row"><span class="tag blue" th:if="${t.local}">🏠 Cư dân nội khu</span><span class="tag ok-tag" th:if="${t.verified}" th:text="'✔ ' + ${t.badge}"></span><span class="tag" th:text="'Hạng ' + ${t.tutorRank.label}"></span></div>
     <a class="btn" th:href="@{/gia-su/{id}(id=${t.id})}">Xem hồ sơ</a>
   </div>
 </div>
@@ -25,7 +27,8 @@
       <h3 style="margin:12px 0 0;font-size:16px" th:text="${l.subject} + ' · ' + ${l.tutor.account.fullName}"></h3>
       <p class="meta" th:text="'Học sinh: ' + ${l.studentName}"></p>
       <p style="margin:4px 0 0" th:text="${#temporals.format(l.startAt, 'dd/MM/yyyy · HH:mm')} + ' – ' + ${#temporals.format(l.startAt.plusMinutes(l.minutes), 'HH:mm')}"></p>
-      <p class="meta" th:if="${l.reportedAt != null and !l.parentConfirmed}" style="color:#9a6200">Có báo cáo mới, chờ bạn xác nhận →</p>
+      <p class="meta" th:if="${l.overdue}" style="color:#9a6200">⚠ Đã qua giờ, chưa điểm danh</p>
+    <p class="meta" th:if="${l.reportedAt != null and !l.parentConfirmed}" style="color:#9a6200">Có báo cáo mới, chờ bạn xác nhận →</p>
     </a>
   </div>
 </th:block>
@@ -54,7 +57,7 @@
     <p th:if="${l.reportPhoto}"><a th:href="@{/buoi-hoc/{id}/anh(id=${l.id})}" target="_blank">📷 Xem ảnh vở ghi</a></p>
     <p class="pre"><b>Bài tập:</b> <span th:text="${l.homework}"></span></p>
     <p class="pre"><b>Kế hoạch buổi sau:</b> <span th:text="${l.nextPlan}"></span></p>
-    <p class="muted" th:text="'Gửi lúc ' + ${#temporals.format(l.reportedAt, 'dd/MM HH:mm')} + (${l.parentConfirmed} ? ' · Phụ huynh đã xác nhận' : '')"></p>
+    <p class="muted" th:text="'Gửi lúc ' + ${#temporals.format(l.reportedAt, 'dd/MM HH:mm')} + (${l.parentConfirmed} ? (${l.selfConfirmed} ? ' · Tự động xác nhận sau 24 giờ' : ' · Phụ huynh đã xác nhận') : '')"></p>
   </div>
 </div>
 

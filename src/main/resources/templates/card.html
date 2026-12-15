@@ -16,5 +16,6 @@
 <div class="row noprint" style="justify-content:center">
   <button type="button" th:data-copy="${url}">Chia sẻ</button>
   <button type="button" class="ghost" onclick="window.print()">In / lưu PDF</button>
+  <button type="button" class="ghost" data-card-image th:attr="data-qr=@{/qr/ho-so/{id}(id=${t.id})},data-name=${t.account.fullName},data-badge=${t.verified ? '✔ ' + t.badge : ''},data-subjects=${t.subjects},data-detail=${(t.grades ?: '') + ' · ' + (t.area ?: '')},data-fee=${#numbers.formatInteger(t.fee, 1, 'POINT') + 'đ/buổi'}">🖼 Lưu / gửi ảnh</button>
 </div>
 </main></body></html>

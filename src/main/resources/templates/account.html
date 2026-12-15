@@ -8,4 +8,18 @@
   <label>Mật khẩu mới</label><input type="password" name="next" required minlength="8" maxlength="60" autocomplete="new-password">
   <button>Đổi mật khẩu</button>
 </form>
+<div class="card narrow" th:if="${me.role.name() == 'ADMIN'}">
+  <h2>Xác thực 2 lớp</h2>
+  <th:block th:if="${me.totpSecret == null}">
+    <p>Quét mã bằng Google Authenticator hoặc Microsoft Authenticator, rồi nhập mã 6 số để bật.</p>
+    <img th:src="@{/tai-khoan/2-lop/qr}" alt="Mã QR xác thực" width="240" height="240">
+    <p class="muted" th:text="'Hoặc nhập tay khóa: ' + ${secret}"></p>
+    <p class="muted">Giữ lại khóa này ở nơi an toàn. Mất điện thoại thì nhờ Super admin khác tắt giúp.</p>
+  </th:block>
+  <p class="alert ok" th:if="${me.totpSecret != null}">✔ Đang bật</p>
+  <form th:action="@{/tai-khoan/2-lop}" method="post">
+    <input type="hidden" name="enable" th:value="${me.totpSecret == null}">
+    <input name="code" inputmode="numeric" placeholder="Mã 6 số" required>
+    <button class="wide" th:text="${me.totpSecret == null} ? 'Bật xác thực 2 lớp' : 'Tắt xác thực 2 lớp'"></button></form>
+</div>
 </main></body></html>

@@ -93,6 +93,8 @@ public class ParentController {
         model.addAttribute("programs", core.names(CatalogType.PROGRAM));
         model.addAttribute("buildings", core.names(CatalogType.BUILDING));
         model.addAttribute("ranks", TutorRank.values());
+        model.addAttribute("weakOptions", Core.WEAK_POINTS);
+        model.addAttribute("slots", Core.SLOTS);
         return "ph/request-form";
     }
 
@@ -105,7 +107,9 @@ public class ParentController {
                   @RequestParam(required = false) Double lng, @RequestParam(defaultValue = "0") long fee,
                   @RequestParam(defaultValue = "false") boolean trial, @RequestParam(defaultValue = "1") int studentCount,
                   @RequestParam(required = false) TutorRank tutorRank, @RequestParam(defaultValue = "") String note,
-                  @RequestParam(defaultValue = "") String program, @RequestParam(defaultValue = "") String building) {
+                  @RequestParam(defaultValue = "") String program, @RequestParam(defaultValue = "") String building,
+                  @RequestParam(required = false) List<String> weak,
+                  @RequestParam(required = false) List<String> slots) {
         requireConsent(core.parent(principal));
         Core.require(program.isEmpty() || core.names(CatalogType.PROGRAM).contains(program), "Chương trình không hợp lệ.");
         Core.require(building.isEmpty() || core.names(CatalogType.BUILDING).contains(building), "Tòa nhà không hợp lệ.");
@@ -119,9 +123,30 @@ public class ParentController {
         r.setAddress(Core.text(address, 250)); r.setLat(lat); r.setLng(lng); r.setFee(fee); r.setTrial(trial);
         r.setStudentCount(studentCount); r.setTutorRank(tutorRank); r.setNote(Core.text(note, 1000));
         r.setProgram(program.isEmpty() ? null : program); r.setBuilding(building.isEmpty() ? null : building);
+        if (weak != null) r.setWeakPoints(String.join(", ", weak.stream().filter(Core.WEAK_POINTS::contains).limit(4).toList()));
+        if (slots != null) r.setSlots(String.join(", ", slots.stream().filter(Core.SLOTS::contains).toList()));
         requests.save(r);
-        if (type == RequestType.INSTANT) announce(r);
+        if (type == RequestType.INSTANT) announce(r); else suggestToNearby(r);
         return "redirect:/ph/yeu-cau/" + r.getId();
+    }
+
+        /**
+     * Lớp mới mở thì báo ngay cho gia sư đang sẵn sàng, đúng môn, đúng cấp, ở gần (trong 2 km, hoặc cùng khu vực)
+     * và còn rảnh ít nhất một khung giờ phụ huynh muốn. Gia sư đúng thế mạnh được xếp trước.
+     */
+    private void suggestToNearby(TutorRequest r) {
+        tutors.findAll().stream()
+                .filter(t -> t.isListed() && t.isAvailable() && Matching.contains(t.getSubjects(), r.getSubject())
+                        && Matching.contains(t.getGrades(), r.getGrade()))
+                .filter(t -> {
+                    Double km = r.isOnline() ? null : Matching.km(t.getLat(), t.getLng(), r.getLat(), r.getLng());
+                    return km != null ? km <= 2 : r.getArea() != null && r.getArea().equals(t.getArea());
+                })
+                .filter(t -> Matching.fitsTime(t, r.getSlots()))
+                .sorted(java.util.Comparator.comparing((TutorProfile t) -> !Matching.fitsStrength(t, r)))
+                .limit(20)
+                .forEach(t -> core.notify(t.getAccount(), "Lớp mới gần bạn: " + r.getSubject() + " " + r.getGrade()
+                        + (Matching.fitsStrength(t, r) ? " (đúng thế mạnh của bạn)" : ""), "/gs/lop/" + r.getId()));
     }
 
     private static void requireConsent(ParentProfile p) {
@@ -157,6 +182,7 @@ public class ParentController {
         model.addAttribute("r", r);
         boolean expired = r.expired(core.number("INSTANT_WAIT_MINUTES", 30));
         model.addAttribute("expired", expired);
+        model.addAttribute("cancelGroups", Core.CANCEL_GROUPS);
         model.addAttribute("searching", !expired && r.getType() == RequestType.INSTANT && r.getStatus() == RequestStatus.OPEN && r.getLat() != null);
         model.addAttribute("startedAt", (r.getSearchAt() != null ? r.getSearchAt() : r.getCreatedAt()).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli());
         model.addAttribute("invites", invitations.findByRequest(r));
@@ -187,12 +213,14 @@ public class ParentController {
     }
 
     @PostMapping("/yeu-cau/{id}/huy")
-    String cancel(@PathVariable Long id, @RequestParam String reason, Principal principal) {
+    String cancel(@PathVariable Long id, @RequestParam String group, @RequestParam(defaultValue = "") String reason, Principal principal) {
         TutorRequest r = mine(id, principal);
         Core.require(r.getStatus() == RequestStatus.OPEN, "Chỉ hủy được yêu cầu đang tìm gia sư.");
-        Core.require(!reason.isBlank(), "Vui lòng nhập lý do hủy.");
+        Core.require(Core.CANCEL_GROUPS.contains(group), "Vui lòng chọn lý do hủy.");
+        Core.require(!"Khác".equals(group) || !reason.isBlank(), "Vui lòng ghi rõ lý do hủy.");
         r.setStatus(RequestStatus.CANCELLED);
-        r.setCancelReason(Core.text(reason, 250));
+        r.setCancelGroup(group);
+        r.setCancelReason(Core.text(reason.isBlank() ? group : group + ": " + reason, 250));
         invitations.findByRequest(r).stream().filter(i -> i.getStatus() == InviteStatus.PENDING).forEach(i -> {
             i.setStatus(InviteStatus.DECLINED);
             core.notify(i.getTutor().getAccount(), "Yêu cầu học " + r.getSubject() + " đã bị hủy.", "/gs");
@@ -209,7 +237,7 @@ public class ParentController {
 
     private List<TutorPin> around(Double lat, Double lng, int radius, String subject) {
         return tutors.findAll().stream()
-                .filter(t -> t.isListed() && t.isAvailable() && t.getLat() != null && t.getLng() != null)
+                .filter(t -> t.isListed() && t.isVerified() && t.isAvailable() && t.getLat() != null && t.getLng() != null)
                 .filter(t -> Matching.contains(t.getSubjects(), subject))
                 .map(t -> {
                     double tLat = blur(t.getLat()), tLng = blur(t.getLng());
@@ -255,8 +283,10 @@ public class ParentController {
         model.addAttribute("subjects", core.names(CatalogType.SUBJECT));
         model.addAttribute("subject", subject);
         model.addAttribute("budget", budget);
-        model.addAttribute("tutors", subject.isEmpty() ? List.of()
-                : matching.suggest(subject, p.getGrade(), p.getArea(), budget));
+        List<TutorProfile> found = subject.isEmpty() ? List.of() : matching.suggest(subject, p.getGrade(), p.getArea(), budget);
+        model.addAttribute("tutors", found);
+        model.addAttribute("reasons", found.stream().collect(java.util.stream.Collectors.toMap(TutorProfile::getId,
+                t -> String.join(" · ", Matching.reasons(t, p.getGrade(), p.getArea(), budget)))));
         return "ph/suggest";
     }
 
@@ -269,11 +299,11 @@ public class ParentController {
         Core.require(t.isListed(), "Hồ sơ gia sư chưa được duyệt.");
         Core.require(startAt.isAfter(LocalDateTime.now()), "Thời gian phải ở tương lai.");
         Core.require(t.isTrialAccepted(), "Gia sư này hiện không nhận dạy học thử.");
-        matching.requireFree(t, startAt, new Lesson().getMinutes(), null);
+        matching.requireFree(t, startAt, Core.TRIAL_MINUTES, null);
         Lesson l = new Lesson();
         l.setTutor(t); l.setParent(p.getAccount()); l.setStudentName(p.getStudentName());
         l.setSubject(Core.text(subject, 100)); l.setType(LessonType.TRIAL); l.setStatus(LessonStatus.REQUESTED);
-        l.setStartAt(startAt); l.setFee(t.getFee()); l.setLocation(p.getAddress());
+        l.setStartAt(startAt); l.setMinutes(Core.TRIAL_MINUTES); l.setFee(t.getFee()); l.setLocation(p.getAddress());
         lessons.save(l);
         core.notify(t.getAccount(), p.getAccount().getFullName() + " muốn đặt lịch học thử.", "/buoi-hoc/" + l.getId());
         return "redirect:/buoi-hoc/" + l.getId();

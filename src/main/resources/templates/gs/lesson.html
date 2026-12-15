@@ -7,13 +7,16 @@
     <span class="tag ok-tag" th:if="${l.checkInAt != null}" th:text="'✔ GPS ' + ${#temporals.format(l.checkInAt, 'HH:mm')} + (${l.checkOutAt != null} ? ' – ' + ${#temporals.format(l.checkOutAt, 'HH:mm')} : '')"></span></div>
   <p class="meta" th:text="'Học sinh: ' + ${l.studentName} + (${l.parent != null} ? ' · Phụ huynh: ' + ${l.parent.fullName} : '')"></p>
   <p class="meta" th:text="${l.status.label} + ' · ' + ${#temporals.format(l.startAt, 'dd/MM/yyyy HH:mm')} + ' · ' + ${l.minutes} + ' phút · ' + ${#numbers.formatInteger(l.fee, 1, 'POINT')} + 'đ'"></p>
-  <p class="meta" th:if="${l.location}" th:text="'📍 ' + ${l.location}"></p>
+  <p class="meta" th:if="${l.location != null and l.status.name() != 'REQUESTED'}" th:text="'📍 ' + ${l.location}"></p>
+  <p class="meta" th:if="${l.status.name() == 'REQUESTED'}">🔒 Địa chỉ chi tiết hiện sau khi hai bên chốt lịch</p>
+  <p class="zone" th:if="${l.overdue}">Đã qua giờ học mà chưa điểm danh.</p>
+  <p class="meta" th:if="${l.status.name() == 'REQUESTED' and l.proposedBy != null and l.proposedBy.id == me.id}">⏳ Đang chờ phụ huynh đồng ý lịch học thử</p>
   <p class="meta" th:if="${l.adminNote}" th:text="${l.adminNote}"></p>
 </div>
-<form th:if="${l.status.name() == 'REQUESTED'}" th:action="@{/buoi-hoc/{id}/xac-nhan(id=${l.id})}" method="post">
+<form th:if="${l.status.name() == 'REQUESTED' and !(l.proposedBy != null and l.proposedBy.id == me.id)}" th:action="@{/buoi-hoc/{id}/xac-nhan(id=${l.id})}" method="post">
   <label style="display:flex;gap:10px;flex-basis:100%"><input type="checkbox" name="commit" value="true" required> <span>Tôi cam kết không dạy thêm thu tiền học sinh chính khóa của mình.</span></label>
   <button class="wide" name="accept" value="true">Nhận lịch học thử</button></form>
-<form th:if="${l.status.name() == 'REQUESTED'}" th:action="@{/buoi-hoc/{id}/xac-nhan(id=${l.id})}" method="post"><button class="wide ghost" name="accept" value="false">Từ chối</button></form>
+<form th:if="${l.status.name() == 'REQUESTED' and !(l.proposedBy != null and l.proposedBy.id == me.id)}" th:action="@{/buoi-hoc/{id}/xac-nhan(id=${l.id})}" method="post"><button class="wide ghost" name="accept" value="false">Từ chối</button></form>
 <p class="zone" hidden th:if="${(l.status.name() == 'UPCOMING' or l.status.name() == 'ONGOING') and l.lat != null}" th:attr="data-zone=${radius},data-lat=${l.lat},data-lng=${l.lng}"></p>
 <form th:if="${l.status.name() == 'UPCOMING' or l.status.name() == 'ONGOING'}" th:action="@{/buoi-hoc/{id}/diem-danh(id=${l.id})}" method="post" data-geo-submit>
   <input type="hidden" name="lat"><input type="hidden" name="lng">
@@ -28,6 +31,7 @@
   <form th:if="${l.proposedAt == null}" th:action="@{/buoi-hoc/{id}/doi-lich(id=${l.id})}" method="post">
     <input type="datetime-local" name="time" required><button class="wide ghost">Đề nghị giờ mới</button></form>
 </div>
+<th:block th:if="${l.status.name() == 'ONGOING' or l.status.name() == 'UPCOMING'}" th:replace="~{sos :: button(${l.id})}"></th:block>
 <div class="card" th:if="${l.status.name() == 'DONE' and !canReport}">
   <h2>Báo cáo buổi học</h2>
   <div th:replace="~{parts :: report(${l})}"></div>
@@ -42,6 +46,13 @@
     <div class="pick"><label th:each="v : ${ {'Hiểu nhanh', 'Nắm cơ bản', 'Cần ôn thêm'} }"><input type="radio" name="comprehension" th:value="${v}" th:checked="${l.comprehension == v}" required><span th:text="${v}"></span></label></div>
   </div>
   <div class="card">
+    <div data-composer>
+      <h2>✨ Soạn nhanh</h2>
+      <div class="chips" style="flex-wrap:wrap"><button type="button" th:each="k : ${ {'Tiếp thu tốt', 'Chăm chỉ', 'Còn lúng túng', 'Cần ôn lại lý thuyết', 'Cần luyện thêm bài tập', 'Cần tập trung hơn'} }" th:data-word="${k}" th:text="${k}"></button></div>
+      <input data-topic placeholder="Chủ đề buổi học (VD: hình học, phương trình)" maxlength="100">
+      <input data-homework placeholder="Bài tập về nhà (VD: trang 42, bài 1-3)" maxlength="200">
+      <button type="button" class="ghost wide" data-compose th:attr="data-student=${l.studentName},data-subject=${l.subject}">Viết báo cáo từ các mục đã chọn</button>
+    </div>
     <h2>Nội dung đã dạy</h2><textarea name="content" required maxlength="2000" th:text="${l.reportContent}"></textarea>
     <h2 style="margin-top:18px">Bài tập về nhà</h2><textarea name="homework" maxlength="1000" th:text="${l.homework}"></textarea>
     <h2 style="margin-top:18px">Kế hoạch buổi sau</h2><textarea name="nextPlan" maxlength="1000" th:text="${l.nextPlan}"></textarea>

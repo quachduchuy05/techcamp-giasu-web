@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<form th:fragment="button(lessonId)" th:if="${sosOn}" th:action="@{/sos}" method="post" data-sos style="margin:14px 0">
+  <input type="hidden" name="lat"><input type="hidden" name="lng">
+  <input type="hidden" name="lessonId" th:if="${lessonId != null}" th:value="${lessonId}">
+  <button class="wide danger">🆘 Khẩn cấp: báo trung tâm ngay</button>
+</form>
+</body></html>

@@ -21,6 +21,8 @@ public class Account {
     private LocalDateTime createdAt = LocalDateTime.now();
     /** Tạm khóa đến thời điểm này; null khi khóa không thời hạn. */
     private LocalDateTime lockedUntil;
+    /** Khóa bí mật của xác thực 2 lớp; null là chưa bật. */
+    @Column(length = 64) private String totpSecret;
 
     /** Tạm khóa hết hạn thì tự mở, không cần ai thao tác. */
     public boolean isLocked() { return locked && (lockedUntil == null || lockedUntil.isAfter(LocalDateTime.now())); }

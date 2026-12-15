@@ -35,12 +35,15 @@ public class TutorController {
     private final Parents parents;
     private final Core core;
     private final Matching matching;
+    private final techcamp.giasu.service.LessonRules rules;
+    private final Questions questions;
+    private final TestResults results;
 
-    public TutorController(Certificates certificates, Requests requests, Invitations invitations, Lessons lessons,
+    public TutorController(Questions questions, TestResults results, techcamp.giasu.service.LessonRules rules, Certificates certificates, Requests requests, Invitations invitations, Lessons lessons,
                            Students students, Receipts receipts, Parents parents, Core core, Matching matching) {
         this.certificates = certificates; this.requests = requests; this.invitations = invitations;
         this.lessons = lessons; this.students = students; this.receipts = receipts; this.parents = parents;
-        this.core = core; this.matching = matching;
+        this.core = core; this.matching = matching; this.rules = rules; this.questions = questions; this.results = results;
     }
 
     @GetMapping
@@ -70,6 +73,7 @@ public class TutorController {
     @PostMapping("/san-sang")
     String toggleAvailable(Principal principal) {
         TutorProfile t = core.tutor(principal);
+        Core.require(t.isAvailable() || t.isListed(), "Hồ sơ cần được duyệt trước khi bật nhận lớp.");
         t.setAvailable(!t.isAvailable());
         return "redirect:/gs";
     }
@@ -85,6 +89,9 @@ public class TutorController {
         model.addAttribute("grades", core.names(CatalogType.GRADE));
         model.addAttribute("areas", core.names(CatalogType.AREA));
         model.addAttribute("slots", Core.SLOTS);
+        model.addAttribute("programs", core.names(CatalogType.PROGRAM));
+        model.addAttribute("buildings", core.names(CatalogType.BUILDING));
+        model.addAttribute("myPrograms", split(t.getPrograms()));
         model.addAttribute("mySubjects", split(t.getSubjects()));
         model.addAttribute("myGrades", split(t.getGrades()));
         model.addAttribute("mySlots", split(t.getSchedule()));
@@ -107,7 +114,10 @@ public class TutorController {
                        @RequestParam(required = false) List<String> slots,
                        @RequestParam(defaultValue = "false") boolean acceptTrial,
                        @RequestParam(defaultValue = "false") boolean publicOnGoogle,
-                       @RequestParam(defaultValue = "") String school, RedirectAttributes ra) {
+                       @RequestParam(defaultValue = "") String school,
+                       @RequestParam(defaultValue = "false") boolean resident, @RequestParam(defaultValue = "") String building,
+                       @RequestParam(required = false) List<String> programs, @RequestParam(defaultValue = "") String strengths,
+                       RedirectAttributes ra) {
         TutorProfile t = core.tutor(principal);
         Core.require(!fullName.isBlank(), "Vui lòng nhập họ tên.");
         Core.require(subjects != null && grades != null, "Chọn ít nhất một môn và một cấp.");
@@ -119,6 +129,10 @@ public class TutorController {
         t.setExperienceYears(experienceYears); t.setAchievements(Core.text(achievements, 2000));
         t.setSchool(Core.text(school, 150)); t.setRadiusKm(radiusKm); t.setAcceptTrial(acceptTrial); t.setPublicOnGoogle(publicOnGoogle);
         t.setSchedule(slots == null ? "" : String.join(", ", slots.stream().filter(Core.SLOTS::contains).toList()));
+        t.setResident(resident);
+        t.setBuilding(core.names(CatalogType.BUILDING).contains(building) ? building : null);
+        t.setPrograms(programs == null ? "" : String.join(", ", programs.stream().filter(core.names(CatalogType.PROGRAM)::contains).toList()));
+        t.setStrengths(Core.text(strengths, 500));
         String file = core.saveImage(avatar, false);
         if (file != null) t.setAvatar(file);
         return saved(ra);
@@ -170,6 +184,55 @@ public class TutorController {
         return "redirect:/gs/ho-so";
     }
 
+        // ----- Bài kiểm tra đầu vào -----
+
+    @GetMapping("/kiem-tra")
+    String test(Principal principal, @RequestParam(defaultValue = "") String subject, jakarta.servlet.http.HttpSession session, Model model) {
+        TutorProfile t = core.tutor(principal);
+        var mine = results.findByTutorOrderByCreatedAtDesc(t);
+        model.addAttribute("subjects", split(t.getSubjects()).stream().filter(s -> !questions.findBySubjectOrderById(s).isEmpty()).toList());
+        model.addAttribute("results", mine);
+        model.addAttribute("subject", subject);
+        if (!subject.isEmpty()) {
+            requireCanTest(t, subject, mine);
+            // tải lại trang vẫn là bộ câu cũ, không đổi đề để chọn câu dễ
+            @SuppressWarnings("unchecked") List<Long> issued = (List<Long>) session.getAttribute("test:" + subject);
+            if (issued == null) {
+                var all = new ArrayList<>(questions.findBySubjectOrderById(subject));
+                java.util.Collections.shuffle(all);
+                issued = new ArrayList<>(all.stream().limit(10).map(Question::getId).toList());
+                session.setAttribute("test:" + subject, issued);
+            }
+            model.addAttribute("questions", questions.findAllById(issued));
+        }
+        model.addAttribute("heading", "Kiểm tra đầu vào");
+        model.addAttribute("back", "/gs/ho-so");
+        return "gs/test";
+    }
+
+    private void requireCanTest(TutorProfile t, String subject, List<TestResult> mine) {
+        Core.require(split(t.getSubjects()).contains(subject), "Bạn chưa khai dạy môn này.");
+        Core.require(mine.stream().noneMatch(x -> x.getSubject().equals(subject) && x.getCreatedAt().isAfter(LocalDateTime.now().minusHours(24))),
+                "Mỗi môn chỉ làm một lần trong 24 giờ.");
+    }
+
+    @PostMapping("/kiem-tra")
+    String submitTest(Principal principal, @RequestParam String subject, @RequestParam Map<String, String> form,
+                      jakarta.servlet.http.HttpSession session, RedirectAttributes ra) {
+        TutorProfile t = core.tutor(principal);
+        requireCanTest(t, subject, results.findByTutorOrderByCreatedAtDesc(t));
+        @SuppressWarnings("unchecked") List<Long> issued = (List<Long>) session.getAttribute("test:" + subject);
+        Core.require(issued != null, "Đề đã hết hạn, hãy mở lại bài kiểm tra.");
+        var list = questions.findAllById(issued);
+        TestResult result = new TestResult();
+        result.setTutor(t); result.setSubject(subject); result.setTotal(list.size());
+        result.setCorrect((int) list.stream().filter(q -> String.valueOf(q.getAnswer()).equals(form.get("q" + q.getId()))).count());
+        results.save(result);
+        session.removeAttribute("test:" + subject);
+        ra.addFlashAttribute("ok", "Bạn đúng " + result.getCorrect() + "/" + result.getTotal() + " câu.");
+        return "redirect:/gs/kiem-tra";
+    }
+
     // ----- Tìm lớp & kết nối -----
 
     public record ClassItem(Long id, boolean instant, String type, String subject, String grade, String school, String area,
@@ -190,11 +253,15 @@ public class TutorController {
         return requests.findByStatusOrderByCreatedAtDesc(RequestStatus.OPEN).stream()
                 .filter(r -> r.getType() != RequestType.INSTANT
                         || (t.isListed() && t.isAvailable() && !r.expired(wait) && fits(r, t)))
+                // chưa khai môn/cấp thì xem được tất cả
+                .filter(r -> (t.getSubjects() == null || t.getSubjects().isBlank() || Matching.contains(t.getSubjects(), r.getSubject()))
+                        && (t.getGrades() == null || t.getGrades().isBlank() || Matching.contains(t.getGrades(), r.getGrade())))
                 .map(r -> {
                     ParentProfile p = parents.findByAccount(r.getParent()).orElse(null);
                     if (p != null && !p.isAcceptingInvites()) return null;
                     return new ClassItem(r.getId(), r.getType() == RequestType.INSTANT, r.getType().getLabel(), r.getSubject(),
-                            r.getGrade(), t.isListed() && p != null && p.isConsented() ? p.getSchool() : null, r.isOnline() ? "Online" : r.getArea(),
+                            r.getGrade(), t.isListed() && p != null && p.isConsented() ? p.getSchool() : null,
+                            r.isOnline() ? "Online" : r.getBuilding() != null ? r.getBuilding() + ", " + r.getArea() : r.getArea(),
                             r.getFee(), r.getSchedule(), r.isTrial(), r.getNote(), distance(lat, lng, r), approx(r.getLat()), approx(r.getLng()));
                 })
                 .filter(java.util.Objects::nonNull)
@@ -268,6 +335,33 @@ public class TutorController {
         return "redirect:/gs";
     }
 
+        /** Gia sư đề xuất giờ học thử; phụ huynh đồng ý thì lịch mới có hiệu lực. */
+    @PostMapping("/yeu-cau/{id}/hoc-thu")
+    String proposeTrial(@PathVariable Long id, @RequestParam(defaultValue = "false") boolean commit,
+                        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startAt, Principal principal) {
+        TutorProfile t = core.tutor(principal);
+        commit(t, commit);
+        TutorRequest r = requests.findById(id).orElseThrow(Core::notFound);
+        Core.require(t.isListed() && t.isTrialAccepted(), "Hồ sơ cần được duyệt và đang nhận học thử.");
+        Core.require(r.getStatus() == RequestStatus.OPEN, "Yêu cầu này đã được ghép hoặc đã hủy.");
+        ParentProfile p = parents.findByAccount(r.getParent()).filter(ParentProfile::isConsented).orElse(null);
+        Core.require(p != null && p.isAcceptingInvites(), "Phụ huynh hiện không nhận lời mời.");
+        Core.require(startAt.isAfter(LocalDateTime.now()), "Thời gian phải ở tương lai.");
+        matching.requireFree(t, startAt, Core.TRIAL_MINUTES, null);
+        String subject = r.getSubject() + " - " + r.getGrade();
+        Core.require(lessons.findByTutorOrderByStartAtDesc(t).stream().noneMatch(l -> l.getStatus() == LessonStatus.REQUESTED
+                && l.getParent() != null && l.getParent().getId().equals(r.getParent().getId()) && subject.equals(l.getSubject())),
+                "Bạn đã gửi đề xuất học thử cho lớp này.");
+        Lesson l = new Lesson();
+        l.setTutor(t); l.setParent(r.getParent()); l.setStudentName(p.getStudentName()); l.setSubject(subject);
+        l.setType(LessonType.TRIAL); l.setStatus(LessonStatus.REQUESTED); l.setStartAt(startAt); l.setMinutes(Core.TRIAL_MINUTES);
+        l.setFee(r.getFee() > 0 ? r.getFee() : t.getFee()); l.setLocation(r.isOnline() ? "Học online" : r.getArea());
+        l.setProposedBy(t.getAccount());
+        lessons.save(l);
+        core.notify(r.getParent(), "Gia sư " + t.getAccount().getFullName() + " đề xuất một buổi học thử.", "/buoi-hoc/" + l.getId());
+        return "redirect:/buoi-hoc/" + l.getId();
+    }
+
     @PostMapping("/yeu-cau/{id}/nhan-ngay")
     String takeInstant(@PathVariable Long id, @RequestParam(defaultValue = "false") boolean commit, Principal principal) {
         TutorProfile t = core.tutor(principal);
@@ -315,10 +409,23 @@ public class TutorController {
         return map;
     }
 
+        public record Day(java.time.LocalDate date, String name, List<Lesson> lessons) {}
+
     @GetMapping("/lich-day")
     String schedule(Principal principal, @RequestParam(required = false) LessonType type,
-                    @RequestParam(defaultValue = "next") String tab, Model model) {
+                    @RequestParam(defaultValue = "next") String tab, @RequestParam(defaultValue = "0") int week, Model model) {
+        rules.autoConfirm();
         TutorProfile t = core.tutor(principal);
+        if ("week".equals(tab)) {
+            int offset = Math.max(-52, Math.min(52, week));
+            var monday = java.time.LocalDate.now().with(java.time.DayOfWeek.MONDAY).plusWeeks(offset);
+            var all = lessons.findByTutorOrderByStartAtDesc(t).reversed().stream()
+                    .filter(l -> l.getStatus() != LessonStatus.CANCELLED && (type == null || l.getType() == type)).toList();
+            String[] names = {"Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"};
+            model.addAttribute("days", java.util.stream.IntStream.range(0, 7).mapToObj(i -> new Day(monday.plusDays(i), names[i],
+                    all.stream().filter(l -> l.getStartAt().toLocalDate().equals(monday.plusDays(i))).toList())).toList());
+            model.addAttribute("week", offset);
+        }
         List<Lesson> list = lessons.findByTutorOrderByStartAtDesc(t).stream()
                 .filter(l -> type == null || l.getType() == type)
                 .filter(l -> switch (tab) {

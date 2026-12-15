@@ -22,10 +22,6 @@ public interface Repos {
     interface LoginFailures extends JpaRepository<LoginFailure, Long> {
         Optional<LoginFailure> findByAttemptKey(String attemptKey);
     }
-    interface QrSessions extends JpaRepository<QrSession, Long> {
-        Optional<QrSession> findByToken(String token);
-        List<QrSession> findByExpiresBefore(java.time.LocalDateTime time);
-    }
     interface Accounts extends JpaRepository<Account, Long> {
         Optional<Account> findByUsername(String username);
         List<Account> findByRoleOrderByCreatedAtDesc(Role role);
@@ -44,12 +40,13 @@ public interface Repos {
         List<TutorRequest> findByParentOrderByCreatedAtDesc(Account parent);
         List<TutorRequest> findByStatusOrderByCreatedAtDesc(RequestStatus s);
     }
-    interface Invitations extends JpaRepository<Invitation, Long> {
+        interface Invitations extends JpaRepository<Invitation, Long> {
         List<Invitation> findByRequest(TutorRequest r);
         List<Invitation> findByTutorOrderByCreatedAtDesc(TutorProfile t);
         Optional<Invitation> findByRequestAndTutor(TutorRequest r, TutorProfile t);
     }
     interface Lessons extends JpaRepository<Lesson, Long> {
+        List<Lesson> findByParentConfirmedFalseAndReportedAtBefore(java.time.LocalDateTime time);
         List<Lesson> findByParentOrderByStartAtDesc(Account parent);
         List<Lesson> findByTutorOrderByStartAtDesc(TutorProfile t);
         List<Lesson> findAllByOrderByStartAtDesc();
@@ -83,6 +80,12 @@ public interface Repos {
     }
     interface AuditLogs extends JpaRepository<AuditLog, Long> {
         List<AuditLog> findTop200ByOrderByCreatedAtDesc();
+    }
+        interface Questions extends JpaRepository<Question, Long> {
+        List<Question> findBySubjectOrderById(String subject);
+    }
+    interface TestResults extends JpaRepository<TestResult, Long> {
+        List<TestResult> findByTutorOrderByCreatedAtDesc(TutorProfile t);
     }
     interface Violations extends JpaRepository<Violation, Long> {
         List<Violation> findByAccountOrderByCreatedAtDesc(Account a);

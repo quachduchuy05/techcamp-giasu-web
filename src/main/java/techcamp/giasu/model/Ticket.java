@@ -17,6 +17,9 @@ public class Ticket {
     @Enumerated(EnumType.STRING) private TicketStatus status = TicketStatus.NEW;
     private String subject;
     private Boolean changeTutor;
+    private Boolean sos;
+
+    public boolean isUrgent() { return Boolean.TRUE.equals(sos); }
     private Long replacementId;
     private LocalDateTime resolvedAt;
     @Column(length = 2000) private String content;

@@ -3,7 +3,7 @@
 <head><title>Tìm lớp quanh đây - CoreLink</title></head>
 <body><main>
 <div class="chips solid">
-  <button type="button" th:each="m : ${ {1000, 3000, 5000} }" th:attr="data-radius-chip=${m}" th:classappend="${r == m} ? 'on'" th:text="${m / 1000} + ' km'"></button>
+  <button type="button" th:each="m : ${ {500, 1000, 2000} }" th:attr="data-radius-chip=${m}" th:classappend="${r == m} ? 'on'" th:text="${m < 1000} ? ${m} + ' m' : ${m / 1000} + ' km'"></button>
   <button type="button" data-radius-chip="0" th:classappend="${r == 0} ? 'on'">Tất cả</button>
 </div>
 <form id="radar-csrf" th:action="@{/gs/radar}" method="post" hidden></form>

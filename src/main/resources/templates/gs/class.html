@@ -20,6 +20,7 @@
 </div>
 <div class="card">
   <h2>Học lực &amp; Mục tiêu</h2>
+  <p th:if="${r.weakPoints != null and r.weakPoints != ''}" th:text="'🎯 ' + ${r.weakPoints}"></p>
   <ul style="margin:0;padding-left:18px">
     <li th:if="${p != null and p.goal != null and p.goal != ''}" class="pre" th:text="'Mục tiêu: ' + ${p.goal}"></li>
     <li th:if="${r.note != null and r.note != ''}" class="pre" th:text="'Ghi chú của phụ huynh: ' + ${r.note}"></li>
@@ -29,9 +30,15 @@
 <div class="card tint">
   <h2>Lịch học dự kiến</h2>
   <p th:if="${r.schedule != null and r.schedule != ''}" th:text="'🗓 ' + ${r.schedule}"></p>
+  <p th:if="${r.slots != null and r.slots != ''}" th:text="'🕒 ' + ${r.slots}"></p>
   <p th:if="${r.startAt != null}" th:text="'⏱ Buổi đầu: ' + ${#temporals.format(r.startAt, 'dd/MM/yyyy HH:mm')}"></p>
   <p th:text="'🏠 ' + (${r.online} ? 'Học online' : 'Học trực tiếp tại nhà') + (${r.trial} ? ' · Có học thử' : '')"></p>
 </div>
+<details class="card" th:if="${t.listed and t.trialAccepted and r.status.name() == 'OPEN'}"><summary>Đề xuất buổi học thử (60 phút)</summary>
+  <form th:action="@{/gs/yeu-cau/{id}/hoc-thu(id=${r.id})}" method="post">
+    <label>Thời gian</label><input type="datetime-local" name="startAt" required>
+    <label style="display:flex;gap:10px;font-weight:400"><input type="checkbox" name="commit" value="true" required> <span>Tôi cam kết không dạy thêm thu tiền đối với học sinh chính khóa của mình (Thông tư 29/2024/TT-BGDĐT và Thông tư 19/2026).</span></label>
+    <button class="wide ghost">Gửi đề xuất cho phụ huynh</button></form></details>
 <p class="alert ok" th:if="${invite != null}" th:text="(${invite.fromTutor} ? 'Bạn đã đề nghị dạy' : 'Phụ huynh mời bạn') + ' · ' + ${invite.status.label}"></p>
 <th:block th:with="offer=${invite == null and t.listed and r.status.name() == 'OPEN' and r.type.name() == 'ROUTE'},
                     instant=${invite == null and r.status.name() == 'OPEN' and r.type.name() == 'INSTANT' and t.listed and t.available},

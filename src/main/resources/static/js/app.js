@@ -1,5 +1,5 @@
 // Lấy vị trí hiện tại của thiết bị
-function locate(done) {
+function locate(done, fail) {
   if (!navigator.geolocation) return alert('Trình duyệt không hỗ trợ định vị.');
   navigator.geolocation.getCurrentPosition(
     p => {
@@ -7,15 +7,15 @@ function locate(done) {
       if (m > 500 && !confirm(`Thiết bị chỉ xác định được vị trí trong khoảng ${m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km'} nên có thể sai. Vẫn dùng vị trí này?`)) return;
       done(p.coords.latitude, p.coords.longitude);
     },
-    () => alert('Không lấy được vị trí. Hãy cho phép quyền định vị (trên điện thoại cần truy cập bằng HTTPS).'),
+    () => fail ? fail() : alert('Không lấy được vị trí. Hãy cho phép quyền định vị (trên điện thoại cần truy cập bằng HTTPS).'),
     { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
 }
 const fill = (form, lat, lng) => { form.querySelector('[name=lat]').value = lat; form.querySelector('[name=lng]').value = lng; };
 
-document.querySelectorAll('[data-geo]').forEach(b => b.addEventListener('click', () => locate((a, o) => {
+document.querySelectorAll('[data-geo]').forEach(b => b.addEventListener('click', e => locate((a, o) => {
   fill(b.closest('form'), a, o);
   b.textContent = 'Đã lấy vị trí ✓';
-})));
+}, e.isTrusted ? null : () => b.textContent = '📍 Chưa lấy được vị trí, bấm để thử lại')));
 document.querySelectorAll('form[data-geo-submit]').forEach(f => f.addEventListener('submit', e => {
   e.preventDefault();
   locate((a, o) => { fill(f, a, o); f.submit(); });
@@ -43,16 +43,6 @@ if (chat) {
       chat.scrollTop = chat.scrollHeight;
     }
   }, 5000);
-}
-
-// Chờ điện thoại xác nhận đăng nhập QR
-const qr = document.getElementById('qr-state');
-if (qr) {
-  const timer = setInterval(async () => {
-    const { state } = await (await fetch(qr.dataset.url)).json();
-    if (state === 'ok') { clearInterval(timer); location.href = qr.dataset.home; }
-    if (state === 'expired') { clearInterval(timer); qr.textContent = 'Mã đã hết hạn, hãy tải lại trang.'; }
-  }, 2000);
 }
 
 // Lọc nhanh danh sách lớp theo từ khóa và thẻ chọn
@@ -158,3 +148,63 @@ if (document.body.classList.contains('admin-app') && !matchMedia('(prefers-reduc
     requestAnimationFrame(step);
   });
 }
+
+// Soạn nhanh báo cáo buổi học theo mẫu từ vài từ khóa
+document.querySelectorAll('[data-composer]').forEach(box => {
+  box.querySelectorAll('[data-word]').forEach(b => b.addEventListener('click', () => b.classList.toggle('on')));
+  box.querySelector('[data-compose]').addEventListener('click', e => {
+    const form = box.closest('form'), words = [...box.querySelectorAll('[data-word].on')].map(b => b.dataset.word.toLowerCase());
+    const topic = box.querySelector('[data-topic]').value.trim(), homework = box.querySelector('[data-homework]').value.trim();
+    const { student, subject } = e.target.dataset;
+    const good = words.filter(w => w === 'tiếp thu tốt' || w === 'chăm chỉ'), more = words.filter(w => !good.includes(w));
+    form.content.value = `Hôm nay con ${student} học ${subject}${topic ? ', chủ đề ' + topic : ''}.`
+      + (good.length ? ` Con ${good.join(' và ')}.` : '') + (more.length ? ` Con ${more.join(', ')}.` : '');
+    if (homework) form.homework.value = 'Bài tập về nhà: ' + homework + '.';
+    form.nextPlan.value = more.length ? `Buổi sau ôn lại phần con chưa vững${topic ? ' về ' + topic : ''} rồi mới học tiếp.`
+      : 'Buổi sau tiếp tục phần kế tiếp và nâng dần độ khó.';
+  });
+});
+
+// Nút khẩn cấp: hỏi lại một lần, lấy được vị trí thì kèm, không lấy được vẫn gửi ngay
+document.querySelectorAll('form[data-sos]').forEach(f => f.addEventListener('submit', e => {
+  e.preventDefault();
+  if (!confirm('Gửi báo động khẩn cấp đến trung tâm?')) return;
+  let sent = false;
+  const send = () => { if (!sent) { sent = true; f.submit(); } };
+  setTimeout(send, 5000);
+  if (!navigator.geolocation) return send();
+  navigator.geolocation.getCurrentPosition(p => { fill(f, p.coords.latitude, p.coords.longitude); send(); }, send, { enableHighAccuracy: true, timeout: 4000 });
+}));
+
+// Xuất danh thiếp thành ảnh để gửi qua mạng xã hội
+document.querySelectorAll('[data-card-image]').forEach(b => b.addEventListener('click', async () => {
+  const d = b.dataset, qr = new Image();
+  qr.src = d.qr;
+  try { await qr.decode(); } catch { return alert('Chưa tải được mã QR, hãy thử lại.'); }
+  const c = document.createElement('canvas'), x = c.getContext('2d');
+  c.width = 1080; c.height = 1350;
+  const bg = x.createLinearGradient(0, 0, 1080, 1350);
+  bg.addColorStop(0, '#eaf1ff'); bg.addColorStop(1, '#ffffff');
+  x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height);
+  x.textAlign = 'center';
+  const line = (text, y, size, color, weight = 400) => {
+    if (!text) return;
+    x.fillStyle = color;
+    do { x.font = weight + ' ' + size + 'px "Be Vietnam Pro", system-ui, sans-serif'; size -= 2; } while (x.measureText(text).width > 980 && size > 22);
+    x.fillText(text, 540, y);
+  };
+  line('CoreLink · Danh thiếp gia sư', 110, 36, '#4f7cf3', 700);
+  line(d.name, 250, 76, '#14224a', 800);
+  line(d.badge, 320, 38, '#1d8a5b', 600);
+  line(d.subjects, 420, 44, '#14224a', 600);
+  line(d.detail, 490, 36, '#56618a');
+  line(d.fee, 590, 58, '#4f7cf3', 800);
+  x.drawImage(qr, 290, 680, 500, 500);
+  line('Quét mã để xem hồ sơ đầy đủ', 1260, 34, '#56618a');
+  c.toBlob(async blob => {
+    const file = new File([blob], 'danh-thiep-gia-su.png', { type: 'image/png' });
+    if (navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file] }).catch(() => {});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
+  }, 'image/png');
+}));

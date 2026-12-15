@@ -39,13 +39,17 @@ public class SharedController {
     private final Certificates certificates;
     private final Core core;
     private final Matching matching;
+    private final techcamp.giasu.service.LessonRules rules;
+    private final techcamp.giasu.config.LoginGuard guard;
     private final PushService push;
     private final PasswordEncoder encoder;
 
     public SharedController(Matching matching, PushService push, Requests requests, Parents parents, Lessons lessons, Messages messages, Accounts accounts, Tutors tutors, Invitations invitations,
                             Tickets tickets, Notifications notifications, Certificates certificates, Core core,
-                            PasswordEncoder encoder) {
-        this.matching = matching; this.push = push; this.requests = requests; this.parents = parents; this.lessons = lessons; this.messages = messages; this.accounts = accounts; this.tutors = tutors;
+                            PasswordEncoder encoder, techcamp.giasu.service.LessonRules rules,
+                            techcamp.giasu.config.LoginGuard guard) {
+        this.guard = guard;
+        this.rules = rules; this.matching = matching; this.push = push; this.requests = requests; this.parents = parents; this.lessons = lessons; this.messages = messages; this.accounts = accounts; this.tutors = tutors;
         this.invitations = invitations; this.tickets = tickets; this.notifications = notifications;
         this.certificates = certificates; this.core = core; this.encoder = encoder;
     }
@@ -57,6 +61,7 @@ public class SharedController {
                 @RequestParam(required = false) LessonStatus status, Model model) {
         Account me = core.me(principal);
         if (me.getRole() == Role.TUTOR) return "redirect:/gs/lich-day";
+        rules.autoConfirm();
         List<Lesson> all = lessons.findByParentOrderByStartAtDesc(me);
         model.addAttribute("lessons", all.stream()
                 .filter(l -> type == null || l.getType() == type)
@@ -85,6 +90,7 @@ public class SharedController {
 
     @GetMapping("/buoi-hoc/{id}")
     String detail(@PathVariable Long id, Principal principal, Model model) {
+        rules.autoConfirm();
         Account me = core.me(principal);
         Lesson l = mine(id, me);
         model.addAttribute("l", l);
@@ -113,16 +119,32 @@ public class SharedController {
                         @RequestParam(defaultValue = "false") boolean commit, Principal principal) {
         Account me = core.me(principal);
         Lesson l = mine(id, me);
-        Core.own(isTutor(l, me));
+        // Bên nhận đề xuất mới được trả lời: gia sư với lịch phụ huynh đặt, phụ huynh với lịch gia sư đề xuất
+        boolean byTutor = l.getProposedBy() != null && l.getProposedBy().getId().equals(l.getTutor().getAccount().getId());
+        Core.own(byTutor ? isParent(l, me) : isTutor(l, me));
         Core.require(l.getStatus() == LessonStatus.REQUESTED, "Buổi này không chờ xác nhận.");
         if (accept) {
-            Core.require(commit, "Bạn cần tích cam kết trước khi nhận lớp.");
-            l.getTutor().setCommittedAt(LocalDateTime.now());
+            if (!byTutor) {
+                Core.require(commit, "Bạn cần tích cam kết trước khi nhận lớp.");
+                l.getTutor().setCommittedAt(LocalDateTime.now());
+            }
             matching.requireFree(l.getTutor(), l.getStartAt(), l.getMinutes(), l.getId());
+            if (byTutor) reveal(l);
         }
         l.setStatus(accept ? LessonStatus.UPCOMING : LessonStatus.CANCELLED);
-        tellOther(l, me, accept ? "Gia sư đã nhận lịch học thử." : "Gia sư đã từ chối lịch học thử.");
+        l.setProposedBy(null);
+        String who = byTutor ? "Phụ huynh" : "Gia sư";
+        tellOther(l, me, who + (accept ? " đã đồng ý lịch học thử." : " đã từ chối lịch học thử."));
         return "redirect:/buoi-hoc/" + id;
+    }
+
+        /** Địa chỉ nhà chỉ gắn vào buổi học sau khi phụ huynh đồng ý. */
+    private void reveal(Lesson l) {
+        requests.findByParentOrderByCreatedAtDesc(l.getParent()).stream()
+                .filter(r -> l.getSubject().equals(r.getSubject() + " - " + r.getGrade())).findFirst().ifPresent(r -> {
+                    if (r.isOnline()) return;
+                    l.setLocation(r.getAddress()); l.setLat(r.getLat()); l.setLng(r.getLng());
+                });
     }
 
     @PostMapping("/buoi-hoc/{id}/huy")
@@ -331,7 +353,31 @@ public class SharedController {
         }
         t.setChangeTutor(changeTutor && me.getRole() == Role.PARENT && t.getLesson() != null);
         tickets.save(t);
-        ra.addFlashAttribute("ok", "Đã gửi yêu cầu, chúng tôi sẽ phản hồi sớm.");
+        ra.addFlashAttribute("ok", "Đã gửi yêu cầu, mã theo dõi #HT-" + t.getId() + ".");
+        return "redirect:/ho-tro";
+    }
+
+        /** Báo khẩn cấp: tạo phiếu ưu tiên và báo ngay cho mọi người trực. Vị trí có thì kèm, không có vẫn gửi. */
+    @PostMapping("/sos")
+    String sos(Principal principal, @RequestParam(required = false) Double lat, @RequestParam(required = false) Double lng,
+               @RequestParam(required = false) Long lessonId, RedirectAttributes ra) {
+        Account me = core.me(principal);
+        Core.own(me.getRole() == Role.PARENT || me.getRole() == Role.TUTOR);
+        Core.require("1".equals(core.setting("SOS_ENABLED", "0")), "Chức năng SOS đang tắt. Nếu nguy hiểm, hãy gọi 113 hoặc 115.");
+        boolean pending = tickets.findByAuthorOrderByCreatedAtDesc(me).stream()
+                .anyMatch(x -> x.isUrgent() && x.getStatus() == TicketStatus.NEW);
+        Ticket t = new Ticket();
+        t.setAuthor(me); t.setType(TicketType.SUPPORT); t.setSos(true); t.setSubject("🆘 SOS khẩn cấp: " + me.getFullName());
+        t.setContent("Số đăng nhập: " + me.getUsername() + (lat != null && lng != null && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
+                ? ". Vị trí: https://www.google.com/maps?q=" + lat + "," + lng : ". Không lấy được vị trí."));
+        if (lessonId != null) t.setLesson(mine(lessonId, me));
+        if (!pending) {
+            tickets.save(t);
+            accounts.findByRoleOrderByCreatedAtDesc(Role.ADMIN).stream()
+                    .filter(a -> !a.isLocked() && a.getAdminRole() != AdminRole.REVIEWER)
+                    .forEach(a -> core.notify(a, t.getSubject(), "/admin/phieu/" + t.getId()));
+        }
+        ra.addFlashAttribute("ok", "Đã báo khẩn cấp cho trung tâm. Nếu đang nguy hiểm, hãy gọi ngay 113 hoặc 115.");
         return "redirect:/ho-tro";
     }
 
@@ -348,7 +394,61 @@ public class SharedController {
     }
 
     @GetMapping("/tai-khoan")
-    String account() { return "account"; }
+    String account(Principal principal, jakarta.servlet.http.HttpSession session, Model model) {
+        Account me = core.me(principal);
+        if (me.getRole() == Role.ADMIN && me.getTotpSecret() == null) {
+            String secret = (String) session.getAttribute("otp.setup");
+            if (secret == null) session.setAttribute("otp.setup", secret = techcamp.giasu.service.Totp.newSecret());
+            model.addAttribute("secret", secret);
+        }
+        return "account";
+    }
+
+    /** Mã QR để thêm vào ứng dụng xác thực. */
+    @GetMapping("/tai-khoan/2-lop/qr")
+    ResponseEntity<byte[]> totpQr(Principal principal, jakarta.servlet.http.HttpSession session) throws Exception {
+        String secret = (String) session.getAttribute("otp.setup");
+        Core.require(secret != null, "Hãy mở trang tài khoản trước.");
+        var out = new java.io.ByteArrayOutputStream();
+        com.google.zxing.client.j2se.MatrixToImageWriter.writeToStream(new com.google.zxing.qrcode.QRCodeWriter().encode(
+                "otpauth://totp/CoreLink:" + core.me(principal).getUsername() + "?secret=" + secret + "&issuer=CoreLink",
+                com.google.zxing.BarcodeFormat.QR_CODE, 240, 240), "PNG", out);
+        return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG).header("Cache-Control", "no-store").body(out.toByteArray());
+    }
+
+    @PostMapping("/tai-khoan/2-lop")
+    String totp(Principal principal, @RequestParam String code, @RequestParam boolean enable,
+                jakarta.servlet.http.HttpSession session, RedirectAttributes ra) {
+        Account me = core.me(principal);
+        Core.own(me.getRole() == Role.ADMIN);
+        String secret = enable ? (String) session.getAttribute("otp.setup") : me.getTotpSecret();
+        Core.require(techcamp.giasu.service.Totp.matches(secret, code), "Mã không đúng, hãy kiểm tra giờ trên điện thoại.");
+        me.setTotpSecret(enable ? secret : null);
+        session.removeAttribute("otp.setup");
+        ra.addFlashAttribute("ok", enable ? "Đã bật xác thực 2 lớp." : "Đã tắt xác thực 2 lớp.");
+        return "redirect:/tai-khoan";
+    }
+
+    @GetMapping("/xac-thuc")
+    String otpForm() { return "otp"; }
+
+    @PostMapping("/xac-thuc")
+    String otp(Principal principal, @RequestParam String code, jakarta.servlet.http.HttpServletRequest req, RedirectAttributes ra) {
+        Account me = core.me(principal);
+        String key = "otp:" + me.getUsername();
+        if (guard.blocked(key, req.getRemoteAddr())) {
+            req.getSession().invalidate();
+            return "redirect:/login?wait";
+        }
+        if (!techcamp.giasu.service.Totp.matches(me.getTotpSecret(), code)) {
+            guard.failed(key, req.getRemoteAddr());
+            ra.addFlashAttribute("error", "Mã không đúng.");
+            return "redirect:/xac-thuc";
+        }
+        guard.succeeded(key, req.getRemoteAddr());
+        req.getSession().removeAttribute(techcamp.giasu.config.SecurityConfig.OTP_PENDING);
+        return "redirect:/admin";
+    }
 
     @PostMapping("/tai-khoan/mat-khau")
     String password(Principal principal, @RequestParam String current, @RequestParam String next, RedirectAttributes ra) {

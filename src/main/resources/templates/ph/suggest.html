@@ -10,5 +10,5 @@
   <button>Gợi ý</button>
 </form>
 <p class="muted" th:if="${subject != '' and #lists.isEmpty(tutors)}">Chưa có gia sư dạy môn này.</p>
-<div class="grid"><th:block th:each="t : ${tutors}"><div th:replace="~{parts :: tutor(${t})}"></div></th:block></div>
+<div class="grid"><div th:each="t : ${tutors}"><div th:replace="~{parts :: tutor(${t})}"></div><p class="muted" style="margin:-6px 4px 14px" th:text="'💡 ' + ${reasons.get(t.id)}"></p></div></div>
 </main></body></html>

@@ -51,7 +51,8 @@ public class Matching {
     public void match(TutorRequest r, TutorProfile t) {
         Core.require(r.getStatus() == RequestStatus.OPEN, "Yêu cầu này đã được ghép hoặc đã hủy.");
         LocalDateTime start = r.getStartAt() != null ? r.getStartAt() : LocalDateTime.now().plusHours(1);
-        requireFree(t, start, new Lesson().getMinutes(), null);
+        int minutes = r.isTrial() ? Core.TRIAL_MINUTES : new Lesson().getMinutes();
+        requireFree(t, start, minutes, null);
         r.setStatus(RequestStatus.MATCHED);
         requests.save(r);
         Invitation chosen = invitations.findByRequestAndTutor(r, t).orElseGet(() -> {
@@ -70,6 +71,7 @@ public class Matching {
         l.setSubject(r.getSubject() + " - " + r.getGrade());
         l.setType(r.getType() == RequestType.INSTANT ? LessonType.INSTANT : r.isTrial() ? LessonType.TRIAL : LessonType.ROUTE);
         l.setStartAt(start);
+        l.setMinutes(minutes);
         l.setFee(r.getFee() > 0 ? r.getFee() : t.getFee());
         l.setLocation(r.isOnline() ? "Học online" : r.getAddress());
         if (!r.isOnline()) { l.setLat(r.getLat()); l.setLng(r.getLng()); }
@@ -99,6 +101,35 @@ public class Matching {
     public static boolean contains(String csv, String value) {
         if (value == null || value.isBlank()) return true;
         return csv != null && List.of(csv.split(",\\s*")).contains(value);
+    }
+
+        /** Một trong hai bên chưa khai khung giờ thì không loại, vì chưa biết là trùng hay không. */
+    public static boolean fitsTime(TutorProfile t, String wanted) {
+        if (wanted == null || wanted.isBlank() || t.getSchedule() == null || t.getSchedule().isBlank()) return true;
+        return List.of(wanted.split(",\\s*")).stream().anyMatch(slot -> contains(t.getSchedule(), slot));
+    }
+
+    /** Thế mạnh gia sư khai có nhắc tới điểm yếu, mục tiêu của yêu cầu, hoặc ghi chú của phụ huynh nhắc tới thế mạnh đó. */
+    public static boolean fitsStrength(TutorProfile t, techcamp.giasu.model.TutorRequest r) {
+        if (t.getStrengths() == null || t.getStrengths().isBlank()) return false;
+        String strengths = t.getStrengths().toLowerCase();
+        String note = r.getNote() == null ? "" : r.getNote().toLowerCase();
+        boolean weak = r.getWeakPoints() != null && java.util.Arrays.stream(r.getWeakPoints().split(",\\s+(?=\\p{Lu})"))
+                .anyMatch(w -> strengths.contains(w.toLowerCase()));
+        return weak || java.util.Arrays.stream(strengths.split("[,;]")).map(String::strip)
+                .anyMatch(s -> s.length() >= 3 && note.contains(s));
+    }
+
+    /** Vì sao gia sư này được gợi ý. */
+    public static List<String> reasons(TutorProfile t, String grade, String area, long budget) {
+        var list = new java.util.ArrayList<String>();
+        if (grade != null && !grade.isBlank() && contains(t.getGrades(), grade)) list.add("Dạy đúng cấp " + grade);
+        if (area != null && area.equals(t.getArea())) list.add("Cùng khu vực " + area);
+        if (budget > 0 && t.getFee() <= budget) list.add("Trong ngân sách");
+        if (t.isVerified()) list.add("Đã xác minh");
+        if (t.getExperienceYears() > 0) list.add(t.getExperienceYears() + " năm kinh nghiệm");
+        if (t.getStrengths() != null && !t.getStrengths().isBlank()) list.add("Thế mạnh: " + t.getStrengths());
+        return list;
     }
 
     private static int score(TutorProfile t, String grade, String area, long budget) {

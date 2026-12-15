@@ -8,6 +8,11 @@
   <details><summary>Huy hiệu "Đã xác minh" nghĩa là gì?</summary><p>Quản trị viên đã đối chiếu CCCD của gia sư với ảnh chân dung. Thêm chữ "Ký HĐ" nghĩa là gia sư đã ký hợp đồng tại văn phòng.</p></details>
   <details><summary>Buổi học được ghi nhận thế nào?</summary><p>Gia sư check-in, check-out bằng GPS rồi gửi báo cáo; phụ huynh xác nhận.</p></details>
   <details><summary>Muốn xóa tài khoản?</summary><p>Vào "Hỗ trợ", chọn loại "Xóa tài khoản".</p></details>
-  <p><a class="btn" th:href="@{/ho-tro}">Gửi yêu cầu hỗ trợ</a></p>
+  <h2>Liên hệ trực tiếp</h2>
+    <p th:if="${supportPHONE != ''}">📞 Điện thoại: <a th:href="'tel:' + ${supportPHONE}" th:text="${supportPHONE}"></a></p>
+    <p th:if="${supportZALO != ''}">💬 Zalo: <a target="_blank" rel="noopener" th:href="${#strings.startsWith(supportZALO, 'https://')} ? ${supportZALO} : 'https://zalo.me/' + ${supportZALO}" th:text="${supportZALO}"></a></p>
+    <p th:if="${supportEMAIL != ''}">✉ Email: <a th:href="'mailto:' + ${supportEMAIL}" th:text="${supportEMAIL}"></a></p>
+    <p class="muted" th:if="${supportPHONE == '' and supportZALO == '' and supportEMAIL == ''}">Hiện liên hệ qua phiếu hỗ trợ bên dưới.</p>
+    <p><a class="btn" th:href="@{/ho-tro}">Gửi yêu cầu hỗ trợ</a></p>
 </div>
 </main></body></html>
