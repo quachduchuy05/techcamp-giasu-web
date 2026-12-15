@@ -15,6 +15,11 @@
     <label>Địa chỉ</label><input name="address" th:value="${p.address}" maxlength="250">
     <label>Mục tiêu học tập</label><textarea name="goal" th:text="${p.goal}" maxlength="1000"></textarea>
   </div>
+  <p class="alert ok" th:if="${p.consented}" th:text="'✔ Bạn đã đồng ý xử lý dữ liệu của con ngày ' + ${#temporals.format(p.consentAt, 'dd/MM/yyyy')}"></p>
+  <label th:unless="${p.consented}" style="display:flex;gap:10px;align-items:flex-start;margin-bottom:14px">
+    <input type="checkbox" name="consent" value="true" required style="margin-top:4px">
+    <span>Tôi là cha mẹ hoặc người giám hộ, đồng ý cho xử lý thông tin của con để tìm gia sư và quản lý buổi học. Nếu con từ đủ 7 tuổi, tôi đã hỏi và con đồng ý.
+      <a th:href="@{/phap-ly/bao-mat}" target="_blank">Chính sách bảo mật</a></span></label>
   <button class="wide" style="margin:0 0 14px">Lưu thay đổi</button>
 </form>
 <th:block th:replace="~{push :: card}"></th:block>

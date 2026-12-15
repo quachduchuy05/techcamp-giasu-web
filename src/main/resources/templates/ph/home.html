@@ -5,6 +5,7 @@
 <p class="hello" th:text="'Chào ' + ${me.fullName} + ' 👋'"></p>
 <h1 class="headline">Tìm gia sư <span>phù hợp</span> cho con</h1>
 <div class="alert err" th:if="${#strings.isEmpty(p.studentName)}">Bạn chưa nhập thông tin học sinh. <a th:href="@{/ph/ho-so}">Cập nhật ngay</a></div>
+<div class="alert err" th:unless="${p.consented}">Bạn chưa đồng ý cho xử lý dữ liệu của con nên chưa gửi được yêu cầu. <a th:href="@{/ph/ho-so}">Vào Hồ sơ để đồng ý</a></div>
 <div class="card tint">
   <div class="top">
     <div><h3 th:text="${p.acceptingInvites} ? 'Đang nhận lời mời' : 'Đã có gia sư'"></h3>

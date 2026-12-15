@@ -18,4 +18,8 @@ public class ParentProfile {
     private String address;
     @Column(length = 1000) private String goal;
     private boolean acceptingInvites = true;
+    /** Thời điểm phụ huynh đồng ý cho xử lý dữ liệu của con (null = chưa đồng ý). */
+    private java.time.LocalDateTime consentAt;
+
+    public boolean isConsented() { return consentAt != null; }
 }

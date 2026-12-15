@@ -57,8 +57,11 @@ public class ParentController {
     @PostMapping("/ho-so")
     String saveProfile(Principal principal, @RequestParam String fullName, @RequestParam String studentName,
                        @RequestParam String grade, @RequestParam String school, @RequestParam String area,
-                       @RequestParam String address, @RequestParam String goal, RedirectAttributes ra) {
+                       @RequestParam String address, @RequestParam String goal,
+                       @RequestParam(defaultValue = "false") boolean consent, RedirectAttributes ra) {
         ParentProfile p = core.parent(principal);
+        Core.require(p.isConsented() || consent, "Bạn cần đồng ý cho xử lý dữ liệu của con để lưu hồ sơ học sinh.");
+        if (p.getConsentAt() == null) p.setConsentAt(LocalDateTime.now());
         Core.require(!fullName.isBlank() && !studentName.isBlank(), "Vui lòng nhập tên phụ huynh và học sinh.");
         p.getAccount().setFullName(Core.text(fullName, 80));
         p.setStudentName(Core.text(studentName, 80)); p.setGrade(grade); p.setSchool(Core.text(school, 200));
@@ -100,6 +103,7 @@ public class ParentController {
                   @RequestParam(required = false) Double lng, @RequestParam(defaultValue = "0") long fee,
                   @RequestParam(defaultValue = "false") boolean trial, @RequestParam(defaultValue = "1") int studentCount,
                   @RequestParam(required = false) TutorRank tutorRank, @RequestParam(defaultValue = "") String note) {
+        requireConsent(core.parent(principal));
         Core.require(!subject.isBlank() && !grade.isBlank(), "Vui lòng chọn môn và cấp.");
         Core.require(online || !address.isBlank(), "Vui lòng nhập địa chỉ học.");
         Core.require(fee >= 0 && studentCount >= 1 && studentCount <= 20, "Học phí hoặc số người học không hợp lệ.");
@@ -112,6 +116,10 @@ public class ParentController {
         requests.save(r);
         if (type == RequestType.INSTANT) announce(r);
         return "redirect:/ph/yeu-cau/" + r.getId();
+    }
+
+    private static void requireConsent(ParentProfile p) {
+        Core.require(p.isConsented(), "Vui lòng vào Hồ sơ và đồng ý cho xử lý dữ liệu của con trước.");
     }
 
     private void announce(TutorRequest r) {
@@ -248,6 +256,7 @@ public class ParentController {
                  @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startAt) {
         TutorProfile t = tutors.findById(tutorId).orElseThrow(Core::notFound);
         ParentProfile p = core.parent(principal);
+        requireConsent(p);
         Core.require(t.isListed(), "Hồ sơ gia sư chưa được duyệt.");
         Core.require(startAt.isAfter(LocalDateTime.now()), "Thời gian phải ở tương lai.");
         Core.require(t.isTrialAccepted(), "Gia sư này hiện không nhận dạy học thử.");

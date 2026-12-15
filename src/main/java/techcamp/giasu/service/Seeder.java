@@ -53,7 +53,7 @@ public class Seeder implements CommandLineRunner {
 
         Account ph = account("0900000001", "Nguyễn Thị Hoa", Role.PARENT, "123456");
         ParentProfile p = new ParentProfile();
-        p.setAccount(ph); p.setStudentName("Minh An"); p.setGrade("THCS"); p.setArea("Cầu Giấy");
+        p.setAccount(ph); p.setConsentAt(LocalDateTime.now()); p.setStudentName("Minh An"); p.setGrade("THCS"); p.setArea("Cầu Giấy");
         p.setAddress("Ngõ 1 Trần Thái Tông, Cầu Giấy"); p.setGoal("Củng cố môn Toán");
         parents.save(p);
         tutor("0900000002", "Trần Minh Đức", "Toán, Vật lý", "THCS, THPT", "Cầu Giấy", 200000, 3, 21.0362, 105.7906, true);
