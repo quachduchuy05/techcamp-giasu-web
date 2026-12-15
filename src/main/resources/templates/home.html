@@ -10,6 +10,7 @@
     <a class="lp-btn ghost" th:href="@{/dang-ky(role='TUTOR')}">Đăng ký làm gia sư</a>
   </div>
 
+  <div class="lp-stage">
   <div class="lp-radar" aria-hidden="true">
     <div class="disc"><i class="sweep"></i></div>
     <span class="wave"></span><span class="wave w2"></span>
@@ -22,6 +23,7 @@
       <img class="blink" th:src="@{/css/mascot-blink.png}" alt="" width="509" height="537">
     </div>
     <div class="say">Chào bạn! Cần tìm gia sư thì nhắn Linko nhé!</div>
+  </div>
   </div>
   <p class="lp-status"><i></i><span th:if="${verified > 0}">Đang quét bán kính 2 km · <b th:text="${verified} + ' gia sư đã xác minh'"></b> quanh bạn</span>
     <span th:unless="${verified > 0}">Đang quét bán kính 2 km · gia sư đã xác minh quanh bạn</span></p>
