@@ -12,6 +12,7 @@
 
   <div class="lp-radar" aria-hidden="true">
     <div class="disc"><i class="sweep"></i></div>
+    <span class="wave"></span><span class="wave w2"></span>
     <span class="ring r1"></span><span class="ring r2"></span>
     <span class="ring-label l1">1 km</span><span class="ring-label l2">2 km</span>
     <div class="bubble" th:each="b, i : ${bubbles}" th:classappend="'p' + ${i.count} + ' c' + ${i.count}" th:text="${b}"></div>
