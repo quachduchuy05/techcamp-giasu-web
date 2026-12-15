@@ -60,7 +60,8 @@ public class AdminController {
     public record TutorStat(TutorProfile tutor, long done, long cancelled, double rating) {}
 
     @GetMapping
-    String dashboard(Model model) {
+    String dashboard(Model model, Principal principal) {
+        AdminRole role = core.me(principal).getAdminRole();
         List<TutorRequest> all = requests.findAll();
         long matched = all.stream().filter(r -> r.getStatus() == RequestStatus.MATCHED).count();
         var week = LocalDateTime.now().minusDays(7);
@@ -74,6 +75,13 @@ public class AdminController {
                 new Stat("Tỷ lệ ghép thành công", all.isEmpty() ? "-" : (matched * 100 / all.size()) + "%"),
                 new Stat("Buổi học", lessons.count()),
                 new Stat("Phiếu chưa xử lý", tickets.findAll().stream().filter(t -> t.getStatus() != TicketStatus.DONE).count())));
+        // Người duyệt hồ sơ và CSKH chỉ xem số liệu thuộc việc của mình
+        if (role != AdminRole.SUPER) {
+            var mine = role == AdminRole.REVIEWER ? java.util.Set.of("Gia sư", "Hồ sơ chờ duyệt")
+                    : java.util.Set.of("Phụ huynh", "Yêu cầu đang mở", "Tỷ lệ ghép thành công", "Buổi học", "Phiếu chưa xử lý");
+            @SuppressWarnings("unchecked") List<Stat> stats = (List<Stat>) model.getAttribute("stats");
+            model.addAttribute("stats", stats.stream().filter(s -> mine.contains(s.label())).toList());
+        }
         model.addAttribute("cancelReasons", all.stream().filter(r -> r.getStatus() == RequestStatus.CANCELLED)
                 .collect(Collectors.groupingBy(TutorRequest::getCancelReason, Collectors.counting())).entrySet());
         var lessonList = lessons.findAll();

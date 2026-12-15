@@ -160,6 +160,22 @@ class GiasuApplicationTests {
 		page("/ph", newParent);
 		page("/ph/ho-so", newParent);
 
+		// CSKH và người duyệt hồ sơ không làm được việc của super admin
+		var support = user("cskh").authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_ADMIN"),
+				new org.springframework.security.core.authority.SimpleGrantedAuthority("ADM_SUPPORT"));
+		var staff = new techcamp.giasu.model.Account();
+		staff.setUsername("cskh"); staff.setFullName("CSKH"); staff.setRole(Role.ADMIN); staff.setAdminRole(AdminRole.SUPPORT);
+		accounts.save(staff);
+		for (var forbidden : java.util.List.of(post("/admin/danh-muc").param("type", "SUBJECT").param("name", "Vẽ"),
+				post("/admin/thong-bao").param("group", "ALL").param("body", "x"),
+				post("/admin/nguoi-dung/" + parentId + "/khoa").param("locked", "true").param("reason", "x"),
+				post("/admin/nguoi-dung/" + tutorAccountId + "/hang").param("tutorRank", "GOOD"),
+				get("/admin/nguoi-dung/xuat-csv")))
+			assertEquals(403, call(forbidden, support).getResponse().getStatus());
+		page("/admin", support);
+		page("/admin/danh-muc", support);
+		page("/admin/nguoi-dung/" + parentId, support);
+
 		// Quá thời gian chờ: radar báo hết hạn, gia sư không nhận được, phụ huynh bấm tìm lại
 		instant.setSearchAt(LocalDateTime.now().minusMinutes(31));
 		requests.save(instant);

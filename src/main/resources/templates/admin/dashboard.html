@@ -5,19 +5,19 @@
 <h1 style="margin-bottom:18px">Báo cáo</h1>
 <p class="sub">Tổng quan hoạt động &amp; chất lượng</p>
 <div class="stats"><div class="stat" th:each="s : ${stats}"><b class="blue" th:text="${s.value}"></b><span th:text="${s.label}"></span></div></div>
-<a class="btn wide" th:if="${me.adminRole.name() != 'REVIEWER'}" th:href="@{/admin/nguoi-dung/xuat-csv}" style="margin:0 0 14px">⬇ Xuất danh sách người dùng (CSV)</a>
-<div class="card table"><h2>Chất lượng gia sư</h2>
+<a class="btn wide" th:if="${me.adminRole.name() == 'SUPER'}" th:href="@{/admin/nguoi-dung/xuat-csv}" style="margin:0 0 14px">⬇ Xuất danh sách người dùng (CSV)</a>
+<div class="card table" th:if="${me.adminRole.name() == 'SUPER'}"><h2>Chất lượng gia sư</h2>
   <table><tr><th>Gia sư</th><th>Hoàn thành</th><th>Hủy</th><th>Đánh giá</th></tr>
     <tr th:each="x : ${quality}"><td th:text="${x.tutor.account.fullName}"></td><td th:text="${x.done}"></td><td th:text="${x.cancelled}"></td>
       <td th:text="${x.rating > 0} ? ${#numbers.formatDecimal(x.rating, 1, 1)} : '-'"></td></tr></table></div>
-<div class="card"><h2>Lý do hủy yêu cầu ghép</h2>
+<div class="card" th:if="${me.adminRole.name() == 'SUPER'}"><h2>Lý do hủy yêu cầu ghép</h2>
   <p class="muted" th:if="${#sets.isEmpty(cancelReasons)}">Chưa có.</p>
   <p th:each="e : ${cancelReasons}" th:text="${e.key} + ' (' + ${e.value} + ')'"></p></div>
 <div class="card menu" th:with="r=${me.adminRole.name()}">
   <a th:if="${r != 'REVIEWER'}" th:href="@{/admin/nguoi-dung}">Người dùng <span>›</span></a>
   <a th:if="${r != 'REVIEWER'}" th:href="@{/admin/danh-gia}">Kiểm duyệt đánh giá <span>›</span></a>
-  <a th:href="@{/admin/danh-muc}">Danh mục môn, cấp, khu vực <span>›</span></a>
-  <a th:href="@{/admin/thong-bao}">Gửi thông báo <span>›</span></a>
+  <a th:if="${r != 'REVIEWER'}" th:href="@{/admin/danh-muc}">Danh mục môn, cấp, khu vực <span>›</span></a>
+  <a th:if="${r == 'SUPER'}" th:href="@{/admin/thong-bao}">Gửi thông báo <span>›</span></a>
   <a th:if="${r == 'SUPER'}" th:href="@{/admin/quan-tri-vien}">Quản trị viên &amp; phân quyền <span>›</span></a>
   <a th:if="${r == 'SUPER'}" th:href="@{/admin/cau-hinh}">Cấu hình &amp; pháp lý <span>›</span></a>
   <a th:if="${r == 'SUPER'}" th:href="@{/admin/nhat-ky}">Nhật ký thao tác <span>›</span></a>
