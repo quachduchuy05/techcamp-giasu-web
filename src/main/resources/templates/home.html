@@ -1,34 +1,86 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
-<head><title>CoreLink Tutor - Tìm gia sư tin cậy</title></head>
+<head><title>CoreLink Tutor - Tìm gia sư phù hợp ngay quanh nhà bạn</title></head>
 <body><main>
-<section class="hero">
-  <canvas id="orb" aria-hidden="true"></canvas>
-  <div class="hero-count"><b>001</b>/003<div class="hero-dots"><i></i><i></i><i></i></div></div>
-  <h1 class="hero-title">Bước tiến mới<br>trong việc học.</h1>
-  <ul class="hero-links">
-    <li><a th:href="@{/gia-su}">Gia sư</a></li>
-    <li><a th:href="@{/tro-giup}">Trợ giúp</a></li>
-    <li><a th:href="@{/phap-ly/bao-mat}">Bảo mật</a></li>
-  </ul>
-  <a class="hero-more" href="#kham-pha">↓ Khám phá</a>
-  <div class="hero-side">
-    <h2>CoreLink Tutor.</h2>
-    <p>Gia sư được xác minh danh tính, lịch học rõ ràng và báo cáo sau mỗi buổi cho phụ huynh.</p>
-    <a class="btn" th:href="@{/gia-su}">Tìm gia sư ngay →</a>
+<section class="lp-hero">
+  <h1 class="lp-title">Tìm gia sư phù hợp<br><span>ngay quanh nhà bạn.</span></h1>
+  <p class="lp-sub">Bật radar để quét gia sư đã xác minh danh tính, chuẩn chương trình học trong bán kính vài trăm mét quanh nhà, rồi đồng hành sát sao cùng con mỗi buổi học.</p>
+  <div class="lp-actions">
+    <a class="lp-btn dark" th:href="@{/ph/quet}">Quét gia sư quanh tôi →</a>
+    <a class="lp-btn ghost" th:href="@{/dang-ky(role='TUTOR')}">Đăng ký làm gia sư</a>
+  </div>
+
+  <div class="lp-stage">
+  <div class="lp-radar" aria-hidden="true">
+    <div class="disc"><i class="sweep"></i></div>
+    <span class="wave"></span><span class="wave w2"></span>
+    <span class="ring r1"></span><span class="ring r2"></span>
+    <span class="ring-label l1">1 km</span><span class="ring-label l2">2 km</span>
+    <div class="bubble" th:each="b, i : ${bubbles}" th:classappend="'p' + ${i.count} + ' c' + ${i.count}" th:text="${b}"></div>
+    <div class="mascot">
+      <img th:src="@{/css/mascot-base.png}" alt="" width="509" height="537">
+      <img class="arm" th:src="@{/css/mascot-arm.png}" alt="" width="509" height="537">
+      <img class="blink" th:src="@{/css/mascot-blink.png}" alt="" width="509" height="537">
+    </div>
+    <div class="say">Chào bạn! Cần tìm gia sư thì nhắn Linko nhé!</div>
+  </div>
+  </div>
+  <p class="lp-status"><i></i><span th:if="${verified > 0}">Đang quét bán kính 2 km · <b th:text="${verified} + ' gia sư đã xác minh'"></b> quanh bạn</span>
+    <span th:unless="${verified > 0}">Đang quét bán kính 2 km · gia sư đã xác minh quanh bạn</span></p>
+</section>
+
+<section class="lp-section" id="linko">
+  <p class="lp-kicker">Trợ lý Linko</p>
+  <h2>Linko giúp phụ huynh chọn nhanh, gia sư nhận lớp đúng.</h2>
+  <div class="lp-cards">
+    <div class="lp-card"><i>✨</i><h3>Gợi ý kèm lý do</h3>
+      <p>Linko xếp gia sư theo môn, cấp học, khu vực, ngân sách và thế mạnh, rồi nói rõ vì sao gợi ý người đó.</p></div>
+    <div class="lp-card"><i>📡</i><h3>Báo lớp mới gần bạn</h3>
+      <p>Gia sư nhận thông báo khi có lớp đúng môn, đúng cấp, trong 2 km và khớp giờ rảnh của mình.</p></div>
+    <div class="lp-card"><i>📝</i><h3>Soạn báo cáo trong 30 giây</h3>
+      <p>Gia sư chỉ cần tích vài từ khóa, Linko viết thành báo cáo buổi học gọn gàng để gửi phụ huynh.</p></div>
   </div>
 </section>
-<section class="section" id="kham-pha">
-  <h2>Một nơi cho phụ huynh và gia sư.</h2>
-  <div class="features">
-    <div class="feature"><small>001 · PHỤ HUYNH</small><h3>Chọn đúng người dạy</h3>
-      <p>Đăng yêu cầu, lọc theo môn, cấp, khu vực, học phí. Học thử rồi theo dõi từng buổi.</p></div>
-    <div class="feature"><small>002 · GIA SƯ</small><h3>Tìm lớp gần bạn</h3>
-      <p>Tạo hồ sơ, xem lớp trên bản đồ, quản lý lịch dạy, thu nhập và phiếu thu.</p></div>
-    <div class="feature"><small>003 · AN TOÀN</small><h3>Yên tâm mỗi buổi</h3>
-      <p>Xác minh CCCD, điểm danh GPS, trò chuyện trong web mà không lộ số điện thoại.</p></div>
-  </div>
-  <p style="margin-top:48px"><a class="btn" th:href="@{/dang-ky}">Đăng ký miễn phí</a></p>
+
+<section class="lp-section tint" id="quy-trinh">
+  <p class="lp-kicker">Quy trình</p>
+  <h2>Từ lúc cần gia sư đến buổi học đầu tiên.</h2>
+  <ol class="lp-steps">
+    <li><b>1</b><h3>Tạo hồ sơ</h3><p>Phụ huynh khai thông tin của con và đồng ý xử lý dữ liệu. Gia sư nộp hồ sơ, CCCD và bằng cấp.</p></li>
+    <li><b>2</b><h3>Quét hoặc đăng yêu cầu</h3><p>Quét radar quanh nhà, hoặc đăng yêu cầu học theo lộ trình hay học ngay để gia sư đến với bạn.</p></li>
+    <li><b>3</b><h3>Học thử 60 phút</h3><p>Hai bên chốt giờ học thử, xem hợp rồi mới học dài hạn.</p></li>
+    <li><b>4</b><h3>Theo dõi từng buổi</h3><p>Gia sư điểm danh bằng GPS và gửi báo cáo. Phụ huynh xem, xác nhận và đánh giá.</p></li>
+  </ol>
 </section>
-<script th:src="@{/js/hero.js}" defer></script>
+
+<section class="lp-section" id="cam-ket">
+  <p class="lp-kicker">Cam kết</p>
+  <h2>An toàn cho con là điều kiện đầu tiên.</h2>
+  <div class="lp-cards four">
+    <div class="lp-card"><i>🪪</i><h3>Gia sư được kiểm duyệt</h3><p>Đối chiếu CCCD, duyệt bằng cấp, phỏng vấn và ký hợp đồng tại văn phòng trước khi nhận lớp.</p></div>
+    <div class="lp-card"><i>📍</i><h3>Điểm danh GPS</h3><p>Chỉ điểm danh được khi gia sư đến đúng nơi học. Giờ vào và ra được lưu lại để đối chiếu.</p></div>
+    <div class="lp-card"><i>🔒</i><h3>Bảo vệ dữ liệu của con</h3><p>Ảnh giấy tờ chỉ người duyệt hồ sơ xem được. Địa chỉ nhà chỉ lộ sau khi hai bên chốt lớp.</p></div>
+    <div class="lp-card"><i>📚</i><h3>Không dạy thêm sai quy định</h3><p>Gia sư cam kết không dạy thêm thu tiền học sinh chính khóa của mình theo Thông tư 29/2024 và 19/2026.</p></div>
+  </div>
+</section>
+
+<section class="lp-section tint" id="hoi-dap">
+  <p class="lp-kicker">Hỏi đáp</p>
+  <h2>Những câu phụ huynh hay hỏi.</h2>
+  <div class="lp-faq">
+    <details><summary>Huy hiệu "Đã xác minh" nghĩa là gì?</summary><p>Quản trị viên đã đối chiếu CCCD của gia sư với ảnh chân dung. Thêm chữ "Ký HĐ" nghĩa là gia sư đã ký hợp đồng tại văn phòng.</p></details>
+    <details><summary>Địa chỉ nhà tôi có bị lộ không?</summary><p>Gia sư chỉ thấy khu vực hoặc tòa nhà và khoảng cách gần đúng. Địa chỉ chi tiết chỉ hiện sau khi bạn chọn gia sư và hai bên chốt lịch.</p></details>
+    <details><summary>Học thử có mất phí không?</summary><p>Buổi học thử kéo dài 60 phút và có phí theo mức học phí của gia sư. Bạn xem hợp rồi mới học dài hạn.</p></details>
+    <details><summary>Có lo gia sư không đến đúng giờ?</summary><p>Gia sư phải điểm danh GPS tại nơi học. Nếu có vấn đề, bạn gửi khiếu nại kèm dữ liệu điểm danh để trung tâm xử lý và hỗ trợ đổi gia sư.</p></details>
+    <details><summary>Tôi muốn xóa dữ liệu của con thì sao?</summary><p>Vào mục Hỗ trợ, chọn loại "Xóa tài khoản". Nhân viên sẽ gọi xác minh chủ tài khoản rồi xóa dữ liệu cá nhân.</p></details>
+  </div>
+</section>
+
+<section class="lp-cta">
+  <h2>Sẵn sàng tìm người đồng hành cho con?</h2>
+  <div class="lp-actions">
+    <a class="lp-btn white" th:href="@{/dang-ky}">Đăng ký miễn phí</a>
+    <a class="lp-btn outline" th:href="@{/gia-su}">Xem gia sư</a>
+  </div>
+</section>
 </main></body></html>

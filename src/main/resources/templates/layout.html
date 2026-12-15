@@ -7,6 +7,7 @@
   <title th:replace="${title}">CoreLink</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <link rel="manifest" th:href="@{/manifest.webmanifest}">
+  <link rel="icon" type="image/png" th:href="@{/css/favicon.png}">
   <link rel="apple-touch-icon" th:href="@{/css/icon-192.png}">
   <meta name="theme-color" content="#4f7cf3">
   <meta name="_csrf" th:if="${me != null}" th:content="${_csrf?.token}">
@@ -14,20 +15,22 @@
 <body th:with="tutor=${me != null and me.role.name() == 'TUTOR'}, admin=${me != null and me.role.name() == 'ADMIN'}, parent=${me != null and me.role.name() == 'PARENT'}"
       th:classappend="${landing == true} ? 'landing' : ('tutor-app' + (${admin} ? ' admin-app' : '') + (${me != null} ? ' glass' : '') + (${parent} ? ' parent-app' : '') + (${me == null} ? ' no-tabs' : ''))">
 <header class="noprint" th:if="${landing == true}">
-  <div class="bar">
-    <a class="logo" th:href="@{/}"><img th:src="@{/css/linko.svg}" alt="" width="40" height="40">CoreLink<i>.</i></a>
-    <nav th:if="${me == null}">
-      <a th:href="@{/gia-su}">Tìm gia sư</a>
-      <a th:href="@{/tro-giup}">Trợ giúp</a>
-      <a th:href="@{/login}">Đăng nhập</a>
-      <a class="cta" th:href="@{/dang-ky}">Đăng ký ngay</a>
-    </nav>
-  </div>
+<div class="bar">
+<a class="logo" th:href="@{/}"><img th:src="@{/css/logo.png}" alt="" width="48" height="48"><span>CoreLink<small>Tutor</small></span></a>
+<nav class="topnav" aria-label="Menu chính">
+<a th:href="@{/ph/quet}">Tìm gia sư</a>
+<a href="#linko">Trợ lý Linko</a>
+<a href="#quy-trinh">Quy trình</a>
+<a href="#cam-ket">Cam kết</a>
+<a href="#hoi-dap">Hỏi đáp</a>
+</nav>
+<a class="login" th:href="@{/login}">Đăng nhập</a>
+</div>
 </header>
 <header class="app-bar noprint" th:if="${parent}">
   <div class="bar">
     <a class="back" th:if="${path != '/ph' and path != '/gia-su'}" th:href="@{/ph}" aria-label="Quay lại">←</a>
-    <a class="brand" th:href="@{/}"><img th:src="@{/css/mascot.svg}" alt="" width="42" height="42"><span><b>CoreLink</b><small>Phụ huynh</small></span></a>
+    <a class="brand" th:href="@{/}"><img th:src="@{/css/logo.png}" alt="" width="42" height="42"><span><b>CoreLink</b><small>Phụ huynh</small></span></a>
     <a class="bell" th:href="@{/thong-bao}" aria-label="Thông báo">🔔<i th:if="${newNotes > 0}"></i></a>
   </div>
 </header>
@@ -37,10 +40,10 @@
   </div>
   <div class="bar" th:if="${path == '/dang-ky'}">
     <a class="back" th:href="@{/}" aria-label="Quay lại">←</a><span class="title-center">Tạo tài khoản</span>
-    <img th:src="@{/css/mascot.svg}" alt="" width="36" height="36">
+    <img th:src="@{/css/logo.png}" alt="" width="36" height="36">
   </div>
   <div class="bar" th:if="${path != '/login' and path != '/quen-mat-khau' and path != '/dang-ky'}">
-    <a class="brand" th:href="@{/}"><img th:src="@{/css/mascot.svg}" alt="" width="42" height="42"><span><b>CoreLink</b><small>Tutor</small></span></a>
+    <a class="brand" th:href="@{/}"><img th:src="@{/css/logo.png}" alt="" width="42" height="42"><span><b>CoreLink</b><small>Tutor</small></span></a>
     <a class="btn login-pill" th:href="@{/login}">Đăng nhập</a>
   </div>
 </header>
@@ -54,7 +57,7 @@
 <header class="app-bar noprint" th:if="${admin}">
   <div class="bar">
     <a class="back" th:if="${back}" th:href="@{${back}}" aria-label="Quay lại">←</a>
-    <a class="brand" th:unless="${heading}" th:href="@{/admin}"><img th:src="@{/css/mascot.svg}" alt="" width="42" height="42"><span><b>CoreLink</b><small>Admin</small></span></a>
+    <a class="brand" th:unless="${heading}" th:href="@{/admin}"><img th:src="@{/css/logo.png}" alt="" width="42" height="42"><span><b>CoreLink</b><small>Admin</small></span></a>
     <span class="app-title" th:if="${heading}" th:text="${heading}"></span>
     <span class="place" th:unless="${heading}" th:text="'🗓 Tháng ' + ${#temporals.format(#temporals.createNow(), 'MM/yyyy')}"></span>
     <a class="bell" th:if="${me.adminRole.name() != 'REVIEWER'}" th:href="@{/admin/nguoi-dung}" aria-label="Tìm người dùng">🔍</a>
@@ -70,7 +73,7 @@
 <header class="app-bar noprint" th:if="${tutor}">
   <div class="bar">
     <a class="back" th:if="${back}" th:href="@{${back}}" aria-label="Quay lại">←</a>
-    <a class="brand" th:unless="${heading}" th:href="@{/gs}"><img th:src="@{/css/mascot.svg}" alt="" width="42" height="42"><span><b>CoreLink</b><small>Tutor</small></span></a>
+    <a class="brand" th:unless="${heading}" th:href="@{/gs}"><img th:src="@{/css/logo.png}" alt="" width="42" height="42"><span><b>CoreLink</b><small>Tutor</small></span></a>
     <span class="app-title" th:if="${heading}" th:text="${heading}"></span>
     <a class="place" th:if="${hideTabs != true and (path == '/gs' or path == '/gs/lich-day' or path == '/gs/tim-lop')}" th:href="@{/gs/ho-so}">📍 <span th:text="${t != null and t.area != null and t.area != '' ? t.area : 'Chọn khu vực'}"></span></a>
     <a class="bell" th:href="@{/thong-bao}" aria-label="Thông báo">🔔<i th:if="${newNotes > 0}"></i></a>
