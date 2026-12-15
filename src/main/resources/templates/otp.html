@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Xác thực 2 lớp - CoreLink</title></head>
+<body><main>
+<form class="card narrow" th:action="@{/xac-thuc}" method="post">
+  <h1>Nhập mã xác thực</h1>
+  <p class="muted">Mở ứng dụng xác thực trên điện thoại và nhập mã 6 số của CoreLink.</p>
+  <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" required autofocus>
+  <button class="wide">Xác nhận</button>
+</form>
+<form th:action="@{/logout}" method="post"><button class="link">Đăng xuất</button></form>
+</main></body></html>

@@ -85,6 +85,12 @@ public interface Repos {
     interface AuditLogs extends JpaRepository<AuditLog, Long> {
         List<AuditLog> findTop200ByOrderByCreatedAtDesc();
     }
+        interface Questions extends JpaRepository<Question, Long> {
+        List<Question> findBySubjectOrderById(String subject);
+    }
+    interface TestResults extends JpaRepository<TestResult, Long> {
+        List<TestResult> findByTutorOrderByCreatedAtDesc(TutorProfile t);
+    }
     interface Violations extends JpaRepository<Violation, Long> {
         List<Violation> findByAccountOrderByCreatedAtDesc(Account a);
     }

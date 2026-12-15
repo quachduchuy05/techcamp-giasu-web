@@ -34,6 +34,8 @@ import techcamp.giasu.repo.Repos.Accounts;
 @Configuration
 public class SecurityConfig implements WebMvcConfigurer {
     private final Accounts accounts;
+    /** Đã đúng mật khẩu nhưng chưa nhập mã 6 số. */
+    public static final String OTP_PENDING = "otp.pending";
 
     public SecurityConfig(Accounts accounts) { this.accounts = accounts; }
 
@@ -63,7 +65,7 @@ public class SecurityConfig implements WebMvcConfigurer {
                         .requestMatchers("/gs/**").hasRole("TUTOR")
                         // Theo ma trận phân quyền: chỉ super admin được quản trị hệ thống và áp chế tài
                         .requestMatchers("/admin/quan-tri-vien/**", "/admin/nhat-ky/**", "/admin/cau-hinh/**", "/admin/thong-bao/**",
-                                "/admin/nguoi-dung/xuat-csv", "/admin/nguoi-dung/*/khoa", "/admin/nguoi-dung/*/che-tai",
+                                "/admin/nguoi-dung/xuat-csv", "/admin/bao-cao/**", "/admin/cau-hoi/**", "/admin/nguoi-dung/*/khoa", "/admin/nguoi-dung/*/che-tai",
                                 "/admin/nguoi-dung/*/hang").hasAuthority("ADM_SUPER")
                         .requestMatchers(HttpMethod.POST, "/admin/danh-muc/**").hasAuthority("ADM_SUPER")
                         .requestMatchers("/admin/danh-muc/**").hasAnyAuthority("ADM_SUPER", "ADM_SUPPORT")
@@ -77,6 +79,8 @@ public class SecurityConfig implements WebMvcConfigurer {
                             guard.succeeded(req.getParameter("username"), req.getRemoteAddr());
                             boolean isAdmin = auth.getAuthorities().stream().anyMatch(x -> "ROLE_ADMIN".equals(x.getAuthority()));
                             req.getSession().setMaxInactiveInterval(isAdmin ? 30 * 60 : 14 * 24 * 3600);
+                            if (isAdmin && accounts.findByUsername(auth.getName()).map(a -> a.getTotpSecret() != null).orElse(false))
+                                req.getSession().setAttribute(OTP_PENDING, true);
                             success.onAuthenticationSuccess(req, res, auth);
                         })
                         .failureHandler((req, res, ex) -> {
@@ -119,7 +123,15 @@ public class SecurityConfig implements WebMvcConfigurer {
                 var auth = SecurityContextHolder.getContext().getAuthentication();
                 if (auth == null || !(auth.getPrincipal() instanceof UserDetails)) return true;
                 Account a = accounts.findByUsername(auth.getName()).orElse(null);
-                if (a != null && !a.isLocked() && auth.getAuthorities().containsAll(authorities(a))) return true;
+                if (a != null && !a.isLocked() && auth.getAuthorities().containsAll(authorities(a))) {
+                    String path = req.getRequestURI().substring(req.getContextPath().length());
+                    var session = req.getSession(false);
+                    if (session != null && session.getAttribute(OTP_PENDING) != null && !"/xac-thuc".equals(path)) {
+                        res.sendRedirect(req.getContextPath() + "/xac-thuc");
+                        return false;
+                    }
+                    return true;
+                }
                 SecurityContextHolder.clearContext();
                 if (req.getSession(false) != null) req.getSession(false).invalidate();
                 res.sendRedirect(req.getContextPath() + "/login?locked");

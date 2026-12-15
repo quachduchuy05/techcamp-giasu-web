@@ -40,12 +40,15 @@ public class SharedController {
     private final Core core;
     private final Matching matching;
     private final techcamp.giasu.service.LessonRules rules;
+    private final techcamp.giasu.config.LoginGuard guard;
     private final PushService push;
     private final PasswordEncoder encoder;
 
     public SharedController(Matching matching, PushService push, Requests requests, Parents parents, Lessons lessons, Messages messages, Accounts accounts, Tutors tutors, Invitations invitations,
                             Tickets tickets, Notifications notifications, Certificates certificates, Core core,
-                            PasswordEncoder encoder, techcamp.giasu.service.LessonRules rules) {
+                            PasswordEncoder encoder, techcamp.giasu.service.LessonRules rules,
+                            techcamp.giasu.config.LoginGuard guard) {
+        this.guard = guard;
         this.rules = rules; this.matching = matching; this.push = push; this.requests = requests; this.parents = parents; this.lessons = lessons; this.messages = messages; this.accounts = accounts; this.tutors = tutors;
         this.invitations = invitations; this.tickets = tickets; this.notifications = notifications;
         this.certificates = certificates; this.core = core; this.encoder = encoder;
@@ -391,7 +394,61 @@ public class SharedController {
     }
 
     @GetMapping("/tai-khoan")
-    String account() { return "account"; }
+    String account(Principal principal, jakarta.servlet.http.HttpSession session, Model model) {
+        Account me = core.me(principal);
+        if (me.getRole() == Role.ADMIN && me.getTotpSecret() == null) {
+            String secret = (String) session.getAttribute("otp.setup");
+            if (secret == null) session.setAttribute("otp.setup", secret = techcamp.giasu.service.Totp.newSecret());
+            model.addAttribute("secret", secret);
+        }
+        return "account";
+    }
+
+    /** Mã QR để thêm vào ứng dụng xác thực. */
+    @GetMapping("/tai-khoan/2-lop/qr")
+    ResponseEntity<byte[]> totpQr(Principal principal, jakarta.servlet.http.HttpSession session) throws Exception {
+        String secret = (String) session.getAttribute("otp.setup");
+        Core.require(secret != null, "Hãy mở trang tài khoản trước.");
+        var out = new java.io.ByteArrayOutputStream();
+        com.google.zxing.client.j2se.MatrixToImageWriter.writeToStream(new com.google.zxing.qrcode.QRCodeWriter().encode(
+                "otpauth://totp/CoreLink:" + core.me(principal).getUsername() + "?secret=" + secret + "&issuer=CoreLink",
+                com.google.zxing.BarcodeFormat.QR_CODE, 240, 240), "PNG", out);
+        return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG).header("Cache-Control", "no-store").body(out.toByteArray());
+    }
+
+    @PostMapping("/tai-khoan/2-lop")
+    String totp(Principal principal, @RequestParam String code, @RequestParam boolean enable,
+                jakarta.servlet.http.HttpSession session, RedirectAttributes ra) {
+        Account me = core.me(principal);
+        Core.own(me.getRole() == Role.ADMIN);
+        String secret = enable ? (String) session.getAttribute("otp.setup") : me.getTotpSecret();
+        Core.require(techcamp.giasu.service.Totp.matches(secret, code), "Mã không đúng, hãy kiểm tra giờ trên điện thoại.");
+        me.setTotpSecret(enable ? secret : null);
+        session.removeAttribute("otp.setup");
+        ra.addFlashAttribute("ok", enable ? "Đã bật xác thực 2 lớp." : "Đã tắt xác thực 2 lớp.");
+        return "redirect:/tai-khoan";
+    }
+
+    @GetMapping("/xac-thuc")
+    String otpForm() { return "otp"; }
+
+    @PostMapping("/xac-thuc")
+    String otp(Principal principal, @RequestParam String code, jakarta.servlet.http.HttpServletRequest req, RedirectAttributes ra) {
+        Account me = core.me(principal);
+        String key = "otp:" + me.getUsername();
+        if (guard.blocked(key, req.getRemoteAddr())) {
+            req.getSession().invalidate();
+            return "redirect:/login?wait";
+        }
+        if (!techcamp.giasu.service.Totp.matches(me.getTotpSecret(), code)) {
+            guard.failed(key, req.getRemoteAddr());
+            ra.addFlashAttribute("error", "Mã không đúng.");
+            return "redirect:/xac-thuc";
+        }
+        guard.succeeded(key, req.getRemoteAddr());
+        req.getSession().removeAttribute(techcamp.giasu.config.SecurityConfig.OTP_PENDING);
+        return "redirect:/admin";
+    }
 
     @PostMapping("/tai-khoan/mat-khau")
     String password(Principal principal, @RequestParam String current, @RequestParam String next, RedirectAttributes ra) {

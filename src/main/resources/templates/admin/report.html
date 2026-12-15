@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Báo cáo vận hành - CoreLink</title></head>
+<body><main>
+<h1>Báo cáo vận hành</h1>
+<p class="muted" th:text="'Lập lúc ' + ${#temporals.format(#temporals.createNow(), 'dd/MM/yyyy HH:mm')}"></p>
+<button type="button" class="wide noprint" onclick="window.print()">🖨 In / lưu PDF</button>
+<div class="card table" th:each="s : ${sheets}"><h2 th:text="${s.key}"></h2>
+  <table><tr th:each="row, i : ${s.value}"><td th:each="cell : ${row}" th:text="${cell}" th:style="${i.index == 0} ? 'font-weight:700'"></td></tr></table></div>
+</main></body></html>

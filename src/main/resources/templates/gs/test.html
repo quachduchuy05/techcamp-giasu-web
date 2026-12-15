@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Kiểm tra đầu vào - CoreLink Tutor</title></head>
+<body><main>
+<div class="card" th:if="${subject == ''}">
+  <p>Chọn môn để làm bài. Kết quả được gửi kèm hồ sơ cho người duyệt.</p>
+  <p class="muted" th:if="${#lists.isEmpty(subjects)}">Chưa có bài kiểm tra cho môn bạn dạy.</p>
+  <a class="btn wide outline" th:each="s : ${subjects}" th:href="@{/gs/kiem-tra(subject=${s})}" th:text="'Làm bài môn ' + ${s}"></a>
+</div>
+<form th:if="${subject != ''}" th:action="@{/gs/kiem-tra}" method="post">
+  <input type="hidden" name="subject" th:value="${subject}">
+  <div class="card" th:each="q, n : ${questions}">
+    <b th:text="'Câu ' + ${n.count} + ': ' + ${q.content}"></b>
+    <label style="display:flex;gap:10px;font-weight:400" th:each="o, i : ${q.options}"><input type="radio" th:name="'q' + ${q.id}" th:value="${i.count}" required> <span th:text="${o}"></span></label>
+  </div>
+  <button class="wide">Nộp bài</button>
+</form>
+<div class="card" th:if="${subject == '' and !#lists.isEmpty(results)}"><h2>Kết quả đã làm</h2>
+  <p th:each="k : ${results}" th:text="${k.subject} + ': ' + ${k.correct} + '/' + ${k.total} + ' · ' + ${#temporals.format(k.createdAt, 'dd/MM/yyyy')}"></p></div>
+</main></body></html>
