@@ -19,4 +19,9 @@ public class Account {
     private String lockReason;
     private int warnings;
     private LocalDateTime createdAt = LocalDateTime.now();
+    /** Tạm khóa đến thời điểm này; null khi khóa không thời hạn. */
+    private LocalDateTime lockedUntil;
+
+    /** Tạm khóa hết hạn thì tự mở, không cần ai thao tác. */
+    public boolean isLocked() { return locked && (lockedUntil == null || lockedUntil.isAfter(LocalDateTime.now())); }
 }

@@ -17,6 +17,10 @@ public final class Types {
         NONE("Chưa gửi"), PENDING("Chờ duyệt"), APPROVED("Đã duyệt"), REJECTED("Bị từ chối");
         private final String label; Approval(String l) { label = l; } public String getLabel() { return label; }
     }
+    public enum ViolationLevel implements Labeled {
+        WARNING("Cảnh cáo"), DEMOTE("Hạ hạng"), TEMP_LOCK("Tạm khóa"), PERMANENT_LOCK("Khóa vĩnh viễn");
+        private final String label; ViolationLevel(String l) { label = l; } public String getLabel() { return label; }
+    }
     public enum TutorRank implements Labeled {
         STANDARD("Tiêu chuẩn"), GOOD("Giỏi"), EXCELLENT("Xuất sắc");
         private final String label; TutorRank(String l) { label = l; } public String getLabel() { return label; }

@@ -92,6 +92,11 @@ public class Core {
         catch (NumberFormatException e) { return fallback; }
     }
 
+    public double decimal(String code, double fallback) {
+        try { return Double.parseDouble(setting(code, "").strip()); }
+        catch (NumberFormatException e) { return fallback; }
+    }
+
     public java.util.List<String> names(CatalogType type) {
         return catalog.findByTypeOrderById(type).stream().filter(CatalogItem::isShown).map(CatalogItem::getName).toList();
     }

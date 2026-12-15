@@ -42,16 +42,17 @@ public class AdminController {
     private final Reviews reviews;
     private final AuditLogs audits;
     private final Catalog catalog;
+    private final Violations violations;
     private final Settings settings;
     private final Core core;
     private final Matching matching;
     private final PasswordEncoder encoder;
 
-    public AdminController(PushDevices devices, Accounts accounts, Parents parents, Tutors tutors, Certificates certificates, Requests requests,
+    public AdminController(Violations violations, PushDevices devices, Accounts accounts, Parents parents, Tutors tutors, Certificates certificates, Requests requests,
                            Invitations invitations, Lessons lessons, Tickets tickets, Messages messages, Reviews reviews,
                            AuditLogs audits, Catalog catalog, Settings settings, Core core, Matching matching,
                            PasswordEncoder encoder) {
-        this.devices = devices; this.accounts = accounts; this.parents = parents; this.tutors = tutors; this.certificates = certificates;
+        this.violations = violations; this.devices = devices; this.accounts = accounts; this.parents = parents; this.tutors = tutors; this.certificates = certificates;
         this.requests = requests; this.invitations = invitations; this.lessons = lessons; this.tickets = tickets;
         this.messages = messages; this.reviews = reviews; this.audits = audits; this.catalog = catalog;
         this.settings = settings; this.core = core; this.matching = matching; this.encoder = encoder;
@@ -115,7 +116,7 @@ public class AdminController {
 
     // ----- Người dùng -----
 
-    public record UserRow(Account u, String area, TutorProfile tutor, long classes, double rating) {}
+    public record UserRow(Account u, String area, TutorProfile tutor, long classes, double rating, long done, TutorRank suggested) {}
 
     @GetMapping("/nguoi-dung")
     String users(@RequestParam(defaultValue = "") String area, @RequestParam(defaultValue = "PARENT") Role role, @RequestParam(defaultValue = "") String q,
@@ -139,13 +140,23 @@ public class AdminController {
 
     private UserRow row(Account a, List<Lesson> all) {
         TutorProfile t = a.getRole() == Role.TUTOR ? tutors.findByAccount(a).orElse(null) : null;
-        if (t == null) return new UserRow(a, parents.findByAccount(a).map(ParentProfile::getArea).orElse(null), null, 0, 0);
+        if (t == null) return new UserRow(a, parents.findByAccount(a).map(ParentProfile::getArea).orElse(null), null, 0, 0, 0, null);
         // Số lớp đang dạy = số học sinh còn buổi sắp tới hoặc đang học
         long classes = all.stream().filter(l -> l.getTutor().getId().equals(t.getId())
                         && (l.getStatus() == LessonStatus.UPCOMING || l.getStatus() == LessonStatus.ONGOING))
                 .map(l -> (l.getParent() == null ? "" : l.getParent().getId()) + ":" + l.getStudentName()).distinct().count();
         double rating = reviews.findByTutorAndHiddenFalseOrderByCreatedAtDesc(t).stream().mapToInt(Review::getStars).average().orElse(0);
-        return new UserRow(a, t.getArea(), t, classes, rating);
+        long done = all.stream().filter(l -> l.getTutor().getId().equals(t.getId()) && l.getStatus() == LessonStatus.DONE).count();
+        return new UserRow(a, t.getArea(), t, classes, rating, done, suggestedRank(t, done, rating));
+    }
+
+    /** Giỏi: đã xác minh CCCD, đủ số buổi và điểm. Xuất sắc: thêm hợp đồng đã ký, ngưỡng cao hơn. */
+    private TutorRank suggestedRank(TutorProfile t, long done, double rating) {
+        if (!t.isVerified()) return TutorRank.STANDARD;
+        if (t.getContractSignedAt() != null && done >= core.number("RANK_EXCELLENT_LESSONS", 50)
+                && rating >= core.decimal("RANK_EXCELLENT_RATING", 4.5)) return TutorRank.EXCELLENT;
+        if (done >= core.number("RANK_GOOD_LESSONS", 20) && rating >= core.decimal("RANK_GOOD_RATING", 4.0)) return TutorRank.GOOD;
+        return TutorRank.STANDARD;
     }
 
     private Account user(Long id) {
@@ -156,12 +167,14 @@ public class AdminController {
     String userDetail(@PathVariable Long id, Model model, Principal principal) {
         Account u = user(id);
         model.addAttribute("u", u);
-        model.addAttribute("parent", parents.findByAccount(u).orElse(null));
+        model.addAttribute("studentProfile", parents.findByAccount(u).orElse(null));
         TutorProfile t = tutors.findByAccount(u).orElse(null);
-        model.addAttribute("tutor", t);
+        model.addAttribute("tutorProfile", t);
         model.addAttribute("lessons", t != null ? lessons.findByTutorOrderByStartAtDesc(t) : lessons.findByParentOrderByStartAtDesc(u));
         model.addAttribute("ranks", TutorRank.values());
         model.addAttribute("requests", requests.findByParentOrderByCreatedAtDesc(u));
+        model.addAttribute("violations", violations.findByAccountOrderByCreatedAtDesc(u));
+        model.addAttribute("row", row(u, lessons.findAll()));
         core.audit(principal, "Xem hồ sơ người dùng #" + id);
         return "admin/user";
     }
@@ -171,7 +184,9 @@ public class AdminController {
         Account u = user(id);
         Core.require(!locked || !reason.isBlank(), "Vui lòng ghi lý do khóa.");
         u.setLocked(locked);
+        u.setLockedUntil(null);
         u.setLockReason(locked ? Core.text(reason, 250) : null);
+        if (locked) record(u, ViolationLevel.PERMANENT_LOCK, reason, null, principal);
         core.audit(principal, (locked ? "Khóa" : "Mở khóa") + " tài khoản #" + id + " " + reason);
         return "redirect:/admin/nguoi-dung/" + id;
     }
@@ -190,14 +205,45 @@ public class AdminController {
         return "redirect:/admin/nguoi-dung/" + id;
     }
 
-    @PostMapping("/nguoi-dung/{id}/canh-cao")
-    String warn(@PathVariable Long id, @RequestParam String reason, Principal principal) {
+    /** Chế tài theo cấp độ: cảnh cáo, hạ hạng, tạm khóa, khóa vĩnh viễn. */
+    @PostMapping("/nguoi-dung/{id}/che-tai")
+    String sanction(@PathVariable Long id, @RequestParam ViolationLevel level, @RequestParam String reason,
+                    @RequestParam(defaultValue = "7") int days, Principal principal) {
         Account u = user(id);
         Core.require(!reason.isBlank(), "Vui lòng ghi lý do.");
-        u.setWarnings(u.getWarnings() + 1);
-        core.notify(u, "Cảnh cáo vi phạm: " + reason, "/ho-tro");
-        core.audit(principal, "Cảnh cáo tài khoản #" + id + ": " + reason);
+        LocalDateTime until = null;
+        String message = "Cảnh cáo vi phạm: " + reason;
+        switch (level) {
+            case WARNING -> u.setWarnings(u.getWarnings() + 1);
+            case DEMOTE -> {
+                TutorProfile t = tutors.findByAccount(u).orElse(null);
+                Core.require(t != null && t.getTutorRank() != TutorRank.STANDARD, "Chỉ hạ được hạng của gia sư đang trên hạng Tiêu chuẩn.");
+                t.setTutorRank(TutorRank.values()[t.getTutorRank().ordinal() - 1]);
+                message = "Bạn bị hạ xuống hạng " + t.getTutorRank().getLabel() + ": " + reason;
+            }
+            case TEMP_LOCK -> {
+                Core.require(days >= 1 && days <= 365, "Số ngày tạm khóa từ 1 đến 365.");
+                Core.require(!u.isLocked(), "Tài khoản đang bị khóa.");
+                until = LocalDateTime.now().plusDays(days);
+                u.setLocked(true); u.setLockedUntil(until); u.setLockReason(Core.text(reason, 250));
+                message = "Tài khoản bị tạm khóa " + days + " ngày: " + reason;
+            }
+            case PERMANENT_LOCK -> {
+                u.setLocked(true); u.setLockedUntil(null); u.setLockReason(Core.text(reason, 250));
+                message = "Tài khoản bị khóa: " + reason;
+            }
+        }
+        record(u, level, reason, until, principal);
+        core.notify(u, message, "/ho-tro");
+        core.audit(principal, level.getLabel() + " tài khoản #" + id + ": " + reason);
         return "redirect:/admin/nguoi-dung/" + id;
+    }
+
+    private void record(Account u, ViolationLevel level, String reason, LocalDateTime until, Principal principal) {
+        Violation v = new Violation();
+        v.setAccount(u); v.setLevel(level); v.setReason(Core.text(reason, 500)); v.setLockedUntil(until);
+        v.setAdmin(core.me(principal));
+        violations.save(v);
     }
 
     @PostMapping("/nguoi-dung/{id}/hang")
@@ -210,10 +256,12 @@ public class AdminController {
 
     /** Xóa dữ liệu cá nhân nhưng giữ bản ghi buổi học (ẩn danh). */
     @PostMapping("/nguoi-dung/{id}/an-danh")
-    String anonymize(@PathVariable Long id, Principal principal, RedirectAttributes ra) {
+    String anonymize(@PathVariable Long id, @RequestParam(defaultValue = "false") boolean verified,
+                     @RequestParam(defaultValue = "") String note, Principal principal, RedirectAttributes ra) {
         Account u = user(id);
+        Core.require(verified && !note.isBlank(), "Hãy gọi xác minh đúng chủ tài khoản, đánh dấu và ghi cách xác minh trước khi xóa.");
         devices.findByAccount(u).forEach(devices::delete);
-        u.setFullName("Người dùng đã xóa"); u.setUsername("deleted-" + u.getId()); u.setLocked(true);
+        u.setFullName("Người dùng đã xóa"); u.setUsername("deleted-" + u.getId()); u.setLocked(true); u.setLockedUntil(null);
         u.setLockReason("Đã xóa theo yêu cầu");
         parents.findByAccount(u).ifPresent(p -> {
             p.setStudentName(""); p.setAddress(""); p.setSchool(""); p.setGoal("");
@@ -229,7 +277,7 @@ public class AdminController {
             t.setBio(""); t.setAchievements(""); t.setAvatar(null); t.setIdFront(null); t.setIdBack(null); t.setPortrait(null);
             t.setLat(null); t.setLng(null); t.setProfileStatus(Approval.NONE); t.setIdentityStatus(Approval.NONE);
         });
-        core.audit(principal, "Xóa dữ liệu cá nhân tài khoản #" + id);
+        core.audit(principal, "Xóa dữ liệu cá nhân tài khoản #" + id + ", đã xác minh: " + note);
         ra.addFlashAttribute("ok", "Đã xóa dữ liệu cá nhân.");
         return "redirect:/admin/nguoi-dung/" + id;
     }
@@ -382,11 +430,14 @@ public class AdminController {
     }
 
     @GetMapping("/yeu-cau/{id}")
-    String requestDetail(@PathVariable Long id, Model model) {
+    String requestDetail(@PathVariable Long id, @RequestParam(defaultValue = "0") int within, Model model) {
         TutorRequest r = requests.findById(id).orElseThrow(Core::notFound);
         model.addAttribute("r", r);
         model.addAttribute("invites", invitations.findByRequest(r));
-        model.addAttribute("suggested", matching.suggest(r.getSubject(), r.getGrade(), r.getArea(), r.getFee()));
+        model.addAttribute("suggested", candidates(r).stream()
+                .filter(c -> within <= 0 || (c.meters() != null && c.meters() <= within)).limit(20).toList());
+        model.addAttribute("within", within);
+        model.addAttribute("located", !r.isOnline() && r.getLat() != null && r.getLng() != null);
         return "admin/request";
     }
 
@@ -446,7 +497,7 @@ public class AdminController {
 
     // ----- Quản lý lớp học -----
 
-    public record OpenClass(TutorRequest r, String school, boolean urgent, long nearby) {}
+    public record OpenClass(TutorRequest r, String school, boolean urgent, long within500, long within1000) {}
 
     public record LiveClass(Lesson l, long number, Double meters, boolean valid) {}
 
@@ -460,8 +511,7 @@ public class AdminController {
         model.addAttribute("open", open.stream().map(r -> new OpenClass(r,
                         parents.findByAccount(r.getParent()).map(ParentProfile::getSchool).orElse(null),
                         r.getType() == RequestType.INSTANT || r.getCreatedAt().isBefore(r.getType() == RequestType.INSTANT ? instantLimit : routeLimit),
-                        matching.suggest(r.getSubject(), r.getGrade(), r.getArea(), r.getFee()).stream()
-                                .filter(t -> t.isVerified() && near(t, r)).count()))
+                        count(candidates(r), 500), count(candidates(r), 1000)))
                 .sorted(Comparator.comparing((OpenClass c) -> !c.urgent())).toList());
         LessonStatus wanted = "done".equals(tab) ? LessonStatus.DONE : "next".equals(tab) ? LessonStatus.UPCOMING : LessonStatus.ONGOING;
         model.addAttribute("live", "match".equals(tab) ? List.of() : all.stream().filter(l -> l.getStatus() == wanted).map(l -> {
@@ -476,9 +526,22 @@ public class AdminController {
         return "admin/classes";
     }
 
-    private static boolean near(TutorProfile t, TutorRequest r) {
-        Double km = Matching.km(t.getLat(), t.getLng(), r.getLat(), r.getLng());
-        return km != null && km <= 2;
+    public record Candidate(TutorProfile tutor, Long meters) {}
+
+    /** Gia sư đã xác minh dạy đúng môn, gần điểm học nhất xếp trước. */
+    private List<Candidate> candidates(TutorRequest r) {
+        return tutors.findAll().stream()
+                .filter(t -> t.isListed() && t.isVerified() && Matching.contains(t.getSubjects(), r.getSubject()))
+                .map(t -> {
+                    Double km = r.isOnline() ? null : Matching.km(t.getLat(), t.getLng(), r.getLat(), r.getLng());
+                    return new Candidate(t, km == null ? null : Math.round(km * 1000));
+                })
+                .sorted(Comparator.comparing((Candidate c) -> c.meters(), Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+    }
+
+    private static long count(List<Candidate> list, int meters) {
+        return list.stream().filter(c -> c.meters() != null && c.meters() <= meters).count();
     }
 
     // ----- Khiếu nại, vi phạm, hỗ trợ -----
@@ -718,14 +781,41 @@ public class AdminController {
     @GetMapping("/cau-hinh")
     String config(Model model) {
         model.addAttribute("settings", settings.findAll(Sort.by("id")));
+        model.addAttribute("labels", SETTING_LABELS);
         return "admin/settings";
     }
 
+    private static final java.util.Map<String, String> SETTING_LABELS = java.util.Map.ofEntries(
+            java.util.Map.entry("CHECKIN_RADIUS_M", "Bán kính được điểm danh (mét)"),
+            java.util.Map.entry("REPORT_DEADLINE_HOURS", "Hạn nộp báo cáo sau buổi học (giờ)"),
+            java.util.Map.entry("REPORT_EDIT_HOURS", "Thời gian được sửa báo cáo (giờ)"),
+            java.util.Map.entry("INSTANT_WAIT_MINUTES", "Thời gian chờ ghép Học ngay (phút)"),
+            java.util.Map.entry("SEARCH_RADIUS_KM", "Bán kính quét gia sư mặc định (km)"),
+            java.util.Map.entry("RANK_GOOD_LESSONS", "Hạng Giỏi: số buổi đã dạy tối thiểu"),
+            java.util.Map.entry("RANK_GOOD_RATING", "Hạng Giỏi: điểm đánh giá tối thiểu"),
+            java.util.Map.entry("RANK_EXCELLENT_LESSONS", "Hạng Xuất sắc: số buổi đã dạy tối thiểu"),
+            java.util.Map.entry("RANK_EXCELLENT_RATING", "Hạng Xuất sắc: điểm đánh giá tối thiểu"),
+            java.util.Map.entry("LEGAL_TERMS", "Điều khoản sử dụng"),
+            java.util.Map.entry("LEGAL_PRIVACY", "Chính sách bảo mật dữ liệu"),
+            java.util.Map.entry("LEGAL_INFO", "Thông tin pháp lý"));
+
     @PostMapping("/cau-hinh/{id}")
-    String saveSetting(@PathVariable Long id, @RequestParam String content, Principal principal, RedirectAttributes ra) {
+    String saveSetting(@PathVariable Long id, @RequestParam String content,
+                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate effectiveDate,
+                       Principal principal, RedirectAttributes ra) {
         Setting s = settings.findById(id).orElseThrow(Core::notFound);
-        if (!s.getCode().startsWith("LEGAL_")) Core.require(content.strip().matches("\\d{1,4}"), "Giá trị phải là số.");
-        s.setContent(Core.text(content, 4000));
+        String value = Core.text(content.replace("\r\n", "\n"), 4000);
+        if (s.getCode().startsWith("LEGAL_")) {
+            // đổi nội dung hoặc ngày hiệu lực thì thành phiên bản mới
+            LocalDate date = effectiveDate != null ? effectiveDate : LocalDate.now();
+            if (!value.equals(s.getContent()) || (effectiveDate != null && !effectiveDate.equals(s.getEffectiveDate()))) {
+                s.setVersion(s.getVersionNumber() + 1);
+                s.setEffectiveDate(date);
+            }
+        } else if (s.getCode().endsWith("_RATING")) {
+            Core.require(value.matches("[0-4](\\.\\d)?|5(\\.0)?"), "Điểm đánh giá từ 0 đến 5.");
+        } else Core.require(value.matches("\\d{1,4}"), "Giá trị phải là số.");
+        s.setContent(value);
         s.setUpdatedAt(LocalDateTime.now());
         core.audit(principal, "Sửa cấu hình " + s.getCode());
         ra.addFlashAttribute("ok", "Đã lưu.");
@@ -761,7 +851,7 @@ public class AdminController {
                      Principal principal) {
         Account a = accounts.findById(id).filter(x -> x.getRole() == Role.ADMIN).orElseThrow(Core::notFound);
         Core.require(!a.getId().equals(core.me(principal).getId()), "Không tự đổi quyền của chính mình.");
-        a.setAdminRole(adminRole); a.setLocked(locked);
+        a.setAdminRole(adminRole); a.setLocked(locked); a.setLockedUntil(null);
         core.audit(principal, "Sửa quản trị viên " + a.getUsername() + ": " + adminRole.getLabel() + (locked ? ", khóa" : ""));
         return "redirect:/admin/quan-tri-vien";
     }
