@@ -21,6 +21,8 @@ public class TutorRequest {
     private String area;
     private String program;
     private String building;
+    /** Điểm yếu / mục tiêu chọn nhanh. */
+    @Column(length = 500) private String weakPoints;
     private String address;
     private Double lat;
     private Double lng;

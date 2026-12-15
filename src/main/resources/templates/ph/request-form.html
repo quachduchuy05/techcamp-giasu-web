@@ -25,6 +25,7 @@
     <label>Hạng gia sư</label><select name="tutorRank"><option value="">Bất kỳ</option><option th:each="x : ${ranks}" th:value="${x}" th:text="${x.label}"></option></select>
     <label>Học phí (đ/buổi)</label><input type="number" name="fee" min="0" step="10000" required>
   </th:block>
+  <label>Điểm yếu / mục tiêu (chọn tối đa 4)</label><div class="pick"><label th:each="w : ${weakOptions}"><input type="checkbox" name="weak" th:value="${w}"><span th:text="${w}"></span></label></div>
   <label>Ghi chú</label><textarea name="note" maxlength="1000"></textarea>
   <button>Gửi yêu cầu</button>
 </form>

@@ -101,6 +101,18 @@ public class Matching {
         return csv != null && List.of(csv.split(",\\s*")).contains(value);
     }
 
+        /** Vì sao gia sư này được gợi ý. */
+    public static List<String> reasons(TutorProfile t, String grade, String area, long budget) {
+        var list = new java.util.ArrayList<String>();
+        if (grade != null && !grade.isBlank() && contains(t.getGrades(), grade)) list.add("Dạy đúng cấp " + grade);
+        if (area != null && area.equals(t.getArea())) list.add("Cùng khu vực " + area);
+        if (budget > 0 && t.getFee() <= budget) list.add("Trong ngân sách");
+        if (t.isVerified()) list.add("Đã xác minh");
+        if (t.getExperienceYears() > 0) list.add(t.getExperienceYears() + " năm kinh nghiệm");
+        if (t.getStrengths() != null && !t.getStrengths().isBlank()) list.add("Thế mạnh: " + t.getStrengths());
+        return list;
+    }
+
     private static int score(TutorProfile t, String grade, String area, long budget) {
         int s = 0;
         if (contains(t.getGrades(), grade)) s += 40;

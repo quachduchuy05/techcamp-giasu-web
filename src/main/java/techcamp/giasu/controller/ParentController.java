@@ -93,6 +93,7 @@ public class ParentController {
         model.addAttribute("programs", core.names(CatalogType.PROGRAM));
         model.addAttribute("buildings", core.names(CatalogType.BUILDING));
         model.addAttribute("ranks", TutorRank.values());
+        model.addAttribute("weakOptions", Core.WEAK_POINTS);
         return "ph/request-form";
     }
 
@@ -105,7 +106,8 @@ public class ParentController {
                   @RequestParam(required = false) Double lng, @RequestParam(defaultValue = "0") long fee,
                   @RequestParam(defaultValue = "false") boolean trial, @RequestParam(defaultValue = "1") int studentCount,
                   @RequestParam(required = false) TutorRank tutorRank, @RequestParam(defaultValue = "") String note,
-                  @RequestParam(defaultValue = "") String program, @RequestParam(defaultValue = "") String building) {
+                  @RequestParam(defaultValue = "") String program, @RequestParam(defaultValue = "") String building,
+                  @RequestParam(required = false) List<String> weak) {
         requireConsent(core.parent(principal));
         Core.require(program.isEmpty() || core.names(CatalogType.PROGRAM).contains(program), "Chương trình không hợp lệ.");
         Core.require(building.isEmpty() || core.names(CatalogType.BUILDING).contains(building), "Tòa nhà không hợp lệ.");
@@ -119,9 +121,23 @@ public class ParentController {
         r.setAddress(Core.text(address, 250)); r.setLat(lat); r.setLng(lng); r.setFee(fee); r.setTrial(trial);
         r.setStudentCount(studentCount); r.setTutorRank(tutorRank); r.setNote(Core.text(note, 1000));
         r.setProgram(program.isEmpty() ? null : program); r.setBuilding(building.isEmpty() ? null : building);
+        if (weak != null) r.setWeakPoints(String.join(", ", weak.stream().filter(Core.WEAK_POINTS::contains).limit(4).toList()));
         requests.save(r);
-        if (type == RequestType.INSTANT) announce(r);
+        if (type == RequestType.INSTANT) announce(r); else suggestToNearby(r);
         return "redirect:/ph/yeu-cau/" + r.getId();
+    }
+
+        /** Lớp mới mở thì báo ngay cho gia sư đang sẵn sàng, đúng môn, đúng cấp và ở gần (trong 2 km, hoặc cùng khu vực). */
+    private void suggestToNearby(TutorRequest r) {
+        tutors.findAll().stream()
+                .filter(t -> t.isListed() && t.isAvailable() && Matching.contains(t.getSubjects(), r.getSubject())
+                        && Matching.contains(t.getGrades(), r.getGrade()))
+                .filter(t -> {
+                    Double km = r.isOnline() ? null : Matching.km(t.getLat(), t.getLng(), r.getLat(), r.getLng());
+                    return km != null ? km <= 2 : r.getArea() != null && r.getArea().equals(t.getArea());
+                })
+                .limit(20)
+                .forEach(t -> core.notify(t.getAccount(), "Lớp mới gần bạn: " + r.getSubject() + " " + r.getGrade(), "/gs/lop/" + r.getId()));
     }
 
     private static void requireConsent(ParentProfile p) {
@@ -209,7 +225,7 @@ public class ParentController {
 
     private List<TutorPin> around(Double lat, Double lng, int radius, String subject) {
         return tutors.findAll().stream()
-                .filter(t -> t.isListed() && t.isAvailable() && t.getLat() != null && t.getLng() != null)
+                .filter(t -> t.isListed() && t.isVerified() && t.isAvailable() && t.getLat() != null && t.getLng() != null)
                 .filter(t -> Matching.contains(t.getSubjects(), subject))
                 .map(t -> {
                     double tLat = blur(t.getLat()), tLng = blur(t.getLng());
@@ -255,8 +271,10 @@ public class ParentController {
         model.addAttribute("subjects", core.names(CatalogType.SUBJECT));
         model.addAttribute("subject", subject);
         model.addAttribute("budget", budget);
-        model.addAttribute("tutors", subject.isEmpty() ? List.of()
-                : matching.suggest(subject, p.getGrade(), p.getArea(), budget));
+        List<TutorProfile> found = subject.isEmpty() ? List.of() : matching.suggest(subject, p.getGrade(), p.getArea(), budget);
+        model.addAttribute("tutors", found);
+        model.addAttribute("reasons", found.stream().collect(java.util.stream.Collectors.toMap(TutorProfile::getId,
+                t -> String.join(" · ", Matching.reasons(t, p.getGrade(), p.getArea(), budget)))));
         return "ph/suggest";
     }
 

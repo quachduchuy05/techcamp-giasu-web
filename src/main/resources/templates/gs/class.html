@@ -20,6 +20,7 @@
 </div>
 <div class="card">
   <h2>Học lực &amp; Mục tiêu</h2>
+  <p th:if="${r.weakPoints != null and r.weakPoints != ''}" th:text="'🎯 ' + ${r.weakPoints}"></p>
   <ul style="margin:0;padding-left:18px">
     <li th:if="${p != null and p.goal != null and p.goal != ''}" class="pre" th:text="'Mục tiêu: ' + ${p.goal}"></li>
     <li th:if="${r.note != null and r.note != ''}" class="pre" th:text="'Ghi chú của phụ huynh: ' + ${r.note}"></li>

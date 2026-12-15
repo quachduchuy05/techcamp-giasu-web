@@ -5,13 +5,18 @@
 <h1 class="headline">Gia sư <span>đã duyệt</span></h1>
 <form method="get" th:action="@{/gia-su}">
   <div class="search"><input name="q" th:value="${q}" placeholder="Tìm tên, môn…" aria-label="Từ khóa"><button style="margin:0">Tìm</button></div>
-  <details class="card" th:open="${grade != '' or area != '' or maxFee > 0 or minYears > 0 or verified}">
+  <details class="card" th:open="${grade != '' or area != '' or maxFee > 0 or minYears > 0 or verified or program != '' or building != '' or trial}">
     <summary>☰ Bộ lọc</summary>
     <label>Cấp học</label><select name="grade"><option value="">Mọi cấp</option><option th:each="s : ${grades}" th:value="${s}" th:text="${s}" th:selected="${s == grade}"></option></select>
     <label>Khu vực</label><select name="area"><option value="">Mọi khu vực</option><option th:each="s : ${areas}" th:value="${s}" th:text="${s}" th:selected="${s == area}"></option></select>
     <label>Học phí tối đa (đ)</label><input type="number" name="maxFee" min="0" step="10000" th:value="${maxFee > 0 ? maxFee : ''}">
     <label>Kinh nghiệm từ (năm)</label><input type="number" name="minYears" min="0" th:value="${minYears > 0 ? minYears : ''}">
+    <th:block th:if="${!#lists.isEmpty(programs)}"><label>Trường / chương trình</label><select name="program"><option value="">Tất cả</option><option th:each="s : ${programs}" th:value="${s}" th:text="${s}" th:selected="${s == program}"></option></select></th:block>
+    <th:block th:if="${!#lists.isEmpty(buildings)}"><label>Tòa nhà / phân khu</label><select name="building"><option value="">Tất cả</option><option th:each="s : ${buildings}" th:value="${s}" th:text="${s}" th:selected="${s == building}"></option></select></th:block>
+    <label style="display:flex;gap:10px"><input type="checkbox" name="trial" value="true" th:checked="${trial}"> Có nhận học thử</label>
     <label style="display:flex;gap:10px"><input type="checkbox" name="verified" value="true" th:checked="${verified}"> Chỉ gia sư đã xác minh</label>
+    <input type="hidden" name="lat"><input type="hidden" name="lng">
+    <button type="button" class="ghost wide" data-geo>📍 Tính khoảng cách từ chỗ tôi</button>
     <button class="wide">Áp dụng</button>
   </details>
   <input type="hidden" name="subject" th:value="${subject}">

@@ -70,6 +70,11 @@
       top.append(el('h3', null, d.title), el('span', 'price', money(item.fee)));
       const foot = el('div', 'foot');
       foot.append(el('span', 'tag', mode === 'tutor' ? item.type : 'Đang sẵn sàng'), el('span', 'btn', d.action));
+      if (mode === 'parent') {
+        const invite = el('span', 'btn', 'Mời dạy');
+        invite.addEventListener('click', e => { e.preventDefault(); location.href = d.url + '#moi'; });
+        foot.append(invite);
+      }
       card.append(top, el('p', 'meta', d.meta), foot);
       list.append(card);
     });

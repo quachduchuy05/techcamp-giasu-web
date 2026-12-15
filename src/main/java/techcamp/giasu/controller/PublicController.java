@@ -130,7 +130,11 @@ public class PublicController {
     String tutorList(@RequestParam(defaultValue = "") String q, @RequestParam(defaultValue = "") String subject,
                      @RequestParam(defaultValue = "") String grade, @RequestParam(defaultValue = "") String area,
                      @RequestParam(defaultValue = "0") long maxFee, @RequestParam(defaultValue = "0") int minYears,
-                     @RequestParam(defaultValue = "false") boolean verified, Model model) {
+                     @RequestParam(defaultValue = "false") boolean verified,
+                     @RequestParam(defaultValue = "") String program, @RequestParam(defaultValue = "") String building,
+                     @RequestParam(defaultValue = "false") boolean trial,
+                     @RequestParam(required = false) Double lat, @RequestParam(required = false) Double lng,
+                     Principal principal, Model model) {
         String key = q.strip().toLowerCase();
         model.addAttribute("tutors", tutors.findAll().stream()
                 .filter(TutorProfile::isListed)
@@ -139,15 +143,36 @@ public class PublicController {
                 .filter(t -> maxFee <= 0 || t.getFee() <= maxFee)
                 .filter(t -> t.getExperienceYears() >= minYears)
                 .filter(t -> !verified || t.isVerified())
+                .filter(t -> Matching.contains(t.getPrograms(), program))
+                .filter(t -> building.isEmpty() || building.equals(t.getBuilding()))
+                .filter(t -> !trial || t.isTrialAccepted())
                 .filter(t -> key.isEmpty() || (t.getAccount().getFullName() + " " + t.getSubjects() + " " + t.getBio()).toLowerCase().contains(key))
                 .sorted(Comparator.comparing((TutorProfile t) -> !t.isVerified()).thenComparing(t -> -t.getExperienceYears()))
                 .toList());
         model.addAttribute("subjects", core.names(CatalogType.SUBJECT));
         model.addAttribute("grades", core.names(CatalogType.GRADE));
         model.addAttribute("areas", core.names(CatalogType.AREA));
+        model.addAttribute("programs", core.names(CatalogType.PROGRAM));
+        model.addAttribute("buildings", core.names(CatalogType.BUILDING));
+        model.addAllAttributes(Map.of("program", program, "building", building, "trial", trial));
+        model.addAttribute("distances", distances(lat, lng, principal));
         model.addAllAttributes(Map.of("q", q, "subject", subject, "grade", grade, "area", area,
                 "maxFee", maxFee, "minYears", minYears, "verified", verified));
         return "tutors";
+    }
+
+        /** Khoảng cách tới từng gia sư, tính từ vị trí gửi lên hoặc yêu cầu gần nhất của phụ huynh có gắn vị trí. */
+    private Map<Long, String> distances(Double lat, Double lng, Principal principal) {
+        if ((lat == null || lng == null) && principal != null) {
+            var last = requests.findByParentOrderByCreatedAtDesc(core.me(principal)).stream().filter(r -> r.getLat() != null).findFirst();
+            if (last.isPresent()) { lat = last.get().getLat(); lng = last.get().getLng(); }
+        }
+        var map = new java.util.HashMap<Long, String>();
+        for (TutorProfile t : tutors.findAll()) {
+            Double km = t.getLat() == null ? null : Matching.km(lat, lng, Math.round(t.getLat() * 300) / 300.0, Math.round(t.getLng() * 300) / 300.0);
+            if (km != null) map.put(t.getId(), km < 1 ? "khoảng " + Math.max(1, Math.round(km * 10)) * 100 + " m" : "khoảng " + Math.round(km * 10) / 10.0 + " km");
+        }
+        return map;
     }
 
     @GetMapping("/gia-su/{id}")
