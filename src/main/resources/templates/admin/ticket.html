@@ -9,7 +9,10 @@
   <p th:if="${x.target}">Bị báo cáo: <a th:href="@{/admin/nguoi-dung/{id}(id=${x.target.id})}" th:text="${x.target.fullName}"></a></p>
   <p th:if="${x.lesson}"><a th:href="@{/admin/buoi-hoc/{id}(id=${x.lesson.id})}">Bằng chứng buổi học (GPS, báo cáo)</a></p>
   <p class="pre" th:text="${x.content}"></p>
-  <p th:if="${x.handler}" class="muted" th:text="'Người xử lý: ' + ${x.handler.fullName}"></p>
+  <p th:text="'Người phụ trách: ' + (${x.handler != null} ? ${x.handler.fullName} : 'Chưa giao')"></p>
+  <form class="row" th:action="@{/admin/phieu/{id}/phan-cong(id=${x.id})}" method="post">
+    <select name="staffId" aria-label="Người phụ trách"><option th:each="s : ${staff}" th:value="${s.id}" th:text="${s.fullName} + ' (' + ${s.adminRole.label} + ')'" th:selected="${x.handler != null and s.id == x.handler.id}"></option></select>
+    <button class="ghost">Giao phiếu</button></form>
   <a th:if="${x.target != null and (x.type.name() == 'DISPUTE' or x.type.name() == 'VIOLATION')}" th:href="@{/admin/phieu/{id}(id=${x.id}, chat=true)}">Xem tin nhắn hai bên (được ghi nhật ký)</a>
 </div>
 <div class="card" th:if="${history != null}"><h2>Lịch sử tin nhắn</h2>

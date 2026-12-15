@@ -93,7 +93,7 @@ public class Core {
     }
 
     public java.util.List<String> names(CatalogType type) {
-        return catalog.findByTypeOrderById(type).stream().map(CatalogItem::getName).toList();
+        return catalog.findByTypeOrderById(type).stream().filter(CatalogItem::isShown).map(CatalogItem::getName).toList();
     }
 
     /** Lưu ảnh tải lên; chỉ nhận JPG/PNG (kiểm tra cả nội dung tệp). Trả về tên tệp, null nếu không gửi. */

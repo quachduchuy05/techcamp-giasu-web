@@ -84,6 +84,8 @@ public class Seeder implements CommandLineRunner {
         t.setProfileStatus(approved ? Approval.APPROVED : Approval.PENDING);
         t.setIdentityStatus(approved ? Approval.APPROVED : Approval.NONE);
         t.setAvailable(approved);
+        t.setCommittedAt(java.time.LocalDateTime.now());
+        if (approved) t.setContractSignedAt(java.time.LocalDate.now());
         tutors.save(t);
     }
 

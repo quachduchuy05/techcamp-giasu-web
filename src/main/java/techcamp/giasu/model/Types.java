@@ -50,7 +50,7 @@ public final class Types {
         private final String label; TicketStatus(String l) { label = l; } public String getLabel() { return label; }
     }
     public enum CatalogType implements Labeled {
-        SUBJECT("Môn học"), GRADE("Cấp lớp"), AREA("Khu vực");
+        SUBJECT("Môn học"), GRADE("Cấp lớp"), AREA("Khu vực"), PROGRAM("Chương trình"), BUILDING("Tòa nhà / phân khu");
         private final String label; CatalogType(String l) { label = l; } public String getLabel() { return label; }
     }
 }

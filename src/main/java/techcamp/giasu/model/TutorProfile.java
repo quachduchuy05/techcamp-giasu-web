@@ -34,6 +34,8 @@ public class TutorProfile {
     private Integer radiusKm;
     private String school;
     private java.time.LocalDateTime committedAt;
+    /** Ngày ký hợp đồng tại văn phòng, do quản trị viên ghi nhận. */
+    private java.time.LocalDate contractSignedAt;
     private Double interviewScore;
 
     public boolean isTrialAccepted() { return acceptTrial == null || acceptTrial; }
@@ -41,5 +43,6 @@ public class TutorProfile {
     @Enumerated(EnumType.STRING) private TutorRank tutorRank = TutorRank.STANDARD;
 
     public boolean isVerified() { return identityStatus == Approval.APPROVED; }
+    public String getBadge() { return contractSignedAt != null ? "Đã xác minh & Ký HĐ" : "Đã xác minh"; }
     public boolean isListed() { return profileStatus == Approval.APPROVED && !account.isLocked(); }
 }

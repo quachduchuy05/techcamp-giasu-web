@@ -10,7 +10,7 @@
       <p class="meta" style="margin-top:2px">Nhận thông báo khi có phụ huynh mời</p></div>
     <form th:action="@{/gs/san-sang}" method="post"><button class="switch" th:classappend="${t.available} ? 'on'" aria-label="Bật tắt nhận lớp"></button></form>
   </div>
-  <span class="tag ok-tag" th:if="${t.verified}" style="margin-top:10px">✔ Đã xác minh</span>
+  <span class="tag ok-tag" th:if="${t.verified}" style="margin-top:10px" th:text="'✔ ' + ${t.badge}"></span>
 </div>
 <th:block th:replace="~{push :: card}"></th:block>
 <div class="alert err" th:unless="${t.listed}">Hồ sơ: <span th:text="${t.profileStatus.label}"></span>. <a th:href="@{/gs/ho-so}">Hoàn thiện và gửi duyệt</a> để nhận lớp.</div>

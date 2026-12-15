@@ -90,6 +90,8 @@ public class ParentController {
         model.addAttribute("subjects", core.names(CatalogType.SUBJECT));
         model.addAttribute("grades", core.names(CatalogType.GRADE));
         model.addAttribute("areas", core.names(CatalogType.AREA));
+        model.addAttribute("programs", core.names(CatalogType.PROGRAM));
+        model.addAttribute("buildings", core.names(CatalogType.BUILDING));
         model.addAttribute("ranks", TutorRank.values());
         return "ph/request-form";
     }
@@ -102,8 +104,11 @@ public class ParentController {
                   @RequestParam(defaultValue = "") String address, @RequestParam(required = false) Double lat,
                   @RequestParam(required = false) Double lng, @RequestParam(defaultValue = "0") long fee,
                   @RequestParam(defaultValue = "false") boolean trial, @RequestParam(defaultValue = "1") int studentCount,
-                  @RequestParam(required = false) TutorRank tutorRank, @RequestParam(defaultValue = "") String note) {
+                  @RequestParam(required = false) TutorRank tutorRank, @RequestParam(defaultValue = "") String note,
+                  @RequestParam(defaultValue = "") String program, @RequestParam(defaultValue = "") String building) {
         requireConsent(core.parent(principal));
+        Core.require(program.isEmpty() || core.names(CatalogType.PROGRAM).contains(program), "Chương trình không hợp lệ.");
+        Core.require(building.isEmpty() || core.names(CatalogType.BUILDING).contains(building), "Tòa nhà không hợp lệ.");
         Core.require(!subject.isBlank() && !grade.isBlank(), "Vui lòng chọn môn và cấp.");
         Core.require(online || !address.isBlank(), "Vui lòng nhập địa chỉ học.");
         Core.require(fee >= 0 && studentCount >= 1 && studentCount <= 20, "Học phí hoặc số người học không hợp lệ.");
@@ -113,6 +118,7 @@ public class ParentController {
         r.setSchedule(Core.text(schedule, 200)); r.setStartAt(startAt); r.setOnline(online); r.setArea(area);
         r.setAddress(Core.text(address, 250)); r.setLat(lat); r.setLng(lng); r.setFee(fee); r.setTrial(trial);
         r.setStudentCount(studentCount); r.setTutorRank(tutorRank); r.setNote(Core.text(note, 1000));
+        r.setProgram(program.isEmpty() ? null : program); r.setBuilding(building.isEmpty() ? null : building);
         requests.save(r);
         if (type == RequestType.INSTANT) announce(r);
         return "redirect:/ph/yeu-cau/" + r.getId();

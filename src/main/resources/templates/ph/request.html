@@ -17,6 +17,7 @@
   <div class="top"><span class="tag" th:text="${r.type.label}"></span><span class="tag" th:classappend="${r.status.name() == 'OPEN'} ? 'warn' : (${r.status.name() == 'MATCHED'} ? 'ok-tag' : 'danger')" th:text="${r.status.label}"></span></div>
   <h2 style="margin-top:12px" th:text="${r.subject} + ' ' + ${r.grade}"></h2>
   <p class="meta" th:text="'📍 ' + (${r.online} ? 'Online' : ${r.address} + ' (' + ${r.area} + ')')"></p>
+  <p class="meta" th:if="${r.program != null or r.building != null}" th:text="(${r.building != null} ? '🏢 ' + ${r.building} : '') + (${r.building != null and r.program != null} ? ' · ' : '') + (${r.program != null} ? '📘 ' + ${r.program} : '')"></p>
   <p class="meta" th:if="${r.schedule != null and r.schedule != ''}" th:text="'🗓 ' + ${r.schedule}"></p>
   <p class="meta" th:if="${r.fee > 0}" th:text="'Học phí: ' + ${#numbers.formatInteger(r.fee, 1, 'POINT')} + 'đ/buổi'"></p>
   <p class="meta pre" th:if="${r.note != null and r.note != ''}" th:text="${r.note}"></p>

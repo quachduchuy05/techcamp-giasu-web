@@ -34,6 +34,7 @@ class GiasuApplicationTests {
 	@Autowired Certificates certificates;
 	@Autowired Receipts receipts;
 	@Autowired PushDevices pushDevices;
+	@Autowired Catalog catalog;
 
 	final RequestPostProcessor parent = user("0900000001").roles("PARENT");
 	final RequestPostProcessor tutor = user("0900000002").roles("TUTOR");
@@ -59,6 +60,10 @@ class GiasuApplicationTests {
 		assertEquals(302, res.getResponse().getStatus(), res.getRequest().getRequestURI());
 		assertEquals(null, res.getFlashMap().get("error"), res.getRequest().getRequestURI());
 		return res.getResponse().getRedirectedUrl();
+	}
+
+	private String html(String url, RequestPostProcessor who) throws Exception {
+		return mvc.perform(get(url).with(who)).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
 	}
 
 	private static String at(LocalDateTime t) { return t.format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm")); }
@@ -248,7 +253,12 @@ class GiasuApplicationTests {
 		page("/admin/duyet/gia-su/" + t4.getId(), admin);
 		ok(post("/admin/duyet/gia-su/" + t4.getId() + "/phong-van").param("score", "9"), admin);
 		ok(post("/admin/duyet/gia-su/" + t4.getId()).param("kind", "identity").param("approve", "true"), admin);
+		// chưa ghi nhận hợp đồng đã ký thì chưa duyệt được hồ sơ giảng dạy
+		var profileOk = post("/admin/duyet/gia-su/" + t4.getId()).param("kind", "profile").param("approve", "true");
+		assertEquals(true, call(profileOk, admin).getFlashMap().get("error") != null);
+		ok(post("/admin/duyet/gia-su/" + t4.getId() + "/hop-dong").param("date", java.time.LocalDate.now().toString()), admin);
 		ok(post("/admin/duyet/gia-su/" + t4.getId()).param("kind", "profile").param("approve", "true"), admin);
+		assertEquals("Đã xác minh & Ký HĐ", tutors.findById(t4.getId()).orElseThrow().getBadge());
 		ok(post("/admin/duyet/bang-cap/" + certificates.findAll().getFirst().getId()).param("approve", "true"), admin);
 
 		var t5 = tutors.findByAccount(accounts.findByUsername("0911111111").orElseThrow()).orElseThrow();
@@ -287,6 +297,30 @@ class GiasuApplicationTests {
 		assertEquals(403, call(get("/admin/lop"), tutor).getResponse().getStatus());
 		ok(post("/admin/phieu/" + ticket.getId()).param("status", "DONE").param("reply", "Đã xử lý"), admin);
 		ok(post("/admin/thong-bao").param("group", "ALL").param("body", "Bảo trì"), admin);
+
+		// Phân công phiếu: người được giao giữ nguyên dù người khác cập nhật phiếu
+		ok(post("/admin/phieu/" + ticket.getId() + "/phan-cong").param("staffId", staff.getId().toString()), admin);
+		ok(post("/admin/phieu/" + ticket.getId()).param("status", "PROCESSING").param("reply", "Đang xem"), admin);
+		assertEquals(staff.getId(), tickets.findById(ticket.getId()).orElseThrow().getHandler().getId());
+		page("/admin/phieu?tab=mine", support);
+		page("/admin/phieu/" + ticket.getId(), support);
+
+		// Tra cứu: danh sách lọc theo khu vực, hiện thông tin gia sư và lịch sử yêu cầu của phụ huynh
+		assertEquals(true, html("/admin/nguoi-dung?role=TUTOR&area=Cầu Giấy", admin).contains("Lớp đang dạy:"));
+		assertEquals(false, html("/admin/nguoi-dung?role=PARENT&area=Hà Đông", admin).contains("0900000001"));
+		assertEquals(true, html("/admin/nguoi-dung/" + parentId, admin).contains("/admin/yeu-cau/" + request.getId()));
+
+		// Danh mục: sửa tên thì hồ sơ đổi theo, mục đang dùng chỉ ẩn được, loại mới hiện trong form của phụ huynh
+		ok(post("/admin/danh-muc").param("type", "BUILDING").param("name", "Tòa S1.01"), admin);
+		ok(post("/admin/danh-muc").param("type", "PROGRAM").param("name", "Cambridge"), admin);
+		assertEquals(true, html("/ph/yeu-cau/moi?type=ROUTE", parent).contains("Tòa S1.01"));
+		var toan = catalog.findByTypeOrderById(CatalogType.SUBJECT).getFirst();
+		assertEquals(true, call(post("/admin/danh-muc/" + toan.getId() + "/xoa"), admin).getFlashMap().get("error") != null);
+		ok(post("/admin/danh-muc/" + toan.getId() + "/sua").param("name", "Toán học"), admin);
+		assertEquals(true, tutors.findById(t.getId()).orElseThrow().getSubjects().contains("Toán học"));
+		ok(post("/admin/danh-muc/" + toan.getId() + "/an").param("hidden", "true"), admin);
+		assertEquals(false, html("/ph/yeu-cau/moi?type=ROUTE", parent).contains("Toán học"));
+		page("/admin/danh-muc", admin);
 
 		// Quên mật khẩu: tạo một phiếu duy nhất, quản trị cấp mật khẩu tạm
 		long before = tickets.count();
