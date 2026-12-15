@@ -194,7 +194,7 @@ public class TutorController {
                     ParentProfile p = parents.findByAccount(r.getParent()).orElse(null);
                     if (p != null && !p.isAcceptingInvites()) return null;
                     return new ClassItem(r.getId(), r.getType() == RequestType.INSTANT, r.getType().getLabel(), r.getSubject(),
-                            r.getGrade(), t.isListed() && p != null ? p.getSchool() : null, r.isOnline() ? "Online" : r.getArea(),
+                            r.getGrade(), t.isListed() && p != null && p.isConsented() ? p.getSchool() : null, r.isOnline() ? "Online" : r.getArea(),
                             r.getFee(), r.getSchedule(), r.isTrial(), r.getNote(), distance(lat, lng, r), approx(r.getLat()), approx(r.getLng()));
                 })
                 .filter(java.util.Objects::nonNull)
@@ -237,7 +237,7 @@ public class TutorController {
         model.addAttribute("r", r);
         model.addAttribute("invite", invite);
         // chỉ gia sư đã được duyệt mới thấy thông tin của học sinh
-        model.addAttribute("p", t.isListed() ? parents.findByAccount(r.getParent()).orElse(null) : null);
+        model.addAttribute("p", t.isListed() ? parents.findByAccount(r.getParent()).filter(ParentProfile::isConsented).orElse(null) : null);
         model.addAttribute("distance", distance(t, r));
         model.addAttribute("heading", "Chi tiết học sinh");
         model.addAttribute("back", "/gs");

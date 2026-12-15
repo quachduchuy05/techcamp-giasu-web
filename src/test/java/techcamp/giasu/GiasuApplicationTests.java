@@ -147,6 +147,19 @@ class GiasuApplicationTests {
 		page("/ph/yeu-cau/" + instant.getId() + "/radar", parent);
 		assertEquals(200, call(post("/gs/radar").param("lat", "21.03").param("lng", "105.79").param("r", "3000"), tutor).getResponse().getStatus());
 		assertEquals(403, call(get("/ph/quet/gia-su"), tutor).getResponse().getStatus());
+		// Phụ huynh mới chưa đồng ý dữ liệu trẻ thì chưa gửi được yêu cầu
+		ok(post("/dang-ky").param("fullName", "PH Mới").param("username", "0922222222").param("password", "12345678")
+				.param("role", "PARENT").param("agree", "true"), null);
+		var newParent = user("0922222222").roles("PARENT");
+		var profile = post("/ph/ho-so").param("fullName", "PH Mới").param("studentName", "Bé").param("grade", "THCS")
+				.param("school", "").param("area", "Cầu Giấy").param("address", "Số 2").param("goal", "");
+		assertEquals(true, call(profile, newParent).getFlashMap().get("error") != null);
+		var newRequest = post("/ph/yeu-cau").param("type", "ROUTE").param("subject", "Toán").param("grade", "THCS")
+				.param("area", "Cầu Giấy").param("address", "Số 2");
+		assertEquals(true, call(newRequest, newParent).getFlashMap().get("error") != null);
+		page("/ph", newParent);
+		page("/ph/ho-so", newParent);
+
 		// Quá thời gian chờ: radar báo hết hạn, gia sư không nhận được, phụ huynh bấm tìm lại
 		instant.setSearchAt(LocalDateTime.now().minusMinutes(31));
 		requests.save(instant);
