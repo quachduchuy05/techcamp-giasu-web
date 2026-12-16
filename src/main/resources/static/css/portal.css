@@ -54,3 +54,28 @@
 }
 .pt-card .btn.sm{padding:7px 14px;font-size:13px;margin:0;width:auto}
 .pt-row .btn{white-space:nowrap}
+
+/* Đăng nhập / đăng ký chia đôi màn hình */
+.auth-hero{display:none}
+@media(min-width:900px){
+  body.tutor-app.no-tabs main:has(.auth-split){max-width:none;padding:0;background:#fff}
+  body.no-tabs>.app-bar{display:none}
+  body.no-tabs .auth-split{display:grid;grid-template-columns:1fr 1fr;min-height:100vh}
+  .auth-hero{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px;background:linear-gradient(160deg,#f1efff,#f8f9ff)}
+  .auth-hero img{filter:drop-shadow(0 12px 30px #6c5ce766);margin-bottom:24px}
+  .auth-hero h2{font-size:30px;line-height:1.25;margin:0 0 12px;color:#14162b}.auth-hero h2 span{color:#6c5ce7}
+  .auth-hero p{max-width:380px;color:#5f6485;margin:0}
+  body.no-tabs .auth-split>.auth{align-self:center;justify-self:center;width:100%;max-width:440px;padding:40px 24px}
+}
+
+@media(min-width:900px){
+  body.tutor-app main{max-width:1160px!important}
+  body.tutor-app .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:16px}
+  body.tutor-app .cards>.card{margin:0}
+  body.tutor-app .search{background:#fff;border:1px solid #e1e4f2;border-radius:99px;padding:6px 6px 6px 18px;box-shadow:0 8px 24px -12px #6c5ce733;max-width:760px}
+  body.tutor-app .search input{border:0;background:transparent;box-shadow:none}
+  body.tutor-app .chips a,body.tutor-app .chips button{background:#fff;border:1px solid #e1e4f2;color:#3a3f60;border-radius:99px;padding:7px 14px;font-weight:600;text-decoration:none}
+  body.tutor-app .chips a.on,body.tutor-app .chips button.on{background:#6c5ce7;border-color:#6c5ce7;color:#fff}
+}
+body.tutor-app button.wide,body.tutor-app .search button,body.tutor-app .btn:not(.ghost):not(.outline):not(.sm){background:#14162b!important;color:#fff!important}
+body.tutor-app .btn.ghost,body.tutor-app button.ghost{background:#fff!important;color:#14162b!important;border:1px solid #d9dcef}
