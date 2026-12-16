@@ -1,13 +1,19 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
-<head><title>Yêu cầu - CoreLink</title></head>
+<head><title>Ghép lớp &amp; GPS - CoreLink</title></head>
 <body><main>
-<h1>Yêu cầu tìm gia sư</h1>
+<div class="kpis">
+  <div class="kpi"><small>Đang chờ ghép</small><b th:text="${waiting}"></b><span class="flat">yêu cầu</span></div>
+  <div class="kpi"><small>Quá hạn</small><b th:text="${overdue}"></b><span th:class="${overdue > 0} ? 'bad' : 'flat'">cần xử lý ngay</span></div>
+</div>
 <form class="card row" method="get" th:action="@{/admin/yeu-cau}">
-  <select name="status"><option value="">Mọi trạng thái</option><option th:each="x : ${statuses}" th:value="${x}" th:text="${x.label}" th:selected="${x == status}"></option></select><button>Lọc</button></form>
-<div class="card table"><table><tr><th>Ngày</th><th>Phụ huynh</th><th>Yêu cầu</th><th>Trạng thái</th></tr>
-  <tr th:each="r : ${requests}"><td><a th:href="@{/admin/yeu-cau/{id}(id=${r.id})}" th:text="${#temporals.format(r.createdAt, 'dd/MM HH:mm')}"></a></td>
+  <select name="status" data-autosubmit><option value="">Mọi trạng thái</option><option th:each="x : ${statuses}" th:value="${x}" th:text="${x.label}" th:selected="${x == status}"></option></select>
+</form>
+<div class="card table"><table><tr><th>Ngày</th><th>Phụ huynh</th><th>Yêu cầu</th><th>Khu vực</th><th>Trạng thái</th><th></th></tr>
+  <tr th:each="r : ${requests}"><td th:text="${#temporals.format(r.createdAt, 'dd/MM HH:mm')}"></td>
     <td th:text="${r.parent.fullName}"></td><td th:text="${r.type.label} + ': ' + ${r.subject} + ' ' + ${r.grade}"></td>
-    <td><span class="tag" th:text="${r.status.label}"></span>
-      <span class="badge" th:if="${r.status.name() == 'OPEN' and r.createdAt.isBefore(r.type.name() == 'INSTANT' ? instantLimit : routeLimit)}">quá hạn</span></td></tr></table></div>
+    <td th:text="${r.area}"></td>
+    <td><span class="pill" th:classappend="${r.status.name() == 'OPEN'} ? 'y' : 'g'" th:text="${r.status.label}"></span>
+      <span class="pill r" th:if="${r.status.name() == 'OPEN' and r.createdAt.isBefore(r.type.name() == 'INSTANT' ? instantLimit : routeLimit)}">quá hạn</span></td>
+    <td><a class="btn sm" th:href="@{/admin/yeu-cau/{id}(id=${r.id})}">Ghép lớp</a></td></tr></table></div>
 </main></body></html>

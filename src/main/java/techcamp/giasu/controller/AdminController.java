@@ -781,6 +781,11 @@ public class AdminController {
         model.addAttribute("statuses", RequestStatus.values());
         model.addAttribute("instantLimit", LocalDateTime.now().minusMinutes(core.number("INSTANT_WAIT_MINUTES", 30)));
         model.addAttribute("routeLimit", LocalDateTime.now().minusDays(2));
+        var iLim = LocalDateTime.now().minusMinutes(core.number("INSTANT_WAIT_MINUTES", 30));
+        var rLim = LocalDateTime.now().minusDays(2);
+        var open = requests.findAll().stream().filter(r -> r.getStatus() == RequestStatus.OPEN).toList();
+        model.addAttribute("waiting", open.size());
+        model.addAttribute("overdue", open.stream().filter(r -> r.getCreatedAt().isBefore(r.getType().name().equals("INSTANT") ? iLim : rLim)).count());
         return "admin/requests";
     }
 
@@ -792,6 +797,8 @@ public class AdminController {
         model.addAttribute("suggested", candidates(r).stream()
                 .filter(c -> within <= 0 || (c.meters() != null && c.meters() <= within)).limit(20).toList());
         model.addAttribute("within", within);
+        model.addAttribute("dots", radarDots(r, candidates(r), within <= 0 ? 1000 : within));
+        model.addAttribute("waitMinutes", java.time.Duration.between(r.getCreatedAt(), LocalDateTime.now()).toMinutes());
         model.addAttribute("located", !r.isOnline() && r.getLat() != null && r.getLng() != null);
         return "admin/request";
     }
@@ -817,6 +824,12 @@ public class AdminController {
         model.addAttribute("status", status);
         model.addAttribute("late", late);
         model.addAttribute("statuses", LessonStatus.values());
+        var all = lessons.findAllByOrderByStartAtDesc();
+        java.util.Map<String, Long> counts = new java.util.LinkedHashMap<>();
+        for (LessonStatus s : new LessonStatus[]{LessonStatus.UPCOMING, LessonStatus.ONGOING, LessonStatus.DONE, LessonStatus.CANCELLED})
+            counts.put(s.name(), all.stream().filter(l -> l.getStatus() == s).count());
+        model.addAttribute("counts", counts);
+        model.addAttribute("lateCount", all.stream().filter(l -> isLate(l, limit)).count());
         return "admin/lessons";
     }
 
@@ -839,6 +852,21 @@ public class AdminController {
         core.notify(l.getTutor().getAccount(), "Buổi học đã được điều chỉnh: " + status.getLabel(), "/buoi-hoc/" + id);
         if (l.getParent() != null) core.notify(l.getParent(), "Buổi học đã được điều chỉnh: " + status.getLabel(), "/buoi-hoc/" + id);
         return "redirect:/admin/buoi-hoc/" + id;
+    }
+
+    private static boolean isLate(Lesson l, LocalDateTime limit) {
+        return l.getStatus() == LessonStatus.DONE && l.getReportedAt() == null && l.getCheckOutAt() != null && l.getCheckOutAt().isBefore(limit);
+    }
+
+    @PostMapping("/buoi-hoc/nhac-tat-ca")
+    String remindAll(Principal principal, RedirectAttributes ra) {
+        var limit = LocalDateTime.now().minusHours(core.number("REPORT_DEADLINE_HOURS", 24));
+        var late = lessons.findAllByOrderByStartAtDesc().stream().filter(l -> isLate(l, limit)).toList();
+        for (Lesson l : late)
+            core.notify(l.getTutor().getAccount(), "Bạn chưa nộp báo cáo buổi học ngày " + l.getStartAt().toLocalDate(), "/buoi-hoc/" + l.getId());
+        core.audit(principal, "Nhắc nộp báo cáo " + late.size() + " buổi quá hạn");
+        ra.addFlashAttribute("ok", "Đã nhắc " + late.size() + " gia sư nộp báo cáo.");
+        return "redirect:/admin/buoi-hoc";
     }
 
     @PostMapping("/buoi-hoc/{id}/nhac")
@@ -883,6 +911,26 @@ public class AdminController {
 
     public record Candidate(TutorProfile tutor, Long meters) {}
 
+    /** Gia sư trên radar: x,y là % trong khung (tâm 50,50), pct là độ phù hợp. */
+    public record Dot(Candidate c, double x, double y, int pct) {}
+
+    private List<Dot> radarDots(TutorRequest r, List<Candidate> list, int radius) {
+        List<Dot> out = new java.util.ArrayList<>();
+        if (r.isOnline() || r.getLat() == null || r.getLng() == null) return out;
+        for (Candidate c : list) {
+            if (c.meters() == null || c.meters() > radius || c.tutor().getLat() == null) continue;
+            double dy = c.tutor().getLat() - r.getLat();
+            double dx = (c.tutor().getLng() - r.getLng()) * Math.cos(Math.toRadians(r.getLat()));
+            double len = Math.hypot(dx, dy);
+            double d = Math.min(1.0, c.meters() / (double) radius) * 40;
+            double ux = len == 0 ? 0 : dx / len, uy = len == 0 ? 0 : dy / len;
+            int pct = (int) Math.max(40, Math.round(98 - 58.0 * c.meters() / radius));
+            out.add(new Dot(c, 50 + ux * d, 50 - uy * d, pct));
+            if (out.size() >= 12) break;
+        }
+        return out;
+    }
+
     /** Gia sư đã xác minh dạy đúng môn, gần điểm học nhất xếp trước. */
     private List<Candidate> candidates(TutorRequest r) {
         return tutors.findAll().stream()
@@ -921,6 +969,7 @@ public class AdminController {
         }).sorted(Comparator.comparing((Ticket x) -> !(x.isUrgent() && x.getStatus() != TicketStatus.DONE)))
                 .map(x -> new Case(x, tutorOf(x))).toList());
         model.addAttribute("waiting", all.stream().filter(x -> x.getStatus() != TicketStatus.DONE).count());
+        model.addAttribute("sos", all.stream().filter(x -> x.isUrgent() && x.getStatus() != TicketStatus.DONE).findFirst().orElse(null));
         model.addAttribute("solved", all.stream().filter(x -> x.getResolvedAt() != null && x.getResolvedAt().isAfter(week)).count());
         model.addAttribute("tab", tab);
         return "admin/tickets";
@@ -997,6 +1046,30 @@ public class AdminController {
         return "redirect:/admin/phieu/" + id;
     }
 
+    /** Chốt khiếu nại: nhắc nhở / hỗ trợ đổi gia sư / chuyển chế tài, kèm phản hồi cho phụ huynh. */
+    @PostMapping("/phieu/{id}/chot")
+    String settle(@PathVariable Long id, @RequestParam String action, @RequestParam String reply, Principal principal, RedirectAttributes ra) {
+        Ticket x = tickets.findById(id).orElseThrow(Core::notFound);
+        Core.require(!reply.isBlank(), "Hãy ghi phản hồi cho người gửi.");
+        switch (action) {
+            case "remind" -> remindTutor(id, principal, ra);
+            case "replace" -> replaceTutor(id, principal);
+            case "sanction" -> {
+                x.setStatus(TicketStatus.PROCESSING); takeIfFree(x, principal);
+                x.setReply(Core.text(reply, 2000));
+                core.audit(principal, "Chuyển phiếu #" + id + " sang chế tài");
+                Account tutor = tutorOf(x);
+                return "redirect:/admin/nguoi-dung/" + (tutor != null ? tutor.getId() : x.getAuthor().getId());
+            }
+            default -> throw new techcamp.giasu.service.BizException("Hãy chọn cách xử lý.");
+        }
+        x.setReply(Core.text(reply, 2000)); x.setStatus(TicketStatus.DONE); x.setResolvedAt(LocalDateTime.now());
+        core.notify(x.getAuthor(), "Phiếu \"" + x.getSubject() + "\" đã được xử lý.", "/ho-tro");
+        core.audit(principal, "Chốt xử lý phiếu #" + id + " (" + action + ")");
+        ra.addFlashAttribute("ok", "Đã chốt xử lý.");
+        return "redirect:/admin/phieu/" + id;
+    }
+
     @PostMapping("/phieu/{id}")
     String handle(@PathVariable Long id, @RequestParam TicketStatus status, @RequestParam String reply, Principal principal) {
         Ticket t = tickets.findById(id).orElseThrow(Core::notFound);
@@ -1010,14 +1083,25 @@ public class AdminController {
     // ----- Đánh giá -----
 
     @GetMapping("/danh-gia")
-    String reviewList(Model model) {
-        model.addAttribute("reviews", reviews.findAllByOrderByCreatedAtDesc());
+    String reviewList(@RequestParam(defaultValue = "reported") String tab, Model model) {
+        var all = reviews.findAllByOrderByCreatedAtDesc();
+        model.addAttribute("reviews", all.stream().filter(r -> switch (tab) {
+            case "all" -> true;
+            case "hidden" -> r.isHidden();
+            default -> r.getReportReason() != null && !r.isHidden();
+        }).toList());
+        model.addAttribute("tab", tab);
+        model.addAttribute("cReported", all.stream().filter(r -> r.getReportReason() != null && !r.isHidden()).count());
+        model.addAttribute("cAll", all.size());
+        model.addAttribute("cHidden", all.stream().filter(Review::isHidden).count());
         return "admin/reviews";
     }
 
     @PostMapping("/danh-gia/{id}")
     String hide(@PathVariable Long id, @RequestParam boolean hidden, Principal principal) {
-        reviews.findById(id).orElseThrow(Core::notFound).setHidden(hidden);
+        var rv = reviews.findById(id).orElseThrow(Core::notFound);
+        rv.setHidden(hidden);
+        if (!hidden) { rv.setReportReason(null); rv.setReportedAt(null); }
         core.audit(principal, (hidden ? "Ẩn" : "Hiện") + " đánh giá #" + id);
         return "redirect:/admin/danh-gia";
     }

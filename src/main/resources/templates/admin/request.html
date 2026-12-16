@@ -1,26 +1,43 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
-<head><title>Chi tiết yêu cầu - CoreLink</title></head>
+<head><title>Ghép lớp - CoreLink</title></head>
 <body><main>
-<div class="card">
-  <h1 th:text="${r.type.label} + ': ' + ${r.subject} + ' ' + ${r.grade}"></h1>
-  <p th:text="${r.parent.fullName} + ' · ' + ${r.area} + ' · ' + ${r.status.label}"></p>
-  <p th:if="${r.program != null or r.building != null}" th:text="(${r.building != null} ? '🏢 ' + ${r.building} : '') + (${r.building != null and r.program != null} ? ' · ' : '') + (${r.program != null} ? '📘 ' + ${r.program} : '')"></p>
-  <p th:if="${r.weakPoints != null and r.weakPoints != ''}" th:text="'🎯 ' + ${r.weakPoints}"></p>
-  <p th:if="${r.slots != null and r.slots != ''}" th:text="'🕒 ' + ${r.slots}"></p>
-  <p th:if="${r.cancelReason}" th:text="'Lý do hủy: ' + ${r.cancelReason}"></p>
-  <p th:each="i : ${invites}" th:text="${i.tutor.account.fullName} + ' - ' + ${i.status.label}"></p>
-</div>
-<div class="card" th:if="${r.status.name() == 'OPEN'}"><h2>Ghép thủ công</h2>
-  <p class="muted">Gia sư đã xác minh dạy đúng môn, gần điểm học nhất xếp trước.</p>
-  <div class="chips" th:if="${located}">
-    <a th:each="m : ${ {500, 1000, 2000} }" th:href="@{/admin/yeu-cau/{id}(id=${r.id},within=${m})}" th:classappend="${within == m} ? 'on'" th:text="${m < 1000} ? '&lt; ' + ${m} + ' m' : '&lt; ' + ${m / 1000} + ' km'"></a>
-    <a th:href="@{/admin/yeu-cau/{id}(id=${r.id})}" th:classappend="${within == 0} ? 'on'">Tất cả</a>
+<div class="grid2">
+ <div class="panel">
+  <div class="ph"><b>Radar gia sư quanh nhà</b>
+    <span class="tog" th:if="${located}">
+      <a th:href="@{/admin/yeu-cau/{id}(id=${r.id},within=500)}" th:classappend="${within == 500} ? 'on'">&lt; 500 m</a>
+      <a th:href="@{/admin/yeu-cau/{id}(id=${r.id},within=1000)}" th:classappend="${within != 500} ? 'on'">&lt; 1 km</a></span></div>
+  <div class="radar" th:if="${located}">
+    <i class="ring r1"></i><i class="ring r2"></i><i class="home">🏠</i>
+    <a class="dot" th:each="d : ${dots}" th:style="'left:' + ${d.x} + '%;top:' + ${d.y} + '%'" th:href="@{/gia-su/{id}(id=${d.c.tutor.id})}"
+       th:title="${d.c.tutor.account.fullName} + ' · ' + ${d.c.meters} + ' m'"><span th:text="${@fmt.initials(d.c.tutor.account.fullName)}"></span></a>
   </div>
-  <p class="muted" th:unless="${located}">Yêu cầu online hoặc chưa gắn vị trí nên không tính được khoảng cách.</p>
-  <p class="muted" th:if="${#lists.isEmpty(suggested)}">Không có gia sư phù hợp.</p>
-  <form class="row between" th:each="c : ${suggested}" th:action="@{/admin/yeu-cau/{id}/moi(id=${r.id})}" method="post">
-    <a th:href="@{/gia-su/{id}(id=${c.tutor.id})}" th:text="${c.tutor.account.fullName} + ' · ' + (${c.meters == null} ? ${c.tutor.area} : (${c.meters < 1000} ? ${c.meters} + ' m' : ${#numbers.formatDecimal(c.meters / 1000.0, 1, 1)} + ' km')) + ' · ' + ${c.tutor.fee} + 'đ'"></a>
-    <input type="hidden" name="tutorId" th:value="${c.tutor.id}"><button>Mời</button></form>
+  <p class="muted" th:unless="${located}">Yêu cầu online hoặc chưa gắn vị trí nên không hiển thị radar.</p>
+  <p class="muted" th:if="${located and #lists.isEmpty(dots)}">Chưa có gia sư trong bán kính này.</p>
+ </div>
+ <div class="stack">
+  <div class="panel">
+    <div class="ph"><b th:text="${r.type.label} + ': ' + ${r.subject} + ' ' + ${r.grade}"></b>
+      <span class="pill y" th:if="${r.status.name() == 'OPEN'}" th:text="'Chờ ' + ${waitMinutes < 120 ? waitMinutes + ' phút' : (waitMinutes / 60) + ' giờ'}"></span>
+      <span class="pill g" th:unless="${r.status.name() == 'OPEN'}" th:text="${r.status.label}"></span></div>
+    <p th:text="${r.parent.fullName} + ' · ' + ${r.area}"></p>
+    <p th:if="${r.program != null or r.building != null}" th:text="(${r.building != null} ? '🏢 ' + ${r.building} : '') + (${r.building != null and r.program != null} ? ' · ' : '') + (${r.program != null} ? '📘 ' + ${r.program} : '')"></p>
+    <p th:if="${r.weakPoints != null and r.weakPoints != ''}" th:text="'🎯 ' + ${r.weakPoints}"></p>
+    <p th:if="${r.slots != null and r.slots != ''}" th:text="'🕒 ' + ${r.slots}"></p>
+    <p th:if="${r.cancelReason}" th:text="'Lý do hủy: ' + ${r.cancelReason}"></p>
+    <p class="muted" th:each="i : ${invites}" th:text="'Đã mời: ' + ${i.tutor.account.fullName} + ' - ' + ${i.status.label}"></p>
+  </div>
+  <div class="panel" th:if="${r.status.name() == 'OPEN'}">
+    <div class="ph"><b>Gia sư gợi ý</b><span class="muted" th:text="${#lists.size(suggested)} + ' người'"></span></div>
+    <p class="muted" th:if="${#lists.isEmpty(suggested)}">Không có gia sư phù hợp.</p>
+    <form class="sug" th:each="c : ${suggested}" th:action="@{/admin/yeu-cau/{id}/moi(id=${r.id})}" method="post">
+      <span class="avatar av1" th:text="${@fmt.initials(c.tutor.account.fullName)}"></span>
+      <div><a th:href="@{/gia-su/{id}(id=${c.tutor.id})}" th:text="${c.tutor.account.fullName}"></a>
+        <small th:text="${c.meters == null} ? ${c.tutor.area} : (${c.meters < 1000} ? ${c.meters} + ' m' : ${#numbers.formatDecimal(c.meters / 1000.0, 1, 1)} + ' km')"></small></div>
+      <input type="hidden" name="tutorId" th:value="${c.tutor.id}">
+      <a class="btn sm ghost" th:href="@{/gia-su/{id}(id=${c.tutor.id})}">Xem hồ sơ</a><button class="btn sm">Ghép nhanh</button></form>
+  </div>
+ </div>
 </div>
 </main></body></html>

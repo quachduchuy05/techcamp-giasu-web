@@ -1,10 +1,28 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
-<head><title>Buổi học - CoreLink</title></head>
+<head><title>Lớp &amp; buổi học - CoreLink</title></head>
 <body><main>
-<h1>Lớp &amp; buổi học</h1>
-<form class="card row" method="get" th:action="@{/admin/buoi-hoc}">
-  <select name="status"><option value="">Mọi trạng thái</option><option th:each="x : ${statuses}" th:value="${x}" th:text="${x.label}" th:selected="${x == status}"></option></select>
-  <label><input type="checkbox" name="late" value="true" th:checked="${late}"> Báo cáo trễ hạn</label><button>Lọc</button></form>
-<div class="card"><div th:replace="~{parts :: lessons(${lessons}, '/admin/buoi-hoc')}"></div></div>
+<div class="banner warn" th:if="${lateCount > 0}">
+  <span th:text="'⚠ ' + ${lateCount} + ' buổi quá 24 giờ chưa có báo cáo'"></span>
+  <form th:action="@{/admin/buoi-hoc/nhac-tat-ca}" method="post"><button class="btn sm">Nhắc tất cả</button></form>
+</div>
+<div class="tabs2">
+  <a th:href="@{/admin/buoi-hoc}" th:classappend="${status == null and !late} ? 'on'">Tất cả</a>
+  <a th:each="e : ${counts}" th:href="@{/admin/buoi-hoc(status=${e.key})}" th:classappend="${status != null and status.name() == e.key} ? 'on'"
+     th:text="${T(techcamp.giasu.model.Types.LessonStatus).valueOf(e.key).label} + ' (' + ${e.value} + ')'"></a>
+  <a th:href="@{/admin/buoi-hoc(late=true)}" th:classappend="${late} ? 'on'" th:text="'Chưa báo cáo (' + ${lateCount} + ')'"></a>
+</div>
+<div class="card table">
+  <p class="muted" style="padding:16px" th:if="${#lists.isEmpty(lessons)}">Chưa có buổi học nào.</p>
+  <table th:unless="${#lists.isEmpty(lessons)}">
+    <tr><th>Mã</th><th>Lớp</th><th>Gia sư</th><th>Phụ huynh</th><th>Thời gian</th><th>Trạng thái</th></tr>
+    <tr th:each="l : ${lessons}">
+      <td><a th:href="@{/admin/buoi-hoc/{id}(id=${l.id})}" th:text="'B-' + ${#numbers.formatInteger(l.id, 4)}"></a></td>
+      <td th:text="${l.subject} + ' · ' + ${l.studentName}"></td>
+      <td th:text="${l.tutor.account.fullName}"></td>
+      <td th:text="${l.parent != null} ? ${l.parent.fullName} : '—'"></td>
+      <td th:text="${#temporals.format(l.startAt, 'dd/MM HH:mm')}"></td>
+      <td><span class="pill" th:classappend="${l.status.name() == 'DONE'} ? 'g' : (${l.status.name() == 'CANCELLED'} ? 'r' : (${l.status.name() == 'ONGOING'} ? 'v' : 'y'))" th:text="${l.status.label}"></span></td>
+    </tr></table>
+</div>
 </main></body></html>
