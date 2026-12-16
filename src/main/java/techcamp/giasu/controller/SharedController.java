@@ -251,6 +251,31 @@ public class SharedController {
         return "redirect:/buoi-hoc/" + id;
     }
 
+    /** Phụ huynh đánh giá buổi học thử và chọn bước tiếp theo. */
+    @PostMapping("/buoi-hoc/{id}/hoc-thu")
+    String trialResult(@PathVariable Long id, @RequestParam int expertise, @RequestParam int method, @RequestParam int punctual,
+                       @RequestParam int attitude, @RequestParam(defaultValue = "") String comment,
+                       @RequestParam String decision, Principal principal, RedirectAttributes ra) {
+        Account me = core.me(principal);
+        Lesson l = mine(id, me);
+        Core.own(isParent(l, me));
+        Core.require(l.getType() == LessonType.TRIAL && l.getStatus() == LessonStatus.DONE, "Chỉ đánh giá được buổi học thử đã hoàn thành.");
+        Core.require(l.getTrialDecision() == null, "Bạn đã gửi kết quả buổi học thử.");
+        Core.require(List.of("OFFICIAL", "CHANGE", "STOP").contains(decision), "Hãy chọn bước tiếp theo.");
+        for (int v : new int[]{expertise, method, punctual, attitude}) Core.require(v >= 1 && v <= 5, "Điểm từ 1 đến 5 sao.");
+        l.setTrialRatings(expertise + "," + method + "," + punctual + "," + attitude);
+        l.setTrialComment(Core.text(comment, 1000));
+        l.setTrialDecision(decision);
+        String text = switch (decision) {
+            case "OFFICIAL" -> "Phụ huynh chọn học chính thức sau buổi học thử.";
+            case "CHANGE" -> "Phụ huynh muốn đổi gia sư sau buổi học thử.";
+            default -> "Phụ huynh dừng sau buổi học thử.";
+        };
+        tellOther(l, me, text);
+        ra.addFlashAttribute("ok", "Đã gửi kết quả buổi học thử.");
+        return "redirect:" + ("CHANGE".equals(decision) ? "/ph/yeu-cau/moi" : "/buoi-hoc/" + id);
+    }
+
     /** Ảnh vở ghi: chỉ hai bên của buổi học và bộ phận CSKH. */
     @GetMapping("/buoi-hoc/{id}/anh")
     ResponseEntity<Resource> reportPhoto(@PathVariable Long id, Principal principal) {
@@ -269,7 +294,11 @@ public class SharedController {
 
     @GetMapping("/tin-nhan")
     String inbox(Principal principal, Model model) {
-        Account me = core.me(principal);
+        model.addAttribute("threads", threadsOf(core.me(principal)));
+        return "messages";
+    }
+
+    private java.util.Collection<ChatThread> threadsOf(Account me) {
         Map<Long, ChatThread> threads = new LinkedHashMap<>();
         for (Message m : messages.involving(me)) {
             Account other = m.getSender().getId().equals(me.getId()) ? m.getReceiver() : m.getSender();
@@ -277,8 +306,7 @@ public class SharedController {
             threads.merge(other.getId(), new ChatThread(other, m, unread),
                     (a, b) -> new ChatThread(a.other(), a.last(), a.unread() || b.unread()));
         }
-        model.addAttribute("threads", threads.values());
-        return "messages";
+        return threads.values();
     }
 
     /** Chỉ phụ huynh <-> gia sư; gia sư chỉ nhắn trước khi đã có kết nối với phụ huynh. */
@@ -307,6 +335,7 @@ public class SharedController {
         List<Message> list = messages.between(me, other);
         list.stream().filter(m -> m.getReceiver().getId().equals(me.getId())).forEach(m -> m.setSeen(true));
         model.addAttribute("other", other);
+        model.addAttribute("threads", threadsOf(me));
         model.addAttribute("messages", list);
         return "chat";
     }

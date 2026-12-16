@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title>Tạo yêu cầu - CoreLink</title></head>
 <body><main>
-<form class="card" th:action="@{/ph/yeu-cau}" method="post">
+<div class="pt-cols"><form class="card cols2" th:action="@{/ph/yeu-cau}" method="post">
   <h1 th:text="${type.label}"></h1>
   <input type="hidden" name="type" th:value="${type}">
   <label>Môn học</label><select name="subject" required><option th:each="s : ${subjects}" th:value="${s}" th:text="${s}"></option></select>
@@ -36,4 +36,8 @@
   <label>Ghi chú</label><textarea name="note" maxlength="1000"></textarea>
   <button>Gửi yêu cầu</button>
 </form>
+<div class="pt-stack"><section class="pt-card"><div class="pt-h"><h2>Tóm tắt</h2></div>
+  <p class="muted" th:text="${type.label} + ' · gia sư phù hợp sẽ nhận lời mời trong ít phút'"></p>
+  <p class="muted">Gắn vị trí để gia sư gần bạn tìm thấy yêu cầu. Học thử 60 phút giúp bạn thấy năng lực thật trước khi cam kết.</p></section>
+  <section class="pt-card tipc"><img th:src="@{/css/mascot-base.png}" alt="" width="64"><div><b>Linko gợi ý</b><p class="muted">Chọn điểm yếu và mục tiêu giúp Linko gợi ý đúng gia sư hơn.</p></div></section></div></div>
 </main></body></html>

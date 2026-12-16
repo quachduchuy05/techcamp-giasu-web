@@ -94,3 +94,38 @@ body.tutor-app .btn.ghost,body.tutor-app button.ghost{background:#fff!important;
 .pt-les:nth-child(3n){background:#ddf4e6}.pt-les:nth-child(3n+1){background:#f3e1fb}
 .pt-les b{display:block}
 @media(max-width:899px){.pt-week{grid-template-columns:1fr}.pt-day>b{text-align:left;padding-left:12px}.free-grid{gap:4px}.slot span{padding:10px 0;font-size:0}}
+.chk{margin:6px 0;font-size:14px}.chk span:first-child{color:#6c5ce7}
+@media(min-width:900px){
+  body.tutor-app .savebar{position:static;background:transparent;backdrop-filter:none;padding:0;margin-top:6px}
+  body.tutor-app .savebar button{width:auto;padding:12px 28px}
+  body.tutor-app .pick{display:flex;flex-wrap:wrap;gap:8px}
+}
+.chat-wrap{display:grid;gap:14px;margin-top:12px}
+.thr-i{display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;color:inherit;text-decoration:none}
+.thr-i.on,.thr-i:hover{background:#f1f2fb}
+.thr-i i{width:38px;height:38px;border-radius:50%;background:#e7e9ff;color:#3b3f8f;display:grid;place-items:center;font-style:normal;font-weight:800;flex:none}
+.thr-i span{flex:1;min-width:0}.thr-i small{display:block;color:#7a7f9c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.thr-i em{font-style:normal;background:#d92d20;color:#fff;border-radius:99px;font-size:11px;padding:1px 7px}
+.chat-empty{display:none}
+@media(min-width:900px){.chat-wrap{grid-template-columns:320px 1fr;align-items:start}.chat-empty{display:block}}
+@media(max-width:899px){body .chat-wrap:has(.chat) .thr{display:none}}
+body.tutor-app .msg.mine{background:#6c5ce7;color:#fff}body.tutor-app .msg{background:#f1f2fb;color:#14162b}
+.tipc{display:flex;gap:12px;align-items:center;background:#f1efff;border-color:#dcd7ff}
+@media(min-width:900px){
+  body.tutor-app .pt-cols:has(>.cols2){grid-template-columns:1.6fr 1fr}
+  body.tutor-app .cols2{column-count:2;column-gap:28px}
+  body.tutor-app .cols2>h1,body.tutor-app .cols2>.week,body.tutor-app .cols2>.pick,body.tutor-app .cols2>button,body.tutor-app .cols2>textarea,body.tutor-app .cols2>.muted{column-span:all}
+  body.tutor-app .cols2>label{break-after:avoid}
+  body.tutor-app .cols2>input,body.tutor-app .cols2>select{break-inside:avoid}
+  body.tutor-app .cols2>button:not([data-geo]){width:auto;padding:12px 32px}
+}
+.pt-note{background:#eef0ff;color:#3b3f8f;border-radius:10px;padding:10px 12px;font-size:13.5px}
+.stars-in{display:flex;flex-direction:row-reverse;justify-content:flex-end;gap:2px}
+.stars-in input{position:absolute;opacity:0;pointer-events:none}
+.stars-in label{margin:0;font-size:26px;color:#d6d9e8;cursor:pointer;line-height:1}
+.stars-in input:checked~label,.stars-in label:hover,.stars-in label:hover~label{color:#f5b301}
+.trial-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0}
+.opt2{display:flex;gap:10px;align-items:flex-start;border:1px solid #e1e4f2;border-radius:12px;padding:12px;margin-bottom:8px;cursor:pointer}
+.opt2 input{width:auto;margin-top:3px}.opt2:has(input:checked){border-color:#6c5ce7;background:#f3f1ff}
+.opt2 small{display:block;color:#7a7f9c}
+body.tutor-app .pick input:checked+span{background:#6c5ce7!important;border-color:#6c5ce7!important;color:#fff!important}

@@ -2,14 +2,21 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title>Trò chuyện - CoreLink</title></head>
 <body><main>
-<div class="card">
-  <h2 th:text="${other.fullName}"></h2>
-  <div class="chat" id="chat">
-    <div th:each="m : ${messages}" class="msg" th:classappend="${m.sender.id == me.id} ? 'mine'"
-         th:title="${#temporals.format(m.sentAt, 'dd/MM HH:mm')}" th:text="${m.body}"></div>
+<h1>Trò chuyện</h1><p class="sub">Không lộ số điện thoại · Lưu lịch sử khi có tranh chấp</p>
+<div class="chat-wrap">
+  <div class="pt-card thr">
+    <a class="thr-i" th:each="x : ${threads}" th:href="@{/tin-nhan/{id}(id=${x.other.id})}" th:classappend="${other.id == x.other.id} ? 'on'">
+      <i th:text="${@fmt.initials(x.other.fullName)}"></i>
+      <span><b th:text="${x.other.fullName}"></b><small th:text="${#strings.abbreviate(x.last.body, 50)}"></small></span></a>
   </div>
-  <form class="row" th:action="@{/tin-nhan/{id}(id=${other.id})}" method="post">
-    <input name="body" required maxlength="2000" autocomplete="off" placeholder="Nhập tin nhắn…"><button>Gửi</button></form>
-  <p><a th:href="@{/ho-tro(about=${other.id})}">Báo cáo vi phạm</a></p>
+  <div class="pt-card">
+    <div class="pt-h"><h2 th:text="${other.fullName}"></h2><a th:href="@{/ho-tro(about=${other.id})}">Báo cáo vi phạm</a></div>
+    <div class="chat" id="chat">
+      <div th:each="m : ${messages}" class="msg" th:classappend="${m.sender.id == me.id} ? 'mine'"
+           th:title="${#temporals.format(m.sentAt, 'dd/MM HH:mm')}" th:text="${m.body}"></div>
+    </div>
+    <form class="row" th:action="@{/tin-nhan/{id}(id=${other.id})}" method="post">
+      <input name="body" required maxlength="2000" autocomplete="off" placeholder="Nhập tin nhắn…"><button>Gửi</button></form>
+  </div>
 </div>
 </main></body></html>

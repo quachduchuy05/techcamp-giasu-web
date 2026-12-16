@@ -1,11 +1,16 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
-<head><title>Tin nhắn - CoreLink</title></head>
+<head><title>Trò chuyện - CoreLink</title></head>
 <body><main>
-<h1>Tin nhắn</h1>
-<div class="card">
-  <p class="muted" th:if="${#lists.isEmpty(threads)}">Chưa có cuộc trò chuyện nào.</p>
-  <p th:each="x : ${threads}"><a th:href="@{/tin-nhan/{id}(id=${x.other.id})}" th:text="${x.other.fullName}"></a>
-    <span class="badge" th:if="${x.unread}">mới</span><br><span class="muted" th:text="${#strings.abbreviate(x.last.body, 80)}"></span></p>
+<h1>Trò chuyện</h1><p class="sub">Không lộ số điện thoại · Lưu lịch sử khi có tranh chấp</p>
+<div class="chat-wrap">
+  <div class="pt-card thr">
+    <p class="muted" th:if="${#lists.isEmpty(threads)}">Chưa có cuộc trò chuyện nào.</p>
+    <a class="thr-i" th:each="x : ${threads}" th:href="@{/tin-nhan/{id}(id=${x.other.id})}" th:classappend="${other != null and other.id == x.other.id} ? 'on'">
+      <i th:text="${@fmt.initials(x.other.fullName)}"></i>
+      <span><b th:text="${x.other.fullName}"></b><small th:text="${#strings.abbreviate(x.last.body, 50)}"></small></span>
+      <em th:if="${x.unread}">mới</em></a>
+  </div>
+  <div class="pt-card chat-empty"><p class="muted">Chọn một cuộc trò chuyện để bắt đầu.</p></div>
 </div>
 </main></body></html>
