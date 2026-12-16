@@ -16,5 +16,9 @@ public class BroadcastLog {
     private String title;
     @Column(length = 2000) private String content;
     private int recipients;
+    private LocalDateTime scheduledAt;
+    private Boolean sent;
+    public boolean isSentOut() { return sent == null || sent; }
+    public void setSent(boolean v) { this.sent = v; }
     private LocalDateTime createdAt = LocalDateTime.now();
 }

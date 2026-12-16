@@ -2,9 +2,9 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title>Tìm gia sư - CoreLink</title></head>
 <body><main>
-<h1 class="headline">Gia sư <span>đã duyệt</span></h1>
+<h1 class="headline">Tìm gia sư <span>phù hợp</span> ngay quanh nhà bạn</h1>
 <form method="get" th:action="@{/gia-su}">
-  <div class="search"><input name="q" th:value="${q}" placeholder="Tìm tên, môn…" aria-label="Từ khóa"><button style="margin:0">Tìm</button></div>
+  <div class="search"><input name="q" th:value="${q}" placeholder="Nhập môn học, lớp hoặc tên gia sư…" aria-label="Từ khóa"><a class="btn ghost" th:href="@{/ph/quet}" style="margin:0;width:auto;white-space:nowrap">◎ Quét GPS</a><button style="margin:0">Tìm kiếm</button></div>
   <details class="card" th:open="${grade != '' or area != '' or maxFee > 0 or minYears > 0 or verified or program != '' or building != '' or trial}">
     <summary>☰ Bộ lọc</summary>
     <label>Cấp học</label><select name="grade"><option value="">Mọi cấp</option><option th:each="s : ${grades}" th:value="${s}" th:text="${s}" th:selected="${s == grade}"></option></select>
@@ -25,6 +25,7 @@
   <a th:href="@{/gia-su(q=${q},grade=${grade},area=${area})}" th:classappend="${subject == ''} ? 'on'">Mọi môn</a>
   <a th:each="s : ${subjects}" th:href="@{/gia-su(q=${q},grade=${grade},area=${area},subject=${s})}" th:classappend="${s == subject} ? 'on'" th:text="${s}"></a>
 </div>
+<h2 th:unless="${#lists.isEmpty(tutors)}" th:text="${#lists.size(tutors)} + ' gia sư phù hợp'"></h2>
 <p class="muted" th:if="${#lists.isEmpty(tutors)}">Không tìm thấy gia sư phù hợp.</p>
 <div class="cards"><th:block th:each="t : ${tutors}"><div th:replace="~{parts :: tutor(${t})}"></div></th:block></div>
 </main></body></html>

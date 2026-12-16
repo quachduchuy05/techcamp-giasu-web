@@ -287,6 +287,9 @@ public class ParentController {
         model.addAttribute("tutors", found);
         model.addAttribute("reasons", found.stream().collect(java.util.stream.Collectors.toMap(TutorProfile::getId,
                 t -> String.join(" · ", Matching.reasons(t, p.getGrade(), p.getArea(), budget)))));
+        model.addAttribute("pct", found.stream().collect(java.util.stream.Collectors.toMap(TutorProfile::getId,
+                t -> Math.min(99, Matching.score(t, p.getGrade(), p.getArea(), budget)))));
+        model.addAttribute("p", p);
         return "ph/suggest";
     }
 

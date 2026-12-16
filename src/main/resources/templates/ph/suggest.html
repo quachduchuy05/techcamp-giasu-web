@@ -2,13 +2,26 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title>Gợi ý gia sư - CoreLink</title></head>
 <body><main>
-<h1>✨ Gợi ý gia sư phù hợp</h1>
-<p class="muted">Xếp hạng theo môn, cấp học, khu vực, ngân sách, xác minh và kinh nghiệm (chấm điểm theo quy tắc, chưa dùng mô hình AI).</p>
-<form class="card row" method="get" th:action="@{/ph/goi-y}">
-  <select name="subject"><option th:each="s : ${subjects}" th:value="${s}" th:text="${s}" th:selected="${s == subject}"></option></select>
-  <input type="number" name="budget" min="0" step="10000" th:value="${budget > 0 ? budget : ''}" placeholder="Ngân sách mỗi buổi">
-  <button>Gợi ý</button>
-</form>
-<p class="muted" th:if="${subject != '' and #lists.isEmpty(tutors)}">Chưa có gia sư dạy môn này.</p>
-<div class="grid"><div th:each="t : ${tutors}"><div th:replace="~{parts :: tutor(${t})}"></div><p class="muted" style="margin:-6px 4px 14px" th:text="'💡 ' + ${reasons.get(t.id)}"></p></div></div>
+<h1>Linko gợi ý gia sư cho con</h1><p class="sub">Kèm lý do cho từng gia sư (chấm điểm theo quy tắc, chưa dùng mô hình AI)</p>
+<div class="pt-cols">
+  <div class="pt-stack">
+    <section class="pt-card tipc"><img th:src="@{/css/mascot-base.png}" alt="" width="72"><div><b>Linko gợi ý</b>
+      <p class="muted" th:text="${#strings.isEmpty(subject)} ? 'Chọn môn để Linko chọn gia sư phù hợp nhất.' : 'Dựa trên môn ' + ${subject} + (${p.grade != null} ? ', cấp ' + ${p.grade} : '') + ', đây là các gia sư phù hợp nhất.'"></p></div></section>
+    <form class="pt-card" method="get" th:action="@{/ph/goi-y}"><div class="row">
+      <select name="subject"><option value="">Chọn môn</option><option th:each="s : ${subjects}" th:value="${s}" th:text="${s}" th:selected="${s == subject}"></option></select>
+      <input type="number" name="budget" min="0" step="10000" th:value="${budget > 0 ? budget : ''}" placeholder="Ngân sách mỗi buổi">
+      <button class="btn" style="width:auto">Gợi ý</button></div></form>
+    <p class="muted" th:if="${subject != '' and #lists.isEmpty(tutors)}">Chưa có gia sư dạy môn này.</p>
+    <section class="pt-card" th:each="t : ${tutors}">
+      <div class="pt-h"><span class="pt-row" style="border:0;padding:0"><i class="ni" th:text="${@fmt.initials(t.account.fullName)}"></i><b th:text="${t.account.fullName}"></b></span><span class="pct" th:text="'Hợp ' + ${pct.get(t.id)} + '%'"></span></div>
+      <p class="muted" th:text="${reasons.get(t.id)}"></p>
+      <div class="actions"><a class="btn ghost" th:href="@{/gia-su/{id}(id=${t.id})}">Xem hồ sơ</a><a class="btn" th:href="@{/gia-su/{id}(id=${t.id})} + '#moi'">Mời dạy</a></div>
+    </section>
+  </div>
+  <section class="pt-card"><div class="pt-h"><h2>Linko đã hiểu về con</h2></div>
+    <div class="pt-row"><span>Học sinh</span><b th:text="${p.studentName != null} ? ${p.studentName} : '—'"></b></div>
+    <div class="pt-row"><span>Cấp học</span><span class="pt-chip" th:text="${p.grade != null} ? ${p.grade} : '—'"></span></div>
+    <div class="pt-row"><span>Khu vực</span><span class="pt-chip g" th:text="${p.area != null} ? ${p.area} : '—'"></span></div>
+    <p class="muted" th:if="${p.goal}" th:text="'Mục tiêu: ' + ${p.goal}"></p></section>
+</div>
 </main></body></html>

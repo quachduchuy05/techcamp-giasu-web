@@ -2,6 +2,8 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title>Chi tiết học sinh - CoreLink Tutor</title></head>
 <body><main>
+<h1>Yêu cầu dạy mới</h1><p class="sub">Phù hợp môn và khu vực của bạn</p>
+<div class="pt-cols"><div class="pt-stack">
 <div class="card tint">
   <div class="row">
     <div class="initials" th:text="${p != null and p.studentName != null and p.studentName != ''} ? ${#strings.substring(p.studentName, 0, 1)} : 'HS'"></div>
@@ -34,6 +36,8 @@
   <p th:if="${r.startAt != null}" th:text="'⏱ Buổi đầu: ' + ${#temporals.format(r.startAt, 'dd/MM/yyyy HH:mm')}"></p>
   <p th:text="'🏠 ' + (${r.online} ? 'Học online' : 'Học trực tiếp tại nhà') + (${r.trial} ? ' · Có học thử' : '')"></p>
 </div>
+</div>
+<div class="pt-stack">
 <details class="card" th:if="${t.listed and t.trialAccepted and r.status.name() == 'OPEN'}"><summary>Đề xuất buổi học thử (60 phút)</summary>
   <form th:action="@{/gs/yeu-cau/{id}/hoc-thu(id=${r.id})}" method="post">
     <label>Thời gian</label><input type="datetime-local" name="startAt" required>
@@ -58,4 +62,5 @@
   </div>
   <form th:if="${invited}" th:action="@{/gs/loi-moi/{id}(id=${invite.id})}" method="post" style="margin-top:8px"><button class="link" name="accept" value="false">Từ chối lời mời</button></form>
 </th:block>
+</div></div>
 </main></body></html>

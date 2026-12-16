@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Thay đổi hồ sơ - CoreLink Tutor</title></head>
+<body><main>
+<h1>Thay đổi hồ sơ</h1><p class="sub">Sửa CCCD, bằng cấp hoặc môn dạy sau khi đã được duyệt</p>
+<p class="muted" th:if="${#lists.isEmpty(pending)}">Bạn không có thay đổi nào đang chờ duyệt.</p>
+<div class="pt-cols" th:unless="${#lists.isEmpty(pending)}">
+  <section class="pt-card"><div class="pt-h"><h2>Thay đổi đang chờ duyệt</h2><span class="pt-chip y">Chờ duyệt thay đổi</span></div>
+    <div th:each="c : ${pending}"><b th:text="${c.label}"></b>
+      <div class="diff old" th:text="${c.oldValue != null} ? ${c.oldValue} : '—'"></div>
+      <div class="diff new" th:text="${c.newValue}"></div></div></section>
+  <div class="pt-stack"><p class="pt-note">🛡 Bản cũ vẫn hiển thị với phụ huynh đến khi bản mới được duyệt.</p>
+    <form class="pt-card" th:action="@{/gs/ho-so/thay-doi/huy}" method="post" data-confirm="Hủy các thay đổi đang chờ?">
+      <div class="pt-h"><h2>Đã gửi</h2></div><p class="muted">Admin so sánh và duyệt hoặc từ chối kèm lý do. Nhãn Đã xác minh luôn khớp với thông tin đang hiển thị.</p>
+      <button class="btn ghost">Hủy thay đổi</button></form></div>
+</div>
+</main></body></html>

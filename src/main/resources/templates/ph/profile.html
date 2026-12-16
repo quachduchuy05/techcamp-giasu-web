@@ -2,26 +2,36 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title>Hồ sơ - CoreLink</title></head>
 <body><main>
-<h1>Hồ sơ phụ huynh &amp; học sinh</h1>
-<form th:action="@{/ph/ho-so}" method="post">
-  <div class="card">
-    <label>Tên phụ huynh</label><input name="fullName" th:value="${me.fullName}" required maxlength="80">
-    <label>Tên học sinh</label><input name="studentName" th:value="${p.studentName}" required maxlength="80">
-    <label>Đối tượng học</label><select name="grade"><option th:each="s : ${grades}" th:value="${s}" th:text="${s}" th:selected="${s == p.grade}"></option></select>
-    <label>Nơi học (trường)</label><input name="school" th:value="${p.school}" maxlength="200">
+<h1>Hoàn tất hồ sơ để bắt đầu</h1><p class="sub">Chỉ mất khoảng 2 phút</p>
+<form th:action="@{/ph/ho-so}" method="post" data-wizard>
+  <div class="step-tabs"><span data-tab="1" class="on"><b>1</b>Thông tin phụ huynh</span><span data-tab="2"><b>2</b>Thông tin học sinh</span><span data-tab="3"><b>3</b>Nơi học và đồng ý</span></div>
+  <div class="pt-cols"><div class="pt-card">
+    <fieldset data-step="1"><h2>Thông tin phụ huynh</h2>
+      <label>Tên phụ huynh</label><input name="fullName" th:value="${me.fullName}" required maxlength="80">
+      <label>Số điện thoại</label><input th:value="${me.username}" disabled></fieldset>
+    <fieldset data-step="2" hidden><h2>Thông tin học sinh</h2>
+      <label>Tên học sinh</label><input name="studentName" th:value="${p.studentName}" required maxlength="80">
+      <label>Đối tượng học</label><select name="grade"><option th:each="s : ${grades}" th:value="${s}" th:text="${s}" th:selected="${s == p.grade}"></option></select>
+      <label>Nơi học (trường)</label><input name="school" th:value="${p.school}" maxlength="200">
+      <label>Mục tiêu học tập</label><textarea name="goal" th:text="${p.goal}" maxlength="1000"></textarea></fieldset>
+    <fieldset data-step="3" hidden><h2>Nơi học và đồng ý</h2>
+      <label>Khu vực</label><select name="area"><option th:each="s : ${areas}" th:value="${s}" th:text="${s}" th:selected="${s == p.area}"></option></select>
+      <label>Địa chỉ</label><input name="address" th:value="${p.address}" maxlength="250">
+      <p class="alert ok" th:if="${p.consented}" th:text="'✔ Bạn đã đồng ý xử lý dữ liệu của con ngày ' + ${#temporals.format(p.consentAt, 'dd/MM/yyyy')}"></p>
+      <label class="opt2" th:unless="${p.consented}"><input type="checkbox" name="consent" value="true" required>
+        <span>Tôi là cha mẹ hoặc người giám hộ, đồng ý cho xử lý thông tin của con để tìm gia sư và quản lý buổi học (Luật 91/2025/QH15). Nếu con từ đủ 7 tuổi, tôi đã hỏi và con đồng ý.
+        <a th:href="@{/phap-ly/bao-mat}" target="_blank">Chính sách bảo mật</a></span></label></fieldset>
+    <div class="actions"><button type="button" class="btn ghost" data-prev>Quay lại</button><button type="button" class="btn" data-next>Tiếp tục</button><button class="btn" data-save hidden>Lưu thay đổi</button></div>
   </div>
-  <div class="card tint">
-    <label>Khu vực</label><select name="area"><option th:each="s : ${areas}" th:value="${s}" th:text="${s}" th:selected="${s == p.area}"></option></select>
-    <label>Địa chỉ</label><input name="address" th:value="${p.address}" maxlength="250">
-    <label>Mục tiêu học tập</label><textarea name="goal" th:text="${p.goal}" maxlength="1000"></textarea>
-  </div>
-  <p class="alert ok" th:if="${p.consented}" th:text="'✔ Bạn đã đồng ý xử lý dữ liệu của con ngày ' + ${#temporals.format(p.consentAt, 'dd/MM/yyyy')}"></p>
-  <label th:unless="${p.consented}" style="display:flex;gap:10px;align-items:flex-start;margin-bottom:14px">
-    <input type="checkbox" name="consent" value="true" required style="margin-top:4px">
-    <span>Tôi là cha mẹ hoặc người giám hộ, đồng ý cho xử lý thông tin của con để tìm gia sư và quản lý buổi học. Nếu con từ đủ 7 tuổi, tôi đã hỏi và con đồng ý.
-      <a th:href="@{/phap-ly/bao-mat}" target="_blank">Chính sách bảo mật</a></span></label>
-  <button class="wide" style="margin:0 0 14px">Lưu thay đổi</button>
+  <div class="pt-stack"><section class="pt-card"><div class="pt-h"><h2>Vì sao cần thông tin này?</h2></div><p class="muted">Để Linko gợi ý đúng gia sư theo lớp, trường và mục tiêu của con. Bạn có thể sửa bất cứ lúc nào.</p></section></div></div>
 </form>
+<script>
+(()=>{const f=document.querySelector('[data-wizard]');if(!f)return;let i=1;const steps=[...f.querySelectorAll('[data-step]')],tabs=[...f.querySelectorAll('[data-tab]')];
+const prev=f.querySelector('[data-prev]'),next=f.querySelector('[data-next]'),save=f.querySelector('[data-save]');
+function show(n){i=n;steps.forEach(s=>s.hidden=+s.dataset.step!==n);tabs.forEach(t=>{t.classList.toggle('on',+t.dataset.tab===n);t.classList.toggle('done',+t.dataset.tab<n)});prev.hidden=n===1;next.hidden=n===3;save.hidden=n!==3}
+next.onclick=()=>{const cur=steps[i-1];for(const el of cur.querySelectorAll('input,select,textarea')){if(!el.checkValidity()){el.reportValidity();return}}show(i+1)};
+prev.onclick=()=>show(i-1);tabs.forEach(t=>t.onclick=()=>show(+t.dataset.tab));show(1)})();
+</script>
 <th:block th:replace="~{push :: card}"></th:block>
 <div class="card menu">
   <a th:href="@{/ph/yeu-cau}">Yêu cầu đã gửi <span>›</span></a>

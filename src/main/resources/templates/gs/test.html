@@ -7,14 +7,24 @@
   <p class="muted" th:if="${#lists.isEmpty(subjects)}">Chưa có bài kiểm tra cho môn bạn dạy.</p>
   <a class="btn wide outline" th:each="s : ${subjects}" th:href="@{/gs/kiem-tra(subject=${s})}" th:text="'Làm bài môn ' + ${s}"></a>
 </div>
-<form th:if="${subject != ''}" th:action="@{/gs/kiem-tra}" method="post">
+<h1 th:if="${subject != ''}">Bài kiểm tra đầu vào</h1><p class="sub" th:if="${subject != ''}" th:text="${#lists.size(questions)} + ' câu · môn ' + ${subject} + ' · có giới hạn thời gian'"></p>
+<div class="pt-cols" th:if="${subject != ''}"><div>
+<form th:if="${subject != ''}" th:action="@{/gs/kiem-tra}" method="post" data-quiz>
   <input type="hidden" name="subject" th:value="${subject}">
-  <div class="card" th:each="q, n : ${questions}">
+  <div class="quiz-top"><span data-qcount></span><span class="pt-chip y" data-timer></span></div><div class="prog"><i data-qbar></i></div>
+  <div class="card" data-q th:each="q, n : ${questions}">
     <b th:text="'Câu ' + ${n.count} + ': ' + ${q.content}"></b>
     <label style="display:flex;gap:10px;font-weight:400" th:each="o, i : ${q.options}"><input type="radio" th:name="'q' + ${q.id}" th:value="${i.count}" required> <span th:text="${o}"></span></label>
   </div>
-  <button class="wide">Nộp bài</button>
-</form>
+  <div class="actions"><button type="button" class="btn ghost" data-qprev>Câu trước</button><button type="button" class="btn" data-qnext>Câu tiếp</button><button class="btn" data-qsubmit hidden>Nộp bài</button></div>
+</form></div>
+<section class="pt-card"><div class="pt-h"><h2>Môn đã đăng ký</h2></div><div class="pt-row" th:each="s : ${subjects}"><span th:text="${s}"></span></div>
+  <p class="muted">Kết quả tự đính kèm vào hồ sơ để Admin tham khảo trước buổi mời gặp.</p></section></div>
+<script>(()=>{const f=document.querySelector('[data-quiz]');if(!f)return;const qs=[...f.querySelectorAll('[data-q]')];let i=0;let left=qs.length*90;
+const prev=f.querySelector('[data-qprev]'),next=f.querySelector('[data-qnext]'),sub=f.querySelector('[data-qsubmit]'),cnt=f.querySelector('[data-qcount]'),bar=f.querySelector('[data-qbar]'),tm=f.querySelector('[data-timer]');
+function show(n){i=n;qs.forEach((q,k)=>q.hidden=k!==n);cnt.textContent='Câu '+(n+1)+' / '+qs.length;bar.style.width=((n+1)/qs.length*100)+'%';prev.hidden=n===0;next.hidden=n===qs.length-1;sub.hidden=n!==qs.length-1}
+next.onclick=()=>{if(!qs[i].querySelector('input:checked')){qs[i].querySelector('input').reportValidity();return}show(i+1)};prev.onclick=()=>show(i-1);
+const t=setInterval(()=>{left--;tm.textContent='⏱ Còn '+String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');if(left<=0){clearInterval(t);qs.forEach(q=>q.hidden=false);f.submit()}},1000);show(0)})();</script>
 <div class="card" th:if="${subject == '' and !#lists.isEmpty(results)}"><h2>Kết quả đã làm</h2>
   <p th:each="k : ${results}" th:text="${k.subject} + ': ' + ${k.correct} + '/' + ${k.total} + ' · ' + ${#temporals.format(k.createdAt, 'dd/MM/yyyy')}"></p></div>
 </main></body></html>

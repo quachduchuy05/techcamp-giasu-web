@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Tin nhắn liên quan khiếu nại - CoreLink Admin</title></head>
+<body><main>
+<div class="pt-note">🔒 Chỉ mở được khi có phiếu khiếu nại. Mỗi lần mở đều được ghi vào nhật ký.</div>
+<div class="grid2">
+ <div class="stack">
+  <section class="panel"><div class="ph"><b>Bước 1. Chọn phiếu khiếu nại</b></div>
+    <p class="muted" th:if="${#lists.isEmpty(list)}">Chưa có phiếu khiếu nại hoặc vi phạm.</p>
+    <div class="sug" th:each="p : ${list}" style="grid-template-columns:auto 1fr auto">
+      <span class="pill v" th:text="'KN-' + ${#numbers.formatInteger(p.id, 4)}"></span><b th:text="${p.subject}"></b>
+      <span th:if="${x != null and x.id == p.id}" class="pill g">✓ Đã chọn</span>
+      <a th:unless="${x != null and x.id == p.id}" th:href="@{/admin/tranh-chap(ticket=${p.id})}">Chọn</a></div></section>
+  <section class="panel" th:if="${x != null}"><div class="ph"><b>Bước 2. Đọc đoạn chat liên quan</b><span class="pill">Chỉ xem</span></div>
+    <p class="muted" th:if="${#lists.isEmpty(history)}">Không có tin nhắn.</p>
+    <div class="msg" th:each="m : ${history}" th:classappend="${m.sender.id == x.author.id} ? 'me'"><small th:text="${m.sender.fullName} + ' · ' + ${#temporals.format(m.sentAt, 'dd/MM HH:mm')}"></small><p class="pre" th:text="${m.body}"></p></div></section>
+ </div>
+ <div class="stack" th:if="${x != null}"><section class="panel"><div class="ph"><b>Xong rồi?</b></div><p class="muted">Quay lại phiếu để chốt hướng xử lý.</p>
+   <a class="btn" th:href="@{/admin/phieu/{id}(id=${x.id})}" th:text="'Về phiếu KN-' + ${#numbers.formatInteger(x.id, 4)}"></a></section></div>
+</div>
+</main></body></html>

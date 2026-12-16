@@ -240,6 +240,46 @@ public class TutorController {
     }
 
     /** Gia sư xác nhận sẽ đến buổi mời gặp tại văn phòng. */
+    @GetMapping("/danh-gia")
+    String myReviews(Principal principal, Model model) {
+        TutorProfile t = core.tutor(principal);
+        var list = reviews.findByTutorAndHiddenFalseOrderByCreatedAtDesc(t);
+        model.addAttribute("t", t);
+        model.addAttribute("reviews", list);
+        model.addAttribute("avg", list.stream().mapToInt(Review::getStars).average().orElse(0));
+        model.addAttribute("trials", lessons.findByTutorOrderByStartAtDesc(t).stream()
+                .filter(l -> l.getType() == LessonType.TRIAL && l.getTrialDecision() != null).toList());
+        return "gs/reviews";
+    }
+
+    @PostMapping("/danh-gia/{id}/tra-loi")
+    String replyReview(@PathVariable Long id, @RequestParam String reply, Principal principal, RedirectAttributes ra) {
+        TutorProfile t = core.tutor(principal);
+        Review r = reviews.findById(id).filter(x -> x.getTutor().getId().equals(t.getId())).orElseThrow(Core::notFound);
+        Core.require(r.getTutorReply() == null, "Bạn chỉ trả lời công khai một lần cho mỗi đánh giá.");
+        Core.require(!reply.isBlank(), "Hãy nhập nội dung trả lời.");
+        r.setTutorReply(Core.text(reply, 500));
+        ra.addFlashAttribute("ok", "Đã đăng trả lời công khai.");
+        return "redirect:/gs/danh-gia";
+    }
+
+    /** Thay đổi hồ sơ đang chờ duyệt: so sánh trước/sau và hủy. */
+    @GetMapping("/ho-so/thay-doi")
+    String changes(Principal principal, Model model) {
+        TutorProfile t = core.tutor(principal);
+        model.addAttribute("t", t);
+        model.addAttribute("pending", profileChanges.findByTutorAndStatus(t, ChangeStatus.PENDING));
+        return "gs/changes";
+    }
+
+    @PostMapping("/ho-so/thay-doi/huy")
+    String cancelChanges(Principal principal, RedirectAttributes ra) {
+        TutorProfile t = core.tutor(principal);
+        profileChanges.deleteAll(profileChanges.findByTutorAndStatus(t, ChangeStatus.PENDING));
+        ra.addFlashAttribute("ok", "Đã hủy các thay đổi đang chờ duyệt.");
+        return "redirect:/gs/ho-so/thay-doi";
+    }
+
     /** Gia sư báo cáo một đánh giá sai sự thật để quản trị kiểm duyệt. */
     @PostMapping("/danh-gia/{id}/bao-cao")
     String reportReview(@PathVariable Long id, @RequestParam String reason, Principal principal, RedirectAttributes ra) {

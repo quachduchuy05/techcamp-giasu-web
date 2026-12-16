@@ -54,12 +54,13 @@ public class AdminController {
     private final MeetingSlots meetingSlots;
     private final ErasureRequests erasures;
     private final Broadcasts broadcasts;
+    private final techcamp.giasu.service.BroadcastJob job;
 
     public AdminController(Questions questions, TestResults results, Violations violations, PushDevices devices, Accounts accounts, Parents parents, Tutors tutors, Certificates certificates, Requests requests,
                            Invitations invitations, Lessons lessons, Tickets tickets, Messages messages, Reviews reviews,
                            AuditLogs audits, Catalog catalog, Settings settings, Core core, Matching matching,
-                           PasswordEncoder encoder, MeetingSlots meetingSlots, ErasureRequests erasures, Broadcasts broadcasts) {
-        this.meetingSlots = meetingSlots; this.erasures = erasures; this.broadcasts = broadcasts;
+                           PasswordEncoder encoder, MeetingSlots meetingSlots, ErasureRequests erasures, Broadcasts broadcasts, techcamp.giasu.service.BroadcastJob job) {
+        this.job = job; this.meetingSlots = meetingSlots; this.erasures = erasures; this.broadcasts = broadcasts;
         this.questions = questions; this.results = results; this.violations = violations; this.devices = devices; this.accounts = accounts; this.parents = parents; this.tutors = tutors; this.certificates = certificates;
         this.requests = requests; this.invitations = invitations; this.lessons = lessons; this.tickets = tickets;
         this.messages = messages; this.reviews = reviews; this.audits = audits; this.catalog = catalog;
@@ -1016,6 +1017,21 @@ public class AdminController {
         return "redirect:/admin/yeu-cau/" + r.getId();
     }
 
+    /** Tin nhắn tranh chấp: bước 1 chọn phiếu, bước 2 đọc đoạn chat liên quan (ghi nhật ký). */
+    @GetMapping("/tranh-chap")
+    String disputes(@RequestParam(required = false) Long ticket, Principal principal, Model model) {
+        var list = tickets.findAllByOrderByCreatedAtDesc().stream()
+                .filter(x -> (x.getType() == TicketType.DISPUTE || x.getType() == TicketType.VIOLATION) && x.getTarget() != null).toList();
+        model.addAttribute("list", list);
+        if (ticket != null) {
+            Ticket t = tickets.findById(ticket).filter(list::contains).orElseThrow(Core::notFound);
+            core.audit(principal, "Xem tin nhắn theo phiếu #" + ticket);
+            model.addAttribute("x", t);
+            model.addAttribute("history", messages.between(t.getAuthor(), t.getTarget()));
+        }
+        return "admin/disputes";
+    }
+
     @GetMapping("/phieu/{id}")
     String ticket(@PathVariable Long id, @RequestParam(defaultValue = "false") boolean chat, Principal principal, Model model) {
         Ticket t = tickets.findById(id).orElseThrow(Core::notFound);
@@ -1217,6 +1233,8 @@ public class AdminController {
 
     @GetMapping("/thong-bao")
     String broadcastForm(Model model) {
+        model.addAttribute("nParent", job.audience("PARENT").size());
+        model.addAttribute("nTutor", job.audience("TUTOR").size());
         model.addAttribute("kinds", BROADCAST_KINDS);
         model.addAttribute("history", broadcasts.findTop20ByOrderByCreatedAtDesc());
         return "admin/broadcast";
@@ -1224,19 +1242,21 @@ public class AdminController {
 
     @PostMapping("/thong-bao")
     String broadcast(@RequestParam String group, @RequestParam String body, @RequestParam(defaultValue = "") String title,
-                     @RequestParam(defaultValue = "") String kind, Principal principal, RedirectAttributes ra) {
+                     @RequestParam(defaultValue = "") String kind, @RequestParam(defaultValue = "now") String when,
+                     @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME) LocalDateTime at,
+                     Principal principal, RedirectAttributes ra) {
         Core.require(!body.isBlank(), "Nhập nội dung.");
         Core.require(List.of("ALL", "PARENT", "TUTOR").contains(group), "Chọn nhóm nhận thông báo.");
-        List<Account> to = accounts.findAll().stream()
-                .filter(a -> a.getRole() != Role.ADMIN && !a.isLocked() && ("ALL".equals(group) || a.getRole().name().equals(group))).toList();
-        String head = title.isBlank() ? "" : Core.text(title, 120) + ": ";
-        to.forEach(a -> core.notify(a, head + body, null));
+        boolean later = "later".equals(when);
+        Core.require(!later || (at != null && at.isAfter(LocalDateTime.now())), "Hãy chọn giờ hẹn trong tương lai.");
         BroadcastLog log = new BroadcastLog();
         log.setSender(core.me(principal)); log.setAudience(group); log.setKind(BROADCAST_KINDS.contains(kind) ? kind : "Thông tin chung");
-        log.setTitle(title.isBlank() ? Core.text(body, 60) : Core.text(title, 120)); log.setContent(Core.text(body, 2000)); log.setRecipients(to.size());
+        log.setTitle(title.isBlank() ? Core.text(body, 60) : Core.text(title, 120)); log.setContent(Core.text(body, 2000));
+        if (later) { log.setScheduledAt(at); log.setSent(false); }
+        else job.deliver(log);
         broadcasts.save(log);
-        core.audit(principal, "Gửi thông báo tới " + group + ": " + head + body);
-        ra.addFlashAttribute("ok", "Đã gửi tới " + to.size() + " người.");
+        core.audit(principal, (later ? "Hẹn giờ gửi thông báo tới " : "Gửi thông báo tới ") + group + ": " + log.getTitle());
+        ra.addFlashAttribute("ok", later ? "Đã hẹn giờ gửi thông báo." : "Đã gửi tới " + log.getRecipients() + " người.");
         return "redirect:/admin/thong-bao";
     }
 
