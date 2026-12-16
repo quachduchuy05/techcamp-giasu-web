@@ -6,6 +6,7 @@
   <meta name="robots" th:content="${indexable} ? 'index,follow' : 'noindex'">
   <title th:replace="${title}">CoreLink</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
+  <link rel="stylesheet" th:if="${me != null and me.role.name() == 'ADMIN'}" th:href="@{/css/admin.css}">
   <link rel="manifest" th:href="@{/manifest.webmanifest}">
   <link rel="icon" type="image/png" th:href="@{/css/favicon.png}">
   <link rel="apple-touch-icon" th:href="@{/css/icon-192.png}">
@@ -13,7 +14,7 @@
   <meta name="_csrf" th:if="${me != null}" th:content="${_csrf?.token}">
 </head>
 <body th:with="tutor=${me != null and me.role.name() == 'TUTOR'}, admin=${me != null and me.role.name() == 'ADMIN'}, parent=${me != null and me.role.name() == 'PARENT'}"
-      th:classappend="${landing == true} ? 'landing' : ('tutor-app' + (${admin} ? ' admin-app' : '') + (${me != null} ? ' glass' : '') + (${parent} ? ' parent-app' : '') + (${me == null} ? ' no-tabs' : ''))">
+      th:classappend="${landing == true} ? 'landing' : (${admin} ? 'adm-app' : ('tutor-app' + (${me != null} ? ' glass' : '') + (${parent} ? ' parent-app' : '') + (${me == null} ? ' no-tabs' : '')))">
 <header class="noprint" th:if="${landing == true}">
 <div class="bar">
 <a class="logo" th:href="@{/}"><img th:src="@{/css/logo.png}" alt="" width="48" height="48"><span>CoreLink<small>Tutor</small></span></a>
@@ -54,21 +55,49 @@
   <a th:href="@{/tin-nhan}" th:classappend="${#strings.startsWith(path, '/tin-nhan')} ? 'on'"><svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 0 0-7 12l-1 4 4-1a8 8 0 1 0 4-15z"/><path d="M8.5 12h.1M12 12h.1M15.5 12h.1"/></svg>Trò chuyện<em th:if="${newMessages > 0}" th:text="${newMessages}"></em></a>
   <a th:href="@{/ph/ho-so}" th:classappend="${path == '/ph/ho-so' or path == '/ho-tro' or path == '/tai-khoan'} ? 'on'"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M5 21c0-4 3-6 7-6s7 2 7 6"/></svg>Hồ sơ</a>
 </nav>
-<header class="app-bar noprint" th:if="${admin}">
-  <div class="bar">
-    <a class="back" th:if="${back}" th:href="@{${back}}" aria-label="Quay lại">←</a>
-    <a class="brand" th:unless="${heading}" th:href="@{/admin}"><img th:src="@{/css/logo.png}" alt="" width="42" height="42"><span><b>CoreLink</b><small>Admin</small></span></a>
-    <span class="app-title" th:if="${heading}" th:text="${heading}"></span>
-    <span class="place" th:unless="${heading}" th:text="'🗓 Tháng ' + ${#temporals.format(#temporals.createNow(), 'MM/yyyy')}"></span>
-    <a class="bell" th:if="${me.adminRole.name() != 'REVIEWER'}" th:href="@{/admin/nguoi-dung}" aria-label="Tìm người dùng">🔍</a>
-    <a class="bell" th:href="@{/tai-khoan}" aria-label="Tài khoản">⚙</a>
+<aside class="adm-side noprint" th:if="${admin}" th:with="r=${me.adminRole.name()}">
+  <a class="adm-brand" th:href="@{/admin}"><img th:src="@{/css/logo.png}" alt="" width="40" height="40"><span><b>CoreLink</b><small>Admin</small></span></a>
+  <nav aria-label="Menu quản trị">
+  <p class="adm-grp">Tổng quan</p>
+  <a th:href="@{/admin}" th:classappend="${path == '/admin'} ? 'on'"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Bảng điều khiển</span></a>
+  <p class="adm-grp" th:if="${r != 'SUPPORT'}">Hồ sơ gia sư</p>
+  <a th:if="${r != 'SUPPORT'}" th:href="@{/admin/duyet}" th:classappend="${#strings.startsWith(path, '/admin/duyet')} ? 'on'"><svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></svg><span>Hàng chờ hồ sơ</span><em th:if="${badgeReview > 0}" th:text="${badgeReview}"></em></a>
+  <p class="adm-grp" th:if="${r != 'REVIEWER'}">Vận hành</p>
+  <a th:if="${r != 'REVIEWER'}" th:href="@{/admin/yeu-cau}" th:classappend="${#strings.startsWith(path, '/admin/yeu-cau')} ? 'on'"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/></svg><span>Ghép lớp &amp; GPS</span><em th:if="${badgeMatch > 0}" th:text="${badgeMatch}"></em></a>
+  <a th:if="${r != 'REVIEWER'}" th:href="@{/admin/lop}" th:classappend="${#strings.startsWith(path, '/admin/lop') or #strings.startsWith(path, '/admin/buoi-hoc')} ? 'on'"><svg viewBox="0 0 24 24"><path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z"/><path d="M9 4v12"/></svg><span>Lớp &amp; buổi học</span></a>
+  <p class="adm-grp" th:if="${r != 'REVIEWER'}">Hỗ trợ</p>
+  <a th:if="${r != 'REVIEWER'}" th:href="@{/admin/phieu}" th:classappend="${#strings.startsWith(path, '/admin/phieu')} ? 'on'"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.400-1 .9-1 1.700M12 17h.1"/></svg><span>Khiếu nại &amp; vi phạm</span><em th:if="${badgeSupport > 0}" th:text="${badgeSupport}"></em></a>
+  <a th:if="${r != 'REVIEWER'}" th:href="@{/admin/danh-gia}" th:classappend="${#strings.startsWith(path, '/admin/danh-gia')} ? 'on'"><svg viewBox="0 0 24 24"><path d="M12 4l2.400 5 5.600.7-4.100 3.800 1.100 5.500L12 16.300 7 19l1.100-5.500L4 9.700 9.600 9z"/></svg><span>Đánh giá</span></a>
+  <p class="adm-grp">Quản lý</p>
+  <a th:if="${r != 'REVIEWER'}" th:href="@{/admin/nguoi-dung}" th:classappend="${#strings.startsWith(path, '/admin/nguoi-dung')} ? 'on'"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.500"/><path d="M3 20c0-3.500 2.700-5.500 6-5.500s6 2 6 5.500M16 5a3.500 3.500 0 0 1 0 7M18 15c2 .6 3 2.200 3 5"/></svg><span>Tài khoản</span></a>
+  <a th:if="${r == 'SUPER'}" th:href="@{/admin/quan-tri-vien}" th:classappend="${#strings.startsWith(path, '/admin/quan-tri-vien')} ? 'on'"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3"/></svg><span>Quản trị viên</span></a>
+  <a th:if="${r != 'REVIEWER'}" th:href="@{/admin/danh-muc}" th:classappend="${#strings.startsWith(path, '/admin/danh-muc')} ? 'on'"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.1M4 12h.1M4 18h.1"/></svg><span>Danh mục</span></a>
+  <a th:if="${r == 'SUPER'}" th:href="@{/admin/cau-hoi}" th:classappend="${#strings.startsWith(path, '/admin/cau-hoi')} ? 'on'"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6"/></svg><span>Hạng &amp; bài kiểm tra</span></a>
+  <a th:if="${r == 'SUPER'}" th:href="@{/admin/thong-bao}" th:classappend="${#strings.startsWith(path, '/admin/thong-bao')} ? 'on'"><svg viewBox="0 0 24 24"><path d="M21 4L3 11l7 3 3 7z"/></svg><span>Thông báo</span></a>
+  <a th:if="${r == 'SUPER'}" th:href="@{/admin/cau-hinh}" th:classappend="${#strings.startsWith(path, '/admin/cau-hinh')} ? 'on'"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6"/></svg><span>Hệ thống</span></a>
+  <a th:if="${r == 'SUPER'}" th:href="@{/admin/thong-ke}" th:classappend="${#strings.startsWith(path, '/admin/thong-ke') or #strings.startsWith(path, '/admin/bao-cao')} ? 'on'"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg><span>Thống kê</span></a>
+  <a th:if="${r == 'SUPER'}" th:href="@{/admin/nhat-ky}" th:classappend="${#strings.startsWith(path, '/admin/nhat-ky')} ? 'on'"><svg viewBox="0 0 24 24"><path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg><span>Nhật ký thao tác</span></a>
+  </nav>
+  <a class="adm-me" th:href="@{/tai-khoan}"><i th:text="${#strings.toUpperCase(#strings.substring(me.fullName, 0, 1))}"></i><span><b th:text="${me.fullName}"></b><small th:text="${me.adminRole.label}"></small></span></a>
+</aside>
+<header class="adm-top noprint" th:if="${admin}">
+  <a class="adm-back" th:if="${back}" th:href="@{${back}}" aria-label="Quay lại">←</a>
+  <div class="adm-greet" th:if="${path == '/admin'}"><i th:text="${#strings.toUpperCase(#strings.substring(me.fullName, 0, 1))}"></i><span><small th:text="${admSub}"></small><b th:text="${me.fullName}"></b></span><u th:text="${me.adminRole.label}"></u></div>
+  <div class="adm-title" th:classappend="${path == '/admin'} ? 'desk'">
+    <h1 th:text="${heading ?: admTitle}">Quản trị</h1>
+    <p th:if="${admSub != null and heading == null}" th:text="${admSub}"></p>
   </div>
+  <form class="adm-search" th:if="${me.adminRole.name() != 'REVIEWER'}" th:action="@{/admin/nguoi-dung}" method="get" role="search">
+    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/></svg><input name="q" placeholder="Tìm hồ sơ, gia sư, mã lớp…" aria-label="Tìm kiếm">
+  </form>
+  <a class="adm-bell" th:href="@{/admin/phieu}" aria-label="Hỗ trợ"><svg viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.500 2h-15zM10 21h4"/></svg><i th:if="${badgeSupport > 0}"></i></a>
 </header>
-<nav class="tabs noprint" th:if="${admin and hideTabs != true}" th:with="r=${me.adminRole.name()}">
-  <a th:if="${r != 'SUPPORT'}" th:href="@{/admin/duyet}" th:classappend="${#strings.startsWith(path, '/admin/duyet')} ? 'on'"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><circle cx="12" cy="10" r="3"/><path d="M7.5 17c1-2 2.6-3 4.5-3s3.500 1 4.500 3"/></svg>Duyệt GS</a>
-  <a th:if="${r != 'REVIEWER'}" th:href="@{/admin/lop}" th:classappend="${#strings.startsWith(path, '/admin/lop') or #strings.startsWith(path, '/admin/yeu-cau') or #strings.startsWith(path, '/admin/buoi-hoc')} ? 'on'"><svg viewBox="0 0 24 24"><path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h12M9 8h6M9 11h4"/></svg>Lớp học</a>
-  <a th:if="${r != 'REVIEWER'}" th:href="@{/admin/phieu}" th:classappend="${#strings.startsWith(path, '/admin/phieu')} ? 'on'"><svg viewBox="0 0 24 24"><path d="M5 14v-2a7 7 0 0 1 14 0v2M5 14h3v5H6a1 1 0 0 1-1-1zM19 14h-3v5h2a1 1 0 0 0 1-1zM16 19c0 2-2 2-4 2"/></svg>Hỗ trợ</a>
-  <a th:href="@{/admin}" th:classappend="${path == '/admin'} ? 'on'"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 17v-4M12 17V8M16 17v-6"/></svg>Báo cáo</a>
+<nav class="adm-tabs noprint" th:if="${admin and hideTabs != true}" th:with="r=${me.adminRole.name()}">
+  <a th:href="@{/admin}" th:classappend="${path == '/admin'} ? 'on'"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Tổng quan</span></a>
+  <a th:if="${r != 'SUPPORT'}" th:href="@{/admin/duyet}" th:classappend="${#strings.startsWith(path, '/admin/duyet')} ? 'on'"><svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></svg><span>Hồ sơ</span><em th:if="${badgeReview > 0}" th:text="${badgeReview}"></em></a>
+  <a th:if="${r != 'REVIEWER'}" th:href="@{/admin/lop}" th:classappend="${#strings.startsWith(path, '/admin/lop') or #strings.startsWith(path, '/admin/yeu-cau') or #strings.startsWith(path, '/admin/buoi-hoc')} ? 'on'"><svg viewBox="0 0 24 24"><path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z"/><path d="M9 4v12"/></svg><span>Lớp học</span></a>
+  <a th:if="${r != 'REVIEWER'}" th:href="@{/admin/phieu}" th:classappend="${#strings.startsWith(path, '/admin/phieu') or #strings.startsWith(path, '/admin/danh-gia')} ? 'on'"><svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 0 0-7 12l-1 4 4-1a8 8 0 1 0 4-15z"/></svg><span>Hỗ trợ</span><em th:if="${badgeSupport > 0}" th:text="${badgeSupport}"></em></a>
+  <a th:href="@{/admin/them}" th:classappend="${path == '/admin/them' or #strings.startsWith(path, '/admin/nguoi-dung') or #strings.startsWith(path, '/admin/quan-tri-vien') or #strings.startsWith(path, '/admin/danh-muc') or #strings.startsWith(path, '/admin/cau-') or #strings.startsWith(path, '/admin/thong-') or #strings.startsWith(path, '/admin/nhat-ky') or #strings.startsWith(path, '/admin/bao-cao') or path == '/tai-khoan'} ? 'on'"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.500"/><rect x="14" y="4" width="6" height="6" rx="1.500"/><rect x="4" y="14" width="6" height="6" rx="1.500"/><rect x="14" y="14" width="6" height="6" rx="1.500"/></svg><span>Thêm</span></a>
 </nav>
 <header class="app-bar noprint" th:if="${tutor}">
   <div class="bar">

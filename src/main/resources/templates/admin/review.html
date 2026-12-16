@@ -1,40 +1,51 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
-<head><title>Duyệt hồ sơ - CoreLink Admin</title></head>
+<head><title>Hàng chờ hồ sơ - CoreLink Admin</title></head>
 <body><main>
-<h1 style="margin-bottom:18px">Duyệt hồ sơ gia sư</h1>
-<p class="sub">Thẩm định danh tính &amp; chất lượng chuyên môn</p>
-<div class="stats">
-  <div class="stat"><b class="blue" th:text="${waiting}"></b>Hồ sơ chờ duyệt</div>
-  <div class="stat"><b th:text="${ongoing}"></b>Lớp đang dạy</div>
-  <div class="stat"><b class="amber" th:text="${openTickets}"></b>Yêu cầu hỗ trợ</div>
-</div>
+<div class="q-banner" th:if="${overdue > 0}"><span th:text="'⚠ ' + ${overdue} + ' hồ sơ quá hạn SLA ' + ${slaDays} + ' ngày'"></span><a th:href="@{/admin/duyet}">Lọc hồ sơ quá hạn</a></div>
 <div class="chips solid">
-  <a th:href="@{/admin/duyet}" th:classappend="${tab == 'wait'} ? 'on'" th:text="'Chờ duyệt (' + ${waiting} + ')'"></a>
-  <a th:href="@{/admin/duyet(tab='ok')}" th:classappend="${tab == 'ok'} ? 'on'">Đã xác minh</a>
-  <a th:href="@{/admin/duyet(tab='more')}" th:classappend="${tab == 'more'} ? 'on'">Cần bổ sung</a>
+  <a th:href="@{/admin/duyet}" th:classappend="${tab == 'wait'} ? 'on'" th:text="'Chờ duyệt ' + ${waiting}"></a>
+  <a th:href="@{/admin/duyet(tab='more')}" th:classappend="${tab == 'more'} ? 'on'" th:text="'Cần bổ sung ' + ${more}"></a>
+  <a th:href="@{/admin/duyet(tab='ok')}" th:classappend="${tab == 'ok'} ? 'on'" th:text="'Đã xác minh ' + ${verifiedCount}"></a>
 </div>
 <p class="muted" th:if="${#lists.isEmpty(list)}">Không có hồ sơ nào.</p>
-<div class="cards">
-  <div class="card" th:each="a, st : ${list}" th:classappend="${st.even} ? 'tint'">
-    <div class="who">
-      <img th:if="${a.t.avatar}" class="avatar" th:src="@{/anh/{f}(f=${a.t.avatar})}" alt="">
-      <div th:unless="${a.t.avatar}" class="avatar">🎓</div>
-      <h3 th:text="${a.t.account.fullName}"></h3>
-      <span class="tag" th:classappend="${a.state == 'wait'} ? 'warn' : (${a.state == 'ok'} ? 'ok-tag' : 'danger')"
-            th:text="${a.state == 'wait'} ? 'Chờ duyệt' : (${a.state == 'ok'} ? 'Đã xác minh' : 'Cần bổ sung')"></span>
+
+<!-- Máy tính: bảng -->
+<div class="card table q-table" th:unless="${#lists.isEmpty(list)}">
+  <table>
+    <thead><tr><th>Ứng viên</th><th>Môn</th><th>Ngày nộp</th><th>Trạng thái</th><th>SLA</th><th>Giấy tờ</th><th></th></tr></thead>
+    <tbody>
+      <tr th:each="a, st : ${list}">
+        <td><div class="who"><img th:if="${a.t.avatar}" class="avatar" th:src="@{/anh/{f}(f=${a.t.avatar})}" alt="">
+          <span th:unless="${a.t.avatar}" class="avatar" th:classappend="'av' + (${st.index % 5} + 1)" th:text="${@fmt.initials(a.t.account.fullName)}"></span>
+          <div><b th:text="${a.t.account.fullName}"></b><span class="id-sub" th:text="${@fmt.code(a.t.id)}"></span></div></div></td>
+        <td th:text="${a.t.subjects ?: 'Chưa khai môn'}"></td>
+        <td th:text="${#temporals.format(a.t.account.createdAt, 'dd/MM')}"></td>
+        <td><span class="pill" th:classappend="${a.state == 'wait'} ? 'v' : (${a.state == 'ok'} ? 'g' : 'o')" th:text="${a.state == 'wait'} ? 'Chờ duyệt' : (${a.state == 'ok'} ? 'Đã xác minh' : 'Cần bổ sung')"></span></td>
+        <td><th:block th:if="${a.state == 'wait'}" th:with="left=${slaLeft.get(a.t.id)}">
+          <span class="pill r" th:if="${left < 0}" th:text="'⏱ Quá ' + ${-left} + ' ngày'"></span>
+          <span class="pill g" th:if="${left >= 0}" th:text="'⏱ Còn ' + ${left} + ' ngày'"></span></th:block>
+          <span th:unless="${a.state == 'wait'}" class="muted">—</span></td>
+        <td><span class="pill" th:classappend="${a.t.identityStatus.name() == 'APPROVED'} ? 'g'" th:text="${a.t.identityStatus.name() == 'APPROVED'} ? '✓ CCCD' : 'CCCD: ' + ${a.t.identityStatus.label}"></span></td>
+        <td><a class="btn soft" th:href="@{/admin/duyet/gia-su/{id}(id=${a.t.id})}">Mở</a></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- Điện thoại: thẻ -->
+<div class="q-list">
+  <a class="q-item" th:each="a, st : ${list}" th:href="@{/admin/duyet/gia-su/{id}(id=${a.t.id})}">
+    <div class="top">
+      <div class="who"><img th:if="${a.t.avatar}" class="avatar" th:src="@{/anh/{f}(f=${a.t.avatar})}" alt="">
+        <span th:unless="${a.t.avatar}" class="avatar" th:classappend="'av' + (${st.index % 5} + 1)" th:text="${@fmt.initials(a.t.account.fullName)}"></span>
+        <div><h3 th:text="${a.t.account.fullName}"></h3><p class="meta" th:text="${a.t.subjects ?: 'Chưa khai môn'}"></p></div></div>
+      <th:block th:if="${a.state == 'wait'}" th:with="left=${slaLeft.get(a.t.id)}">
+        <span class="pill r" th:if="${left < 0}" th:text="'⏱ Quá ' + ${-left} + ' ngày'"></span>
+        <span class="pill g" th:if="${left >= 0}" th:text="'⏱ Còn ' + ${left} + ' ngày'"></span></th:block>
+      <span th:unless="${a.state == 'wait'}" class="pill" th:classappend="${a.state == 'ok'} ? 'g' : 'o'" th:text="${a.state == 'ok'} ? 'Đã xác minh' : 'Cần bổ sung'"></span>
     </div>
-    <p class="meta" th:text="${(a.t.school != null and a.t.school != '' ? a.t.school + ' · ' : '') + (a.t.subjects ?: 'Chưa khai môn') + (a.t.area != null and a.t.area != '' ? ' · ' + a.t.area : '')}"></p>
-    <div class="checks-row">
-      <span class="tag" th:classappend="${a.t.identityStatus.name() == 'APPROVED'} ? 'ok-tag'" th:text="(${a.t.identityStatus.name() == 'APPROVED'} ? '✓ ' : '') + 'CCCD' + (${a.t.identityStatus.name() == 'NONE'} ? ': chưa gửi' : (${a.t.identityStatus.name() == 'PENDING'} ? ': chờ' : ''))"></span>
-      <span class="tag" th:classappend="${a.hasCertificate} ? 'ok-tag'" th:text="${a.hasCertificate} ? '✓ Bằng cấp' : 'Chưa duyệt bằng'"></span>
-      <span class="tag" th:classappend="${a.t.committedAt != null} ? 'ok-tag'" th:text="${a.t.committedAt != null} ? '✓ Cam kết TT 29' : 'Chưa cam kết'"></span>
-      <span class="tag" th:classappend="${a.t.contractSignedAt != null} ? 'ok-tag'" th:text="${a.t.contractSignedAt != null} ? '✓ Đã ký HĐ' : 'Chưa ký HĐ'"></span>
-    </div>
-    <div class="actions" style="justify-content:space-between">
-      <a class="btn ghost narrow-btn" th:href="@{/admin/duyet/gia-su/{id}(id=${a.t.id})}">Xem giấy tờ</a>
-      <a class="btn narrow-btn" th:if="${a.state == 'wait'}" th:href="@{/admin/duyet/gia-su/{id}(id=${a.t.id})}">Thẩm định &amp; duyệt</a>
-    </div>
-  </div>
+    <div class="q-meta"><span th:text="'Nộp ' + ${#temporals.format(a.t.account.createdAt, 'dd/MM')} + ' · ' + (${a.state == 'wait'} ? 'Chờ duyệt' : (${a.state == 'ok'} ? 'Đã xác minh' : 'Cần bổ sung'))"></span><span class="link">Mở ›</span></div>
+  </a>
 </div>
 </main></body></html>

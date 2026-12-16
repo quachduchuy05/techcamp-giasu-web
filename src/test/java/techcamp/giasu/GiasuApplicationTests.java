@@ -274,6 +274,14 @@ class GiasuApplicationTests {
 		ok(post("/sos"), parent);
 		assertEquals(beforeSos + 1, tickets.count());
 		assertEquals(true, html("/admin/phieu", admin).contains("🆘 SOS"));
+
+		// Giao diện admin mới: khung có thanh bên, tổng quan, hàng chờ, thống kê và trang "Thêm"
+		String dash = html("/admin", admin);
+		for (String part : new String[]{"adm-side", "adm-tabs", "Cần xử lý ngay", "Tuyển gia sư", "Hàng chờ hồ sơ"})
+			assertEquals(true, dash.contains(part), part);
+		assertEquals(true, html("/admin/duyet", admin).contains("Chờ duyệt"));
+		assertEquals(true, html("/admin/thong-ke", admin).contains("Điểm trung bình"));
+		assertEquals(true, html("/admin/them", admin).contains("Đăng xuất"));
 		page("/ho-tro", parent);
 		var phone = settings.findByCode("SUPPORT_PHONE").orElseThrow();
 		ok(post("/admin/cau-hinh/" + phone.getId()).param("content", "0988000111"), admin);

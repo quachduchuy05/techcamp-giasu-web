@@ -20,9 +20,37 @@ public class Advice {
     private final Notifications notifications;
     private final Messages messages;
     private final Settings settings;
+    private final Tutors tutors;
+    private final Certificates certificates;
+    private final Requests requests;
+    private final Tickets tickets;
 
-    public Advice(Accounts accounts, Notifications notifications, Messages messages, Settings settings) {
+    public Advice(Accounts accounts, Notifications notifications, Messages messages, Settings settings,
+                  Tutors tutors, Certificates certificates, Requests requests, Tickets tickets) {
         this.accounts = accounts; this.notifications = notifications; this.messages = messages; this.settings = settings;
+        this.tutors = tutors; this.certificates = certificates; this.requests = requests; this.tickets = tickets;
+    }
+
+    /** Tiêu đề và mô tả ngắn của từng trang admin (khung giao diện dùng chung). */
+    private static final java.util.LinkedHashMap<String, String[]> ADMIN_TITLES = new java.util.LinkedHashMap<>();
+    static {
+        ADMIN_TITLES.put("/admin/duyet", new String[]{"Hàng chờ hồ sơ ứng tuyển", "Thẩm định danh tính và chuyên môn gia sư"});
+        ADMIN_TITLES.put("/admin/yeu-cau", new String[]{"Điều phối ghép lớp", "Yêu cầu của phụ huynh đang chờ ghép"});
+        ADMIN_TITLES.put("/admin/lop", new String[]{"Lớp & buổi học", "Theo dõi các lớp đang chạy"});
+        ADMIN_TITLES.put("/admin/buoi-hoc", new String[]{"Lớp & buổi học", "Theo dõi các buổi học"});
+        ADMIN_TITLES.put("/admin/phieu", new String[]{"Hỗ trợ", "Khiếu nại · Vi phạm · Phiếu · SOS"});
+        ADMIN_TITLES.put("/admin/danh-gia", new String[]{"Kiểm duyệt đánh giá", "Giữ hệ thống đánh giá công bằng"});
+        ADMIN_TITLES.put("/admin/nguoi-dung", new String[]{"Tài khoản", "Phụ huynh · Học sinh · Gia sư"});
+        ADMIN_TITLES.put("/admin/quan-tri-vien", new String[]{"Quản trị viên", "Tạo, sửa, khóa tài khoản và gán vai trò"});
+        ADMIN_TITLES.put("/admin/cau-hinh", new String[]{"Quy tắc vận hành", "Cấu hình không cần sửa code"});
+        ADMIN_TITLES.put("/admin/danh-muc", new String[]{"Danh mục", "Dùng chung toàn hệ thống"});
+        ADMIN_TITLES.put("/admin/thong-ke", new String[]{"Thống kê", "Chất lượng gia sư và tuyển dụng"});
+        ADMIN_TITLES.put("/admin/bao-cao", new String[]{"Báo cáo", "Báo cáo để in hoặc lưu PDF"});
+        ADMIN_TITLES.put("/admin/nhat-ky", new String[]{"Nhật ký thao tác", "Truy vết ai đã làm gì"});
+        ADMIN_TITLES.put("/admin/thong-bao", new String[]{"Thông báo", "Gửi tới phụ huynh hoặc gia sư"});
+        ADMIN_TITLES.put("/admin/cau-hoi", new String[]{"Hạng & bài kiểm tra", "Cơ sở học phí theo hạng"});
+        ADMIN_TITLES.put("/admin/them", new String[]{"Thêm", "Các mục quản trị khác"});
+        ADMIN_TITLES.put("/tai-khoan", new String[]{"Tài khoản của tôi", "Đổi mật khẩu và bảo mật"});
     }
 
     @ModelAttribute
@@ -35,6 +63,33 @@ public class Advice {
         model.addAttribute("sosOn", settings.findByCode("SOS_ENABLED").map(x -> "1".equals(x.getContent())).orElse(false));
         model.addAttribute("newNotes", notifications.countByAccountAndSeenFalse(me));
         model.addAttribute("newMessages", messages.countByReceiverAndSeenFalse(me));
+        if (me.getRole() == techcamp.giasu.model.Types.Role.ADMIN) adminShell(me, model, (String) model.getAttribute("path"));
+    }
+
+    private void adminShell(Account me, org.springframework.ui.Model model, String path) {
+        var pendingCert = certificates.findByStatus(techcamp.giasu.model.Types.Approval.PENDING).stream()
+                .map(c -> c.getTutor().getId()).collect(java.util.stream.Collectors.toSet());
+        long review = tutors.findAll().stream().filter(t ->
+                t.getProfileStatus() == techcamp.giasu.model.Types.Approval.PENDING
+                        || t.getIdentityStatus() == techcamp.giasu.model.Types.Approval.PENDING
+                        || pendingCert.contains(t.getId())).count();
+        long match = requests.findByStatusOrderByCreatedAtDesc(techcamp.giasu.model.Types.RequestStatus.OPEN).size();
+        long support = tickets.findAll().stream().filter(x -> x.getStatus() != techcamp.giasu.model.Types.TicketStatus.DONE).count();
+        model.addAttribute("badgeReview", review);
+        model.addAttribute("badgeMatch", match);
+        model.addAttribute("badgeSupport", support);
+        String key = ADMIN_TITLES.keySet().stream().filter(k -> path.equals(k) || path.startsWith(k + "/")).findFirst().orElse(null);
+        if (path.equals("/admin")) {
+            int h = java.time.LocalTime.now().getHour();
+            model.addAttribute("admTitle", "Bảng điều khiển");
+            model.addAttribute("admSub", "Chào " + (h < 12 ? "buổi sáng" : h < 18 ? "buổi chiều" : "buổi tối") + " " + me.getFullName()
+                    + " · " + java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")));
+        } else if (key != null) {
+            model.addAttribute("admTitle", ADMIN_TITLES.get(key)[0]);
+            model.addAttribute("admSub", ADMIN_TITLES.get(key)[1]);
+        } else {
+            model.addAttribute("admTitle", "Quản trị CoreLink");
+        }
     }
 
     @ExceptionHandler(BizException.class)
