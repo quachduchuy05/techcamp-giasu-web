@@ -16,6 +16,7 @@ public class Setting {
     /** Chỉ dùng cho văn bản pháp lý (mã LEGAL_...). */
     private Integer version;
     private java.time.LocalDate effectiveDate;
+    private String updatedBy;
 
     public int getVersionNumber() { return version == null ? 1 : version; }
 }

@@ -49,6 +49,7 @@ public class Advice {
         ADMIN_TITLES.put("/admin/danh-gia", new String[]{"Kiểm duyệt đánh giá", "Giữ hệ thống đánh giá công bằng"});
         ADMIN_TITLES.put("/admin/nguoi-dung", new String[]{"Tài khoản", "Phụ huynh · Học sinh · Gia sư"});
         ADMIN_TITLES.put("/admin/quan-tri-vien", new String[]{"Quản trị viên", "Tạo, sửa, khóa tài khoản và gán vai trò"});
+        ADMIN_TITLES.put("/admin/phap-ly", new String[]{"Nội dung pháp lý", "Có số phiên bản và ngày hiệu lực"});
         ADMIN_TITLES.put("/admin/cau-hinh", new String[]{"Quy tắc vận hành", "Cấu hình không cần sửa code"});
         ADMIN_TITLES.put("/admin/danh-muc", new String[]{"Danh mục", "Dùng chung toàn hệ thống"});
         ADMIN_TITLES.put("/admin/thong-ke", new String[]{"Thống kê", "Chất lượng gia sư và tuyển dụng"});

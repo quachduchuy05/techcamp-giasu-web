@@ -1,10 +1,38 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
-<head><title>Câu hỏi đầu vào - CoreLink</title></head>
+<head><title>Hạng &amp; bài kiểm tra - CoreLink Admin</title></head>
 <body><main>
-<h1>Bài kiểm tra đầu vào</h1>
-<p class="muted">Mỗi lượt gia sư làm tối đa 10 câu, lấy ngẫu nhiên trong môn.</p>
-<form class="card" th:action="@{/admin/cau-hoi}" method="post">
+<div class="chips solid">
+  <a th:href="@{/admin/cau-hoi(tab='rank')}" th:classappend="${tab == 'rank'} ? 'on'">Hạng gia sư</a>
+  <a th:href="@{/admin/cau-hoi(tab='test')}" th:classappend="${tab == 'test'} ? 'on'">Bài kiểm tra</a>
+</div>
+
+<th:block th:if="${tab == 'rank'}">
+<form class="card" th:action="@{/admin/cau-hinh(next='/admin/cau-hoi?tab=rank')}" method="post">
+  <div class="ph row between"><h2>Tiêu chí hạng</h2><button>Lưu</button></div>
+  <div class="rank-row"><span class="pill y">★ Xuất sắc</span>
+    <span class="grow">Từ <input type="number" name="RANK_EXCELLENT_LESSONS" min="0" max="9999" th:value="${v['RANK_EXCELLENT_LESSONS']}"> buổi · ★ ≥ <input type="number" step="0.1" min="0" max="5" name="RANK_EXCELLENT_RATING" th:value="${v['RANK_EXCELLENT_RATING']}"></span></div>
+  <div class="rank-row"><span class="pill b">★ Giỏi</span>
+    <span class="grow">Từ <input type="number" name="RANK_GOOD_LESSONS" min="0" max="9999" th:value="${v['RANK_GOOD_LESSONS']}"> buổi · ★ ≥ <input type="number" step="0.1" min="0" max="5" name="RANK_GOOD_RATING" th:value="${v['RANK_GOOD_RATING']}"></span></div>
+  <div class="rank-row"><span class="pill">☆ Tiêu chuẩn</span><span class="grow muted">Đã xác minh, chưa đủ điều kiện hạng cao hơn</span></div>
+  <p class="muted">Học phí cơ sở theo hạng áp dụng khi phụ huynh chọn hạng gia sư. Hạng được đề xuất tự động trong hồ sơ gia sư.</p>
+</form>
+</th:block>
+
+<th:block th:if="${tab == 'test'}">
+<div class="card">
+  <div class="ph row between"><h2>Bài kiểm tra đầu vào</h2><a class="link" href="#them-cau">Thêm câu</a></div>
+  <p class="muted" th:text="'Mỗi lượt gia sư làm tối đa ' + ${perTest} + ' câu, lấy ngẫu nhiên trong môn.'"></p>
+  <div class="row-item" th:each="e : ${counts}">
+    <div class="grow"><b th:text="${e.key}"></b></div>
+    <span th:if="${e.value >= perTest}" class="pill g" th:text="${e.value} + ' câu'"></span>
+    <span th:unless="${e.value >= perTest}" class="pill r" th:text="${e.value} + '/' + ${perTest} + ' câu'"></span>
+  </div>
+  <th:block th:each="e : ${counts}" th:if="${e.value < perTest}">
+    <p class="warn-box" th:text="'⚠ ' + ${e.key} + ' còn thiếu ' + (${perTest} - ${e.value}) + ' câu'"></p></th:block>
+</div>
+<form id="them-cau" class="card" th:action="@{/admin/cau-hoi}" method="post">
+  <h2>Thêm câu hỏi</h2>
   <label>Môn</label><select name="subject"><option th:each="s : ${subjects}" th:value="${s}" th:text="${s}"></option></select>
   <label>Câu hỏi</label><textarea name="content" required maxlength="1000"></textarea>
   <label>Lựa chọn 1</label><input name="a" required maxlength="250">
@@ -12,11 +40,12 @@
   <label>Lựa chọn 3</label><input name="c" required maxlength="250">
   <label>Lựa chọn 4</label><input name="d" required maxlength="250">
   <label>Đáp án đúng</label><select name="answer"><option th:each="n : ${ {1, 2, 3, 4} }" th:value="${n}" th:text="'Lựa chọn ' + ${n}"></option></select>
-  <button>Thêm câu hỏi</button></form>
+  <button class="wide" style="margin-top:12px">Thêm câu hỏi</button></form>
 <div class="card" th:each="q : ${questions}">
   <span class="tag" th:text="${q.subject}"></span>
   <p class="pre" th:text="${q.content}"></p>
   <p class="meta" th:each="o, i : ${q.options}" th:text="(${i.count == q.answer} ? '✔ ' : '· ') + ${o}"></p>
   <form th:action="@{/admin/cau-hoi/{id}/xoa(id=${q.id})}" method="post" data-confirm="Xóa câu này?"><button class="link">Xóa</button></form>
 </div>
+</th:block>
 </main></body></html>

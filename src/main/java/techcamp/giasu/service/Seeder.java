@@ -37,6 +37,9 @@ public class Seeder implements CommandLineRunner {
         for (var rank : new String[][]{{"RANK_GOOD_LESSONS", "20"}, {"RANK_GOOD_RATING", "4.0"},
                 {"RANK_EXCELLENT_LESSONS", "50"}, {"RANK_EXCELLENT_RATING", "4.5"}})
             if (settings.findByCode(rank[0]).isEmpty()) setting(rank[0], rank[1]);
+        for (var rule : new String[][]{{"REVIEW_SLA_DAYS", "3"}, {"RESUBMIT_DAYS", "30"}, {"MAX_NO_SHOW", "2"},
+                {"OFFICE_ADDRESS", "Tòa S2, Vinhomes Smart City"}, {"MEETING_HOST", "Quản trị viên duyệt hồ sơ"}})
+            if (settings.findByCode(rule[0]).isEmpty()) setting(rule[0], rule[1]);
         for (var extra : new String[][]{{"SUPPORT_PHONE", ""}, {"SUPPORT_ZALO", ""}, {"SUPPORT_EMAIL", ""}, {"SOS_ENABLED", "0"}})
             if (extra[1] != null && settings.findByCode(extra[0]).isEmpty()) setting(extra[0], extra[1]);
         if (accounts.count() > 0) return;

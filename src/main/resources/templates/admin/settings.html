@@ -1,16 +1,35 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
-<head><title>Cấu hình - CoreLink</title></head>
+<head><title>Quy tắc vận hành - CoreLink Admin</title></head>
 <body><main>
-<h1>Quy tắc vận hành &amp; nội dung pháp lý</h1>
-<form class="card" th:each="s : ${settings}" th:action="@{/admin/cau-hinh/{id}(id=${s.id})}" method="post">
-  <label th:text="${labels[s.code] ?: s.code}"></label>
-  <span class="muted" th:if="${s.code.startsWith('LEGAL_')}" th:text="'Đang là phiên bản ' + ${s.versionNumber}"></span>
-  <textarea th:if="${s.code.startsWith('LEGAL_')}" name="content" maxlength="4000" th:text="${s.content}"></textarea>
-  <input th:if="${s.code.startsWith('SUPPORT_')}" type="text" name="content" maxlength="120" th:value="${s.content}">
-  <input th:unless="${s.code.startsWith('LEGAL_') or s.code.startsWith('SUPPORT_')}" type="number" name="content" min="0" max="9999" th:step="${s.code.endsWith('_RATING')} ? '0.1' : '1'" th:value="${s.content}">
-  <th:block th:if="${s.code.startsWith('LEGAL_')}"><label>Ngày hiệu lực</label><input type="date" name="effectiveDate" th:value="${s.effectiveDate}"></th:block>
-  <span class="muted" th:text="'Cập nhật: ' + ${#temporals.format(s.updatedAt, 'dd/MM/yyyy HH:mm')}"></span><br>
-  <button>Lưu</button>
+<form th:action="@{/admin/cau-hinh}" method="post" class="rules">
+<div class="q-banner ok" style="background:#ecebff;border-color:#d6d2ff;color:#4b3fd0"><span>🛡 Thay đổi có hiệu lực ngay và được ghi nhật ký.</span><button class="save-top">✓ Lưu thay đổi</button></div>
+<div class="rule-grid">
+  <section class="card">
+    <h2>Ghép lớp &amp; GPS</h2>
+    <label class="rule"><span><b>Thời gian chờ ghép</b><small>Quá hạn sẽ báo admin</small></span><i><input type="number" name="INSTANT_WAIT_MINUTES" min="1" max="1440" th:value="${v['INSTANT_WAIT_MINUTES']}"><em>phút</em></i></label>
+    <label class="rule"><span><b>Bán kính tìm kiếm</b><small>Radar phụ huynh</small></span><i><input type="number" name="SEARCH_RADIUS_KM" min="1" max="100" th:value="${v['SEARCH_RADIUS_KM']}"><em>km</em></i></label>
+    <label class="rule"><span><b>Bán kính check-in</b><small>Điểm danh GPS</small></span><i><input type="number" name="CHECKIN_RADIUS_M" min="10" max="1000" th:value="${v['CHECKIN_RADIUS_M']}"><em>m</em></i></label>
+    <label class="rule"><span><b>Hạn nộp báo cáo</b><small>Sau check-out</small></span><i><input type="number" name="REPORT_DEADLINE_HOURS" min="1" max="720" th:value="${v['REPORT_DEADLINE_HOURS']}"><em>giờ</em></i></label>
+    <label class="rule"><span><b>Thời gian được sửa báo cáo</b><small>Sau khi đã nộp</small></span><i><input type="number" name="REPORT_EDIT_HOURS" min="0" max="720" th:value="${v['REPORT_EDIT_HOURS']}"><em>giờ</em></i></label>
+  </section>
+  <section class="card">
+    <h2>Tuyển gia sư</h2>
+    <label class="rule"><span><b>SLA duyệt hồ sơ</b><small>Ngày làm việc</small></span><i><input type="number" name="REVIEW_SLA_DAYS" min="1" max="30" th:value="${v['REVIEW_SLA_DAYS']}"><em>ngày</em></i></label>
+    <label class="rule"><span><b>Chờ nộp lại hồ sơ</b><small>Sau khi Không đạt</small></span><i><input type="number" name="RESUBMIT_DAYS" min="1" max="365" th:value="${v['RESUBMIT_DAYS']}"><em>ngày</em></i></label>
+    <label class="rule"><span><b>Vắng buổi mời gặp tối đa</b><small>Quá sẽ Không đạt</small></span><i><input type="number" name="MAX_NO_SHOW" min="1" max="10" th:value="${v['MAX_NO_SHOW']}"><em>lần</em></i></label>
+    <label class="rule col"><span><b>Địa chỉ văn phòng mời gặp</b></span><input name="OFFICE_ADDRESS" maxlength="150" th:value="${v['OFFICE_ADDRESS']}"></label>
+    <label class="rule col"><span><b>Người tiếp ứng viên</b></span><input name="MEETING_HOST" maxlength="150" th:value="${v['MEETING_HOST']}"></label>
+  </section>
+  <section class="card">
+    <h2>Hỗ trợ &amp; khẩn cấp</h2>
+    <label class="rule col"><span><b>Số điện thoại CSKH</b></span><input name="SUPPORT_PHONE" maxlength="120" th:value="${v['SUPPORT_PHONE']}"></label>
+    <label class="rule col"><span><b>Zalo CSKH</b><small>Số hoặc đường dẫn</small></span><input name="SUPPORT_ZALO" maxlength="120" th:value="${v['SUPPORT_ZALO']}"></label>
+    <label class="rule col"><span><b>Email CSKH</b></span><input name="SUPPORT_EMAIL" maxlength="120" th:value="${v['SUPPORT_EMAIL']}"></label>
+    <label class="rule"><span><b>Nút khẩn cấp SOS</b><small>Chỉ bật khi có người trực</small></span><i><select name="SOS_ENABLED"><option value="0" th:selected="${v['SOS_ENABLED'] != '1'}">Tắt</option><option value="1" th:selected="${v['SOS_ENABLED'] == '1'}">Bật</option></select></i></label>
+  </section>
+</div>
+<p class="muted" style="margin-top:12px">Tiêu chí hạng gia sư chỉnh ở <a th:href="@{/admin/cau-hoi}">Hạng &amp; bài kiểm tra</a>; nội dung pháp lý ở <a th:href="@{/admin/phap-ly}">Nội dung pháp lý</a>.</p>
+<div class="rd-bar noprint" style="grid-template-columns:1fr"><button class="wide">✓ Lưu thay đổi</button></div>
 </form>
 </main></body></html>

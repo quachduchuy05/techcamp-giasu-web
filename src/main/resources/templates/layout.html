@@ -78,6 +78,7 @@
   <a th:if="${r == 'SUPER'}" th:href="@{/admin/cau-hoi}" th:classappend="${#strings.startsWith(path, '/admin/cau-hoi')} ? 'on'"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6"/></svg><span>Hạng &amp; bài kiểm tra</span></a>
   <a th:if="${r == 'SUPER'}" th:href="@{/admin/thong-bao}" th:classappend="${#strings.startsWith(path, '/admin/thong-bao')} ? 'on'"><svg viewBox="0 0 24 24"><path d="M21 4L3 11l7 3 3 7z"/></svg><span>Thông báo</span></a>
   <a th:if="${r == 'SUPER'}" th:href="@{/admin/cau-hinh}" th:classappend="${#strings.startsWith(path, '/admin/cau-hinh')} ? 'on'"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6"/></svg><span>Hệ thống</span></a>
+  <a th:if="${r == 'SUPER'}" th:href="@{/admin/phap-ly}" th:classappend="${#strings.startsWith(path, '/admin/phap-ly')} ? 'on'"><svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></svg><span>Nội dung pháp lý</span></a>
   <a th:if="${r == 'SUPER'}" th:href="@{/admin/thong-ke}" th:classappend="${#strings.startsWith(path, '/admin/thong-ke') or #strings.startsWith(path, '/admin/bao-cao')} ? 'on'"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg><span>Thống kê</span></a>
   <a th:if="${r == 'SUPER'}" th:href="@{/admin/nhat-ky}" th:classappend="${#strings.startsWith(path, '/admin/nhat-ky')} ? 'on'"><svg viewBox="0 0 24 24"><path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg><span>Nhật ký thao tác</span></a>
   </nav>

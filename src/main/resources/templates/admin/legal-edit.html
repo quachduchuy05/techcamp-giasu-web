@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Sửa nội dung pháp lý - CoreLink Admin</title></head>
+<body><main>
+<form class="card narrow" style="max-width:760px" th:action="@{/admin/cau-hinh/{id}(id=${s.id})}" method="post">
+  <p><span class="pill g" th:text="'Phiên bản hiện tại v' + ${s.versionNumber}"></span></p>
+  <label>Nội dung</label>
+  <textarea name="content" maxlength="4000" rows="14" th:text="${s.content}" required></textarea>
+  <label>Ngày hiệu lực</label>
+  <input type="date" name="effectiveDate" th:value="${s.effectiveDate}">
+  <p class="muted">Bấm đăng sẽ tạo phiên bản <b th:text="'v' + (${s.versionNumber} + 1)"></b> nếu bạn đã đổi nội dung hoặc ngày hiệu lực.</p>
+  <button class="wide">Đăng phiên bản</button>
+</form>
+</main></body></html>
