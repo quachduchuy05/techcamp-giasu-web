@@ -86,34 +86,115 @@ public class AdminController {
         }).toList();
     }
 
+    public record Todo(String icon, String tone, String label, long n, String href) {}
+    public record Bar(String day, long n, int pct, boolean max) {}
+    public record Funnel(String label, long n, int pct, String css) {}
+
+    /** Hồ sơ gia sư kèm trạng thái duyệt (dùng cho hàng chờ và bảng điều khiển). */
+    private List<Applicant> applicants() {
+        var certs = certificates.findAll();
+        return tutors.findAll().stream().map(t -> {
+            var own = certs.stream().filter(c -> c.getTutor().getId().equals(t.getId())).toList();
+            return new Applicant(t, own.stream().anyMatch(c -> c.getStatus() == Approval.APPROVED),
+                    state(t, own.stream().anyMatch(c -> c.getStatus() == Approval.PENDING)));
+        }).toList();
+    }
+
+    /** Hồ sơ chờ quá hạn SLA duyệt (tính từ ngày tạo tài khoản gia sư). */
+    private long overdueReviews(List<Applicant> all) {
+        int sla = core.number("REVIEW_SLA_DAYS", 3);
+        var limit = LocalDateTime.now().minusDays(sla);
+        return all.stream().filter(a -> a.state().equals("wait") && a.t().getAccount().getCreatedAt().isBefore(limit)).count();
+    }
+
     @GetMapping
     String dashboard(Model model, Principal principal) {
         AdminRole role = core.me(principal).getAdminRole();
         List<TutorRequest> all = requests.findAll();
+        var apps = applicants();
+        var today = LocalDate.now();
+        long newToday = accounts.findAll().stream().filter(a -> a.getRole() != Role.ADMIN && a.getCreatedAt().toLocalDate().equals(today)).count();
+        long newYesterday = accounts.findAll().stream().filter(a -> a.getRole() != Role.ADMIN && a.getCreatedAt().toLocalDate().equals(today.minusDays(1))).count();
+        var allLessons = lessons.findAll();
+        long running = allLessons.stream().filter(l -> l.getStatus() != LessonStatus.CANCELLED)
+                .map(l -> l.getTutor().getId() + "-" + (l.getParent() == null ? 0 : l.getParent().getId()) + "-" + l.getSubject()).distinct().count();
+        long todayLessons = allLessons.stream().filter(l -> l.getStartAt() != null && l.getStartAt().toLocalDate().equals(today)).count();
         long matched = all.stream().filter(r -> r.getStatus() == RequestStatus.MATCHED).count();
-        var week = LocalDateTime.now().minusDays(7);
-        model.addAttribute("stats", List.of(
-                new Stat("Phụ huynh", accounts.findByRoleOrderByCreatedAtDesc(Role.PARENT).size()),
-                new Stat("Gia sư", accounts.findByRoleOrderByCreatedAtDesc(Role.TUTOR).size()),
-                new Stat("Người dùng mới (7 ngày)", accounts.findAll().stream()
-                        .filter(a -> a.getRole() != Role.ADMIN && a.getCreatedAt().isAfter(week)).count()),
-                new Stat("Hồ sơ chờ duyệt", tutors.findAll().stream().filter(t -> t.getProfileStatus() == Approval.PENDING).count()),
-                new Stat("Yêu cầu đang mở", all.stream().filter(r -> r.getStatus() == RequestStatus.OPEN).count()),
-                new Stat("Tỷ lệ ghép thành công", all.isEmpty() ? "-" : (matched * 100 / all.size()) + "%"),
-                new Stat("Buổi học", lessons.count()),
-                new Stat("Phiếu chưa xử lý", tickets.findAll().stream().filter(t -> t.getStatus() != TicketStatus.DONE).count())));
-        // Người duyệt hồ sơ và CSKH chỉ xem số liệu thuộc việc của mình
-        if (role != AdminRole.SUPER) {
-            var mine = role == AdminRole.REVIEWER ? java.util.Set.of("Gia sư", "Hồ sơ chờ duyệt")
-                    : java.util.Set.of("Phụ huynh", "Yêu cầu đang mở", "Tỷ lệ ghép thành công", "Buổi học", "Phiếu chưa xử lý");
-            @SuppressWarnings("unchecked") List<Stat> stats = (List<Stat>) model.getAttribute("stats");
-            model.addAttribute("stats", stats.stream().filter(s -> mine.contains(s.label())).toList());
+        long waiting = apps.stream().filter(a -> a.state().equals("wait")).count();
+        long overdue = overdueReviews(apps);
+        model.addAttribute("newToday", newToday);
+        model.addAttribute("newDelta", newYesterday == 0 ? null : (int) ((newToday - newYesterday) * 100 / newYesterday));
+        model.addAttribute("running", running);
+        model.addAttribute("todayLessons", todayLessons);
+        model.addAttribute("matchRate", all.isEmpty() ? null : (int) (matched * 100 / all.size()));
+        model.addAttribute("waiting", waiting);
+        model.addAttribute("overdue", overdue);
+        // Việc cần xử lý ngay
+        int hours = core.number("REPORT_DEADLINE_HOURS", 24);
+        long openLong = all.stream().filter(r -> r.getStatus() == RequestStatus.OPEN && r.getCreatedAt().isBefore(LocalDateTime.now().minusMinutes(30))).count();
+        long unassigned = tickets.findAll().stream().filter(t -> t.getStatus() != TicketStatus.DONE && t.getHandler() == null).count();
+        long noReport = allLessons.stream().filter(l -> l.getStatus() == LessonStatus.DONE && l.getReportedAt() == null && l.getCheckOutAt() != null
+                && l.getCheckOutAt().plusHours(hours).isBefore(LocalDateTime.now())).count();
+        var todo = new java.util.ArrayList<Todo>();
+        if (role != AdminRole.SUPPORT) todo.add(new Todo("doc", "r", "Hồ sơ quá hạn duyệt", overdue, "/admin/duyet"));
+        if (role != AdminRole.REVIEWER) {
+            todo.add(new Todo("target", "y", "Yêu cầu chờ ghép hơn 30 phút", openLong, "/admin/yeu-cau"));
+            todo.add(new Todo("flag", "y", "Phiếu hỗ trợ chưa phân công", unassigned, "/admin/phieu"));
+            todo.add(new Todo("clock", "y", "Buổi học chưa báo cáo quá " + hours + " giờ", noReport, "/admin/buoi-hoc?late=true"));
         }
-        model.addAttribute("cancelReasons", all.stream().filter(r -> r.getStatus() == RequestStatus.CANCELLED)
-                .collect(Collectors.groupingBy(x -> x.getCancelGroup() != null ? x.getCancelGroup() : "Khác", Collectors.counting())).entrySet());
-        model.addAttribute("quality", quality());
+        model.addAttribute("todo", todo);
+        // Yêu cầu ghép lớp 7 ngày qua
+        var names = new String[]{"CN", "T2", "T3", "T4", "T5", "T6", "T7"};
+        var counts = new long[7];
+        for (int i = 0; i < 7; i++) { var d = today.minusDays(6 - i); counts[i] = all.stream().filter(r -> r.getCreatedAt().toLocalDate().equals(d)).count(); }
+        long peak = java.util.Arrays.stream(counts).max().orElse(0);
+        var bars = new java.util.ArrayList<Bar>();
+        for (int i = 0; i < 7; i++) {
+            var d = today.minusDays(6 - i);
+            bars.add(new Bar(names[d.getDayOfWeek().getValue() % 7], counts[i], peak == 0 ? 6 : (int) Math.max(6, counts[i] * 100 / peak), peak > 0 && counts[i] == peak));
+        }
+        model.addAttribute("bars", bars);
+        model.addAttribute("barTotal", java.util.Arrays.stream(counts).sum());
+        model.addAttribute("barAvg", java.util.Arrays.stream(counts).sum() / 7.0);
+        // Tuyển gia sư
+        long submitted = apps.stream().filter(a -> a.t().getProfileStatus() != Approval.NONE).count();
+        long interviewed = apps.stream().filter(a -> a.t().getInterviewScore() != null).count();
+        long passed = apps.stream().filter(a -> a.state().equals("ok")).count();
+        long base = Math.max(1, submitted);
+        model.addAttribute("funnel", List.of(new Funnel("Đã nộp hồ sơ", submitted, 100, "s1"),
+                new Funnel("Đã phỏng vấn", interviewed, (int) (interviewed * 100 / base), "s2"),
+                new Funnel("Đã duyệt", passed, (int) (passed * 100 / base), "s3")));
         return "admin/dashboard";
     }
+
+    /** Thống kê chất lượng gia sư và tuyển dụng. */
+    @GetMapping("/thong-ke")
+    String statistics(Model model) {
+        var q = quality();
+        var all = lessons.findAll();
+        double rating = q.stream().filter(x -> x.rating() > 0).mapToDouble(TutorStat::rating).average().orElse(0);
+        long done = q.stream().mapToLong(TutorStat::done).sum();
+        long cancelled = q.stream().mapToLong(TutorStat::cancelled).sum();
+        long late = q.stream().mapToLong(TutorStat::late).sum();
+        var monthStart = LocalDate.now().withDayOfMonth(1).atStartOfDay();
+        var apps = applicants();
+        model.addAttribute("avgRating", rating);
+        model.addAttribute("cancelRate", done + cancelled == 0 ? 0 : cancelled * 100 / (done + cancelled));
+        model.addAttribute("lateRate", done == 0 ? 0 : late * 100 / done);
+        model.addAttribute("submittedMonth", apps.stream().filter(a -> a.t().getProfileStatus() != Approval.NONE
+                && a.t().getAccount().getCreatedAt().isAfter(monthStart)).count());
+        long submitted = apps.stream().filter(a -> a.t().getProfileStatus() != Approval.NONE).count();
+        model.addAttribute("passRate", submitted == 0 ? 0 : apps.stream().filter(a -> a.state().equals("ok")).count() * 100 / submitted);
+        model.addAttribute("waiting", apps.stream().filter(a -> a.state().equals("wait")).count());
+        model.addAttribute("quality", q);
+        model.addAttribute("cancelReasons", requests.findAll().stream().filter(r -> r.getStatus() == RequestStatus.CANCELLED)
+                .collect(Collectors.groupingBy(x -> x.getCancelGroup() != null ? x.getCancelGroup() : "Khác", Collectors.counting())).entrySet());
+        return "admin/stats";
+    }
+
+    /** Trang "Thêm" trên điện thoại: các mục quản trị còn lại. */
+    @GetMapping("/them")
+    String more(Model model) { return "admin/more"; }
 
     /** Xuất CSV (mở được bằng Excel). */
     @GetMapping("/nguoi-dung/xuat-csv")
@@ -359,17 +440,21 @@ public class AdminController {
 
     @GetMapping("/duyet")
     String review(@RequestParam(defaultValue = "wait") String tab, Model model) {
-        var certs = certificates.findAll();
-        List<Applicant> all = tutors.findAll().stream().map(t -> {
-            var own = certs.stream().filter(c -> c.getTutor().getId().equals(t.getId())).toList();
-            return new Applicant(t, own.stream().anyMatch(c -> c.getStatus() == Approval.APPROVED),
-                    state(t, own.stream().anyMatch(c -> c.getStatus() == Approval.PENDING)));
-        }).toList();
+        List<Applicant> all = applicants();
         model.addAttribute("list", all.stream().filter(a -> a.state().equals(tab)).toList());
         model.addAttribute("waiting", all.stream().filter(a -> a.state().equals("wait")).count());
         model.addAttribute("ongoing", lessons.findAll().stream().filter(l -> l.getStatus() == LessonStatus.ONGOING).count());
         model.addAttribute("openTickets", tickets.findAll().stream().filter(x -> x.getStatus() != TicketStatus.DONE).count());
         model.addAttribute("tab", tab);
+        model.addAttribute("slaDays", core.number("REVIEW_SLA_DAYS", 3));
+        model.addAttribute("overdue", overdueReviews(all));
+        model.addAttribute("more", all.stream().filter(x -> x.state().equals("more")).count());
+        model.addAttribute("verifiedCount", all.stream().filter(x -> x.state().equals("ok")).count());
+        int sla = core.number("REVIEW_SLA_DAYS", 3);
+        var left = new java.util.HashMap<Long, Long>();
+        all.stream().filter(x -> x.state().equals("wait")).forEach(x -> left.put(x.t().getId(),
+                sla - java.time.temporal.ChronoUnit.DAYS.between(x.t().getAccount().getCreatedAt().toLocalDate(), LocalDate.now())));
+        model.addAttribute("slaLeft", left);
         return "admin/review";
     }
 
