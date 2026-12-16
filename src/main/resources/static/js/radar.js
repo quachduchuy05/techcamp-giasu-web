@@ -53,7 +53,31 @@
     };
   }
 
+  const dots = document.getElementById('rd2-dots');
+  function drawRadar(items) {
+    if (!dots) return;
+    dots.replaceChildren();
+    const R = radius || 2000;
+    const l1 = document.getElementById('rd2-l1'), l2 = document.getElementById('rd2-l2');
+    const fmt = m => m < 1000 ? m + ' m' : (m / 1000) + ' km';
+    if (l1) l1.textContent = fmt(Math.round(R / 2)); if (l2) l2.textContent = fmt(R);
+    if (!here) return;
+    items.forEach(item => {
+      if (item.lat == null) return;
+      const dy = (item.lat - here[0]) * 111320, dx = (item.lng - here[1]) * 111320 * Math.cos(here[0] * Math.PI / 180);
+      const dist = Math.hypot(dx, dy);
+      if (dist > R) return;
+      const k = dist ? Math.min(1, dist / R) * 40 / dist : 0;
+      const d = describe(item);
+      const a = el('a', 'rdot', mode === 'tutor' ? (item.subject || '?').slice(0, 2) : (item.name || '?').split(' ').slice(-2).map(w => w[0]).join('').toUpperCase());
+      a.href = d.url; a.title = d.title;
+      a.style.left = (50 + dx * k) + '%'; a.style.top = (50 - dy * k) + '%';
+      dots.append(a);
+    });
+  }
+
   function draw(items) {
+    drawRadar(items);
     pins.clearLayers();
     if (list) list.replaceChildren();
     items.forEach((item, i) => {
@@ -161,6 +185,13 @@
     setTimeout(begin, 6000);
   } else begin();
 
+  document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('[data-view]').forEach(x => x.classList.toggle('on', x === b));
+    const showMap = b.dataset.view === 'map';
+    document.getElementById('rd2').style.display = showMap ? 'none' : '';
+    document.getElementById('mapbox').style.display = showMap ? '' : 'none';
+    if (showMap) { map.invalidateSize(); frame(); }
+  }));
   document.getElementById('rescan').addEventListener('click', scan);
   document.getElementById('locate').addEventListener('click', () => { picked = false; frame(); });
   document.querySelectorAll('[data-radius-chip]').forEach(b => b.addEventListener('click', () => {

@@ -3,6 +3,7 @@
 <head><title>Hồ sơ gia sư - CoreLink</title></head>
 <body><main>
 <div class="alert err" th:unless="${t.listed}">Hồ sơ chưa được duyệt nên chưa hiển thị công khai.</div>
+<div class="pt-cols"><div class="pt-stack">
 <div class="card tint">
   <div class="who">
     <img th:if="${t.avatar}" class="avatar" th:src="@{/anh/{f}(f=${t.avatar})}" alt="">
@@ -35,6 +36,25 @@
     <a class="btn outline" th:href="@{/gia-su/{id}/danh-thiep(id=${t.id})}">Danh thiếp &amp; QR</a>
   </div>
 </div>
+<div class="card">
+  <h2>Đánh giá của phụ huynh</h2>
+  <p class="muted" th:if="${#lists.isEmpty(reviews)}">Chưa có đánh giá.</p>
+  <div th:each="r : ${reviews}" class="rv"><b th:text="${r.parent.fullName}"></b> <span class="stars" th:text="${'★'.repeat(r.stars)}"></span><br><span class="pre" th:text="${r.comment}"></span>
+    <p class="reply" th:if="${r.tutorReply}"><b>Gia sư trả lời:</b> <span th:text="${r.tutorReply}"></span></p>
+    <form th:if="${me != null and me.role.name() == 'TUTOR' and me.id == t.account.id}" th:action="@{/gs/danh-gia/{id}/bao-cao(id=${r.id})}" method="post" class="row"><input name="reason" placeholder="Lý do báo cáo" required maxlength="200"><button class="ghost">Báo cáo</button></form></div>
+  <form th:if="${me != null and me.role.name() == 'PARENT'}" th:action="@{/ph/danh-gia}" method="post">
+    <input type="hidden" name="tutorId" th:value="${t.id}">
+    <label>Đánh giá của bạn</label>
+    <select name="stars"><option th:each="n : ${#numbers.sequence(5, 1, -1)}" th:value="${n}" th:text="${n} + ' sao'"></option></select>
+    <textarea name="comment" maxlength="1000" placeholder="Nhận xét"></textarea>
+    <button class="wide">Gửi đánh giá</button>
+  </form>
+</div>
+</div>
+<div class="pt-stack">
+<div class="card pricec"><div class="row between"><b class="big" th:text="${#numbers.formatInteger(t.fee, 1, 'POINT')} + 'đ'"></b><span class="muted">/buổi 60 phút</span></div>
+  <p class="muted" th:if="${t.schedule != null and t.schedule != ''}" th:text="'Lịch rảnh: ' + ${t.schedule}"></p>
+  <p class="muted">Ảnh CCCD gốc luôn được ẩn với phụ huynh.</p></div>
 <th:block th:if="${me != null and me.role.name() == 'PARENT'}">
   <div class="card">
     <h2 id="moi">Liên hệ &amp; mời dạy</h2>
@@ -55,16 +75,5 @@
   </form>
 </th:block>
 <div class="card" th:if="${me == null}"><a class="btn wide" th:href="@{/login}" style="margin:0">Đăng nhập để mời gia sư này</a></div>
-<div class="card">
-  <h2>Đánh giá của phụ huynh</h2>
-  <p class="muted" th:if="${#lists.isEmpty(reviews)}">Chưa có đánh giá.</p>
-  <p th:each="r : ${reviews}"><b th:text="${r.parent.fullName}"></b> <span class="stars" th:text="${'★'.repeat(r.stars)}"></span><br><span class="pre" th:text="${r.comment}"></span></p>
-  <form th:if="${me != null and me.role.name() == 'PARENT'}" th:action="@{/ph/danh-gia}" method="post">
-    <input type="hidden" name="tutorId" th:value="${t.id}">
-    <label>Đánh giá của bạn</label>
-    <select name="stars"><option th:each="n : ${#numbers.sequence(5, 1, -1)}" th:value="${n}" th:text="${n} + ' sao'"></option></select>
-    <textarea name="comment" maxlength="1000" placeholder="Nhận xét"></textarea>
-    <button class="wide">Gửi đánh giá</button>
-  </form>
-</div>
+</div></div>
 </main></body></html>

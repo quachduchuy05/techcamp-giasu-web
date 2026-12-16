@@ -32,6 +32,10 @@ public class Core {
     private final boolean inDatabase;
     private final PushService push;
 
+    public java.util.List<techcamp.giasu.model.Notification> notes(techcamp.giasu.model.Account a) {
+        return notifications.findTop50ByAccountOrderByCreatedAtDesc(a);
+    }
+
     public Core(StoredFiles files, @Value("${app.storage}") String storage, PushService push, Accounts accounts, Tutors tutors, Parents parents, Notifications notifications,
                 AuditLogs audits, Settings settings, Catalog catalog, @Value("${app.upload-dir}") String dir) {
         this.files = files; this.inDatabase = "db".equals(storage); this.push = push; this.accounts = accounts; this.tutors = tutors; this.parents = parents;
@@ -80,7 +84,22 @@ public class Core {
     public void audit(Principal admin, String action) {
         AuditLog log = new AuditLog();
         log.setAdmin(me(admin)); log.setAction(text(action, 1000));
+        String[] tag = tagOf(action);
+        log.setCode(tag[0]); log.setCategory(tag[1]);
         audits.save(log);
+    }
+
+    /** Phân loại thao tác: [mã chức năng, nhóm]. Nhóm dùng để lọc nhật ký. */
+    public static String[] tagOf(String a) {
+        String s = a == null ? "" : a.toLowerCase();
+        if (s.contains("chat") || s.contains("tin nhắn") || s.contains("đoạn")) return new String[]{"FR-AD-21", "CHAT"};
+        if (s.contains("khóa") || s.contains("chế tài") || s.contains("hạ hạng")) return new String[]{"FR-AD-06", "LOCK"};
+        if (s.contains("buổi")) return new String[]{"FR-AD-19", "LESSON"};
+        if (s.contains("sla")) return new String[]{"FR-AD-29", "OTHER"};
+        if (s.contains("hồ sơ") || s.contains("gia sư #") || s.contains("bằng cấp") || s.contains("phỏng vấn") || s.contains("hợp đồng")
+                || s.contains("mời gặp") || s.contains("thay đổi")) return new String[]{"FR-AD-08", "REVIEW"};
+        if (s.contains("xóa dữ liệu")) return new String[]{"FR-AD-25", "OTHER"};
+        return new String[]{null, "OTHER"};
     }
 
     public String setting(String code, String fallback) {

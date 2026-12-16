@@ -93,6 +93,24 @@ public interface Repos {
     interface Catalog extends JpaRepository<CatalogItem, Long> {
         List<CatalogItem> findByTypeOrderById(CatalogType type);
     }
+    interface MeetingSlots extends JpaRepository<MeetingSlot, Long> {
+        List<MeetingSlot> findByStartAtBetweenOrderByStartAt(java.time.LocalDateTime from, java.time.LocalDateTime to);
+        List<MeetingSlot> findByTutorOrderByStartAtDesc(TutorProfile t);
+        List<MeetingSlot> findByStatusOrderByStartAt(SlotStatus s);
+    }
+    interface ProfileChanges extends JpaRepository<ProfileChange, Long> {
+        List<ProfileChange> findByStatusOrderByCreatedAtDesc(ChangeStatus s);
+        List<ProfileChange> findByTutorAndStatus(TutorProfile t, ChangeStatus s);
+        List<ProfileChange> findAllByOrderByCreatedAtDesc();
+    }
+    interface ErasureRequests extends JpaRepository<ErasureRequest, Long> {
+        List<ErasureRequest> findAllByOrderByCreatedAtDesc();
+        List<ErasureRequest> findByAccountAndStatus(Account a, ErasureStatus s);
+    }
+    interface Broadcasts extends JpaRepository<BroadcastLog, Long> {
+        List<BroadcastLog> findTop20ByOrderByCreatedAtDesc();
+        List<BroadcastLog> findBySentFalseAndScheduledAtBefore(java.time.LocalDateTime t);
+    }
     interface Settings extends JpaRepository<Setting, Long> {
         Optional<Setting> findByCode(String code);
     }

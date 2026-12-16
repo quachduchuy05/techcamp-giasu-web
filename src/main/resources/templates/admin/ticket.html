@@ -2,25 +2,46 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title>Xử lý phiếu - CoreLink</title></head>
 <body><main>
-<div class="card">
-  <h1 th:text="${x.subject}"></h1>
-  <span class="tag" th:text="${x.type.label}"></span>
-  <p>Người gửi: <a th:href="@{/admin/nguoi-dung/{id}(id=${x.author.id})}" th:text="${x.author.fullName}"></a></p>
-  <p th:if="${x.target}">Bị báo cáo: <a th:href="@{/admin/nguoi-dung/{id}(id=${x.target.id})}" th:text="${x.target.fullName}"></a></p>
-  <p th:if="${x.lesson}"><a th:href="@{/admin/buoi-hoc/{id}(id=${x.lesson.id})}">Bằng chứng buổi học (GPS, báo cáo)</a></p>
-  <p class="pre" th:text="${x.content}"></p>
-  <p th:text="'Người phụ trách: ' + (${x.handler != null} ? ${x.handler.fullName} : 'Chưa giao')"></p>
-  <form class="row" th:action="@{/admin/phieu/{id}/phan-cong(id=${x.id})}" method="post">
-    <select name="staffId" aria-label="Người phụ trách"><option th:each="s : ${staff}" th:value="${s.id}" th:text="${s.fullName} + ' (' + ${s.adminRole.label} + ')'" th:selected="${x.handler != null and s.id == x.handler.id}"></option></select>
-    <button class="ghost">Giao phiếu</button></form>
-  <a th:if="${x.target != null and (x.type.name() == 'DISPUTE' or x.type.name() == 'VIOLATION')}" th:href="@{/admin/phieu/{id}(id=${x.id}, chat=true)}">Xem tin nhắn hai bên (được ghi nhật ký)</a>
+<div class="grid2">
+ <div class="stack">
+  <div class="panel">
+    <div class="ph"><b th:text="${x.subject}"></b><span class="pill" th:classappend="${x.status.name() == 'DONE'} ? 'g' : 'y'" th:text="${x.status.label}"></span></div>
+    <p><span class="pill v" th:text="${x.type.label}"></span> <span class="pill r" th:if="${x.urgent}">SOS</span></p>
+    <p>Người gửi: <a th:href="@{/admin/nguoi-dung/{id}(id=${x.author.id})}" th:text="${x.author.fullName}"></a></p>
+    <p th:if="${x.target}">Bị báo cáo: <a th:href="@{/admin/nguoi-dung/{id}(id=${x.target.id})}" th:text="${x.target.fullName}"></a></p>
+    <p class="pre" th:text="${x.content}"></p>
+    <p th:if="${x.explanation}"><b>Giải trình của gia sư:</b><br><span class="pre" th:text="${x.explanation}"></span></p>
+    <p class="muted" th:text="'Người phụ trách: ' + (${x.handler != null} ? ${x.handler.fullName} : 'Chưa giao')"></p>
+    <form class="row" th:action="@{/admin/phieu/{id}/phan-cong(id=${x.id})}" method="post">
+      <select name="staffId" aria-label="Người phụ trách"><option th:each="s : ${staff}" th:value="${s.id}" th:text="${s.fullName} + ' (' + ${s.adminRole.label} + ')'" th:selected="${x.handler != null and s.id == x.handler.id}"></option></select>
+      <button class="btn sm ghost">Giao phiếu</button></form>
+  </div>
+  <div class="panel" th:if="${x.lesson}">
+    <div class="ph"><b>Bằng chứng</b></div>
+    <p th:text="'GPS: ' + (${x.lesson.checkInAt != null} ? 'check-in lúc ' + ${#temporals.format(x.lesson.checkInAt, 'HH:mm dd/MM')} : 'chưa check-in')"></p>
+    <p><a th:href="@{/admin/buoi-hoc/{id}(id=${x.lesson.id})}">Xem báo cáo &amp; điểm danh buổi học →</a></p>
+    <a class="btn sm ghost" th:if="${x.target != null and (x.type.name() == 'DISPUTE' or x.type.name() == 'VIOLATION')}" th:href="@{/admin/phieu/{id}(id=${x.id}, chat=true)}">Mở tin nhắn theo phiếu (ghi nhật ký FR-AD-21)</a>
+  </div>
+  <div class="panel" th:if="${x.lesson == null and x.target != null and (x.type.name() == 'DISPUTE' or x.type.name() == 'VIOLATION')}">
+    <a class="btn sm ghost" th:href="@{/admin/phieu/{id}(id=${x.id}, chat=true)}">Mở tin nhắn theo phiếu (ghi nhật ký FR-AD-21)</a></div>
+  <div class="panel" th:if="${history != null}"><div class="ph"><b>Tin nhắn tranh chấp</b><span class="pill y">Đã ghi nhật ký truy cập</span></div>
+    <p class="muted" th:if="${#lists.isEmpty(history)}">Không có tin nhắn.</p>
+    <div class="msg" th:each="m : ${history}" th:classappend="${m.sender.id == x.author.id} ? 'me'"><small th:text="${m.sender.fullName} + ' · ' + ${#temporals.format(m.sentAt, 'dd/MM HH:mm')}"></small><p class="pre" th:text="${m.body}"></p></div></div>
+ </div>
+ <div class="stack">
+  <form class="panel" th:if="${x.status.name() != 'DONE'}" th:action="@{/admin/phieu/{id}/chot(id=${x.id})}" method="post">
+    <div class="ph"><b>Cách xử lý</b></div>
+    <label class="opt"><input type="radio" name="action" value="remind" th:disabled="${x.lesson == null and x.target == null}" required> Nhắc nhở gia sư</label>
+    <label class="opt"><input type="radio" name="action" value="replace" th:disabled="${x.lesson == null or x.lesson.parent == null}"> Hỗ trợ đổi gia sư mới</label>
+    <label class="opt"><input type="radio" name="action" value="sanction"> Chuyển áp dụng chế tài</label>
+    <label>Phản hồi cho phụ huynh<textarea name="reply" required maxlength="2000" rows="4"></textarea></label>
+    <button class="btn">Chốt xử lý</button>
+  </form>
+  <form class="panel" th:action="@{/admin/phieu/{id}(id=${x.id})}" method="post">
+    <div class="ph"><b>Cập nhật thủ công</b></div>
+    <label>Trạng thái<select name="status"><option th:each="s : ${statuses}" th:value="${s}" th:text="${s.label}" th:selected="${s == x.status}"></option></select></label>
+    <label>Phản hồi<textarea name="reply" maxlength="2000" th:text="${x.reply}"></textarea></label>
+    <button class="btn ghost">Lưu</button></form>
+ </div>
 </div>
-<div class="card" th:if="${history != null}"><h2>Lịch sử tin nhắn</h2>
-  <p class="muted" th:if="${#lists.isEmpty(history)}">Không có tin nhắn.</p>
-  <p class="pre" th:each="m : ${history}" th:text="${#temporals.format(m.sentAt, 'dd/MM HH:mm')} + ' · ' + ${m.sender.fullName} + ': ' + ${m.body}"></p></div>
-<form class="card" th:action="@{/admin/phieu/{id}(id=${x.id})}" method="post">
-  <label>Trạng thái</label><select name="status"><option th:each="s : ${statuses}" th:value="${s}" th:text="${s.label}" th:selected="${s == x.status}"></option></select>
-  <label>Phản hồi cho người gửi</label><textarea name="reply" maxlength="2000" th:text="${x.reply}"></textarea>
-  <button>Lưu</button>
-</form>
 </main></body></html>

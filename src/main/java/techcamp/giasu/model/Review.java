@@ -15,5 +15,8 @@ public class Review {
     private int stars;
     @Column(length = 1000) private String comment;
     private boolean hidden;
+    @Column(length = 200) private String reportReason;
+    @Column(length = 500) private String tutorReply;
+    private LocalDateTime reportedAt;
     private LocalDateTime createdAt = LocalDateTime.now();
 }

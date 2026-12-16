@@ -22,7 +22,9 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import techcamp.giasu.model.*;
 import techcamp.giasu.model.Types.*;
 import techcamp.giasu.repo.Repos.*;
+import techcamp.giasu.service.BizException;
 import techcamp.giasu.service.Core;
+import techcamp.giasu.service.ReviewFlow;
 import techcamp.giasu.service.Matching;
 
 @Controller
@@ -49,11 +51,16 @@ public class AdminController {
     private final Core core;
     private final Matching matching;
     private final PasswordEncoder encoder;
+    private final MeetingSlots meetingSlots;
+    private final ErasureRequests erasures;
+    private final Broadcasts broadcasts;
+    private final techcamp.giasu.service.BroadcastJob job;
 
     public AdminController(Questions questions, TestResults results, Violations violations, PushDevices devices, Accounts accounts, Parents parents, Tutors tutors, Certificates certificates, Requests requests,
                            Invitations invitations, Lessons lessons, Tickets tickets, Messages messages, Reviews reviews,
                            AuditLogs audits, Catalog catalog, Settings settings, Core core, Matching matching,
-                           PasswordEncoder encoder) {
+                           PasswordEncoder encoder, MeetingSlots meetingSlots, ErasureRequests erasures, Broadcasts broadcasts, techcamp.giasu.service.BroadcastJob job) {
+        this.job = job; this.meetingSlots = meetingSlots; this.erasures = erasures; this.broadcasts = broadcasts;
         this.questions = questions; this.results = results; this.violations = violations; this.devices = devices; this.accounts = accounts; this.parents = parents; this.tutors = tutors; this.certificates = certificates;
         this.requests = requests; this.invitations = invitations; this.lessons = lessons; this.tickets = tickets;
         this.messages = messages; this.reviews = reviews; this.audits = audits; this.catalog = catalog;
@@ -86,34 +93,119 @@ public class AdminController {
         }).toList();
     }
 
+    public record Todo(String icon, String tone, String label, long n, String href) {}
+    public record Bar(String day, long n, int pct, boolean max) {}
+    public record Funnel(String label, long n, int pct, String css) {}
+
+    /** Hồ sơ gia sư kèm chặng duyệt và hạn xử lý (chỉ hồ sơ đã gửi mới có chặng). */
+    private List<Applicant> applicants() {
+        var certs = certificates.findAll();
+        int sla = core.number("REVIEW_SLA_DAYS", 3);
+        var today = LocalDate.now();
+        return tutors.findAll().stream().map(t -> {
+            var own = certs.stream().filter(c -> c.getTutor().getId().equals(t.getId())).toList();
+            boolean pendingCert = own.stream().anyMatch(c -> c.getStatus() == Approval.PENDING);
+            var stage = ReviewFlow.stage(t, pendingCert);
+            // hạn xử lý chỉ chạy khi hồ sơ đang chờ quản trị viên (không tính lúc chờ gia sư bổ sung)
+            Long left = stage != null && stage.isOpen() && stage != ReviewStage.SUPPLEMENT
+                    ? ReviewFlow.daysLeft(ReviewFlow.submitted(t), sla, today) : null;
+            return new Applicant(t, own.stream().anyMatch(c -> c.getStatus() == Approval.APPROVED),
+                    state(t, pendingCert), stage, left);
+        }).filter(a -> a.stage() != null).toList();
+    }
+
+    /** Hồ sơ chờ quá hạn SLA duyệt. */
+    private long overdueReviews(List<Applicant> all) {
+        return all.stream().filter(a -> a.slaLeft() != null && a.slaLeft() < 0).count();
+    }
+
     @GetMapping
     String dashboard(Model model, Principal principal) {
         AdminRole role = core.me(principal).getAdminRole();
         List<TutorRequest> all = requests.findAll();
+        var apps = applicants();
+        var today = LocalDate.now();
+        long newToday = accounts.findAll().stream().filter(a -> a.getRole() != Role.ADMIN && a.getCreatedAt().toLocalDate().equals(today)).count();
+        long newYesterday = accounts.findAll().stream().filter(a -> a.getRole() != Role.ADMIN && a.getCreatedAt().toLocalDate().equals(today.minusDays(1))).count();
+        var allLessons = lessons.findAll();
+        long running = allLessons.stream().filter(l -> l.getStatus() != LessonStatus.CANCELLED)
+                .map(l -> l.getTutor().getId() + "-" + (l.getParent() == null ? 0 : l.getParent().getId()) + "-" + l.getSubject()).distinct().count();
+        long todayLessons = allLessons.stream().filter(l -> l.getStartAt() != null && l.getStartAt().toLocalDate().equals(today)).count();
         long matched = all.stream().filter(r -> r.getStatus() == RequestStatus.MATCHED).count();
-        var week = LocalDateTime.now().minusDays(7);
-        model.addAttribute("stats", List.of(
-                new Stat("Phụ huynh", accounts.findByRoleOrderByCreatedAtDesc(Role.PARENT).size()),
-                new Stat("Gia sư", accounts.findByRoleOrderByCreatedAtDesc(Role.TUTOR).size()),
-                new Stat("Người dùng mới (7 ngày)", accounts.findAll().stream()
-                        .filter(a -> a.getRole() != Role.ADMIN && a.getCreatedAt().isAfter(week)).count()),
-                new Stat("Hồ sơ chờ duyệt", tutors.findAll().stream().filter(t -> t.getProfileStatus() == Approval.PENDING).count()),
-                new Stat("Yêu cầu đang mở", all.stream().filter(r -> r.getStatus() == RequestStatus.OPEN).count()),
-                new Stat("Tỷ lệ ghép thành công", all.isEmpty() ? "-" : (matched * 100 / all.size()) + "%"),
-                new Stat("Buổi học", lessons.count()),
-                new Stat("Phiếu chưa xử lý", tickets.findAll().stream().filter(t -> t.getStatus() != TicketStatus.DONE).count())));
-        // Người duyệt hồ sơ và CSKH chỉ xem số liệu thuộc việc của mình
-        if (role != AdminRole.SUPER) {
-            var mine = role == AdminRole.REVIEWER ? java.util.Set.of("Gia sư", "Hồ sơ chờ duyệt")
-                    : java.util.Set.of("Phụ huynh", "Yêu cầu đang mở", "Tỷ lệ ghép thành công", "Buổi học", "Phiếu chưa xử lý");
-            @SuppressWarnings("unchecked") List<Stat> stats = (List<Stat>) model.getAttribute("stats");
-            model.addAttribute("stats", stats.stream().filter(s -> mine.contains(s.label())).toList());
+        long waiting = apps.stream().filter(a -> a.stage().isOpen()).count();
+        long overdue = overdueReviews(apps);
+        model.addAttribute("newToday", newToday);
+        model.addAttribute("newDelta", newYesterday == 0 ? null : (int) ((newToday - newYesterday) * 100 / newYesterday));
+        model.addAttribute("running", running);
+        model.addAttribute("todayLessons", todayLessons);
+        model.addAttribute("matchRate", all.isEmpty() ? null : (int) (matched * 100 / all.size()));
+        model.addAttribute("waiting", waiting);
+        model.addAttribute("overdue", overdue);
+        // Việc cần xử lý ngay
+        int hours = core.number("REPORT_DEADLINE_HOURS", 24);
+        long openLong = all.stream().filter(r -> r.getStatus() == RequestStatus.OPEN && r.getCreatedAt().isBefore(LocalDateTime.now().minusMinutes(30))).count();
+        long unassigned = tickets.findAll().stream().filter(t -> t.getStatus() != TicketStatus.DONE && t.getHandler() == null).count();
+        long noReport = allLessons.stream().filter(l -> l.getStatus() == LessonStatus.DONE && l.getReportedAt() == null && l.getCheckOutAt() != null
+                && l.getCheckOutAt().plusHours(hours).isBefore(LocalDateTime.now())).count();
+        var todo = new java.util.ArrayList<Todo>();
+        if (role != AdminRole.SUPPORT) todo.add(new Todo("doc", "r", "Hồ sơ quá hạn duyệt", overdue, "/admin/duyet"));
+        if (role != AdminRole.REVIEWER) {
+            todo.add(new Todo("target", "y", "Yêu cầu chờ ghép hơn 30 phút", openLong, "/admin/yeu-cau"));
+            todo.add(new Todo("flag", "y", "Phiếu hỗ trợ chưa phân công", unassigned, "/admin/phieu"));
+            todo.add(new Todo("clock", "y", "Buổi học chưa báo cáo quá " + hours + " giờ", noReport, "/admin/buoi-hoc?late=true"));
         }
-        model.addAttribute("cancelReasons", all.stream().filter(r -> r.getStatus() == RequestStatus.CANCELLED)
-                .collect(Collectors.groupingBy(x -> x.getCancelGroup() != null ? x.getCancelGroup() : "Khác", Collectors.counting())).entrySet());
-        model.addAttribute("quality", quality());
+        model.addAttribute("todo", todo);
+        // Yêu cầu ghép lớp 7 ngày qua
+        var names = new String[]{"CN", "T2", "T3", "T4", "T5", "T6", "T7"};
+        var counts = new long[7];
+        for (int i = 0; i < 7; i++) { var d = today.minusDays(6 - i); counts[i] = all.stream().filter(r -> r.getCreatedAt().toLocalDate().equals(d)).count(); }
+        long peak = java.util.Arrays.stream(counts).max().orElse(0);
+        var bars = new java.util.ArrayList<Bar>();
+        for (int i = 0; i < 7; i++) {
+            var d = today.minusDays(6 - i);
+            bars.add(new Bar(names[d.getDayOfWeek().getValue() % 7], counts[i], peak == 0 ? 6 : (int) Math.max(6, counts[i] * 100 / peak), peak > 0 && counts[i] == peak));
+        }
+        model.addAttribute("bars", bars);
+        model.addAttribute("barTotal", java.util.Arrays.stream(counts).sum());
+        model.addAttribute("barAvg", java.util.Arrays.stream(counts).sum() / 7.0);
+        // Tuyển gia sư
+        long submitted = apps.size();
+        long interviewed = apps.stream().filter(a -> a.t().getInterviewScore() != null || a.stage() == ReviewStage.INVITED || a.stage() == ReviewStage.PASSED).count();
+        long passed = apps.stream().filter(a -> a.stage() == ReviewStage.PASSED).count();
+        long base = Math.max(1, submitted);
+        model.addAttribute("funnel", List.of(new Funnel("Đã nộp hồ sơ", submitted, 100, "s1"),
+                new Funnel("Đã phỏng vấn", interviewed, (int) (interviewed * 100 / base), "s2"),
+                new Funnel("Đã duyệt", passed, (int) (passed * 100 / base), "s3")));
         return "admin/dashboard";
     }
+
+    /** Thống kê chất lượng gia sư và tuyển dụng. */
+    @GetMapping("/thong-ke")
+    String statistics(Model model) {
+        var q = quality();
+        var all = lessons.findAll();
+        double rating = q.stream().filter(x -> x.rating() > 0).mapToDouble(TutorStat::rating).average().orElse(0);
+        long done = q.stream().mapToLong(TutorStat::done).sum();
+        long cancelled = q.stream().mapToLong(TutorStat::cancelled).sum();
+        long late = q.stream().mapToLong(TutorStat::late).sum();
+        var monthStart = LocalDate.now().withDayOfMonth(1).atStartOfDay();
+        var apps = applicants();
+        model.addAttribute("avgRating", rating);
+        model.addAttribute("cancelRate", done + cancelled == 0 ? 0 : cancelled * 100 / (done + cancelled));
+        model.addAttribute("lateRate", done == 0 ? 0 : late * 100 / done);
+        model.addAttribute("submittedMonth", apps.stream().filter(a -> ReviewFlow.submitted(a.t()).isAfter(monthStart)).count());
+        long submitted = apps.size();
+        model.addAttribute("passRate", submitted == 0 ? 0 : apps.stream().filter(a -> a.stage() == ReviewStage.PASSED).count() * 100 / submitted);
+        model.addAttribute("waiting", apps.stream().filter(a -> a.stage().isOpen()).count());
+        model.addAttribute("quality", q);
+        model.addAttribute("cancelReasons", requests.findAll().stream().filter(r -> r.getStatus() == RequestStatus.CANCELLED)
+                .collect(Collectors.groupingBy(x -> x.getCancelGroup() != null ? x.getCancelGroup() : "Khác", Collectors.counting())).entrySet());
+        return "admin/stats";
+    }
+
+    /** Trang "Thêm" trên điện thoại: các mục quản trị còn lại. */
+    @GetMapping("/them")
+    String more(Model model) { return "admin/more"; }
 
     /** Xuất CSV (mở được bằng Excel). */
     @GetMapping("/nguoi-dung/xuat-csv")
@@ -195,6 +287,13 @@ public class AdminController {
         model.addAttribute("role", role);
         model.addAttribute("q", q);
         model.addAttribute("locked", locked);
+        var parentsAll = accounts.findByRoleOrderByCreatedAtDesc(Role.PARENT);
+        var tutorsAll = accounts.findByRoleOrderByCreatedAtDesc(Role.TUTOR);
+        model.addAttribute("cParent", parentsAll.size());
+        model.addAttribute("cTutor", tutorsAll.size());
+        model.addAttribute("kActive", tutorsAll.stream().filter(a -> !a.isLocked()).count());
+        model.addAttribute("kLocked", tutorsAll.stream().filter(Account::isLocked).count());
+        model.addAttribute("kPending", tutors.findAll().stream().filter(t -> !t.isVerified()).count());
         return "admin/users";
     }
 
@@ -320,6 +419,14 @@ public class AdminController {
                      @RequestParam(defaultValue = "") String note, Principal principal, RedirectAttributes ra) {
         Account u = user(id);
         Core.require(verified && !note.isBlank(), "Hãy gọi xác minh đúng chủ tài khoản, đánh dấu và ghi cách xác minh trước khi xóa.");
+        eraseAccount(u);
+        core.audit(principal, "Xóa dữ liệu cá nhân tài khoản #" + id + ", đã xác minh: " + note);
+        ra.addFlashAttribute("ok", "Đã xóa dữ liệu cá nhân.");
+        return "redirect:/admin/nguoi-dung/" + id;
+    }
+
+    /** Xóa dữ liệu cá nhân, giữ lại mã giao dịch và lịch sử buổi học để đối chiếu theo luật. */
+    private void eraseAccount(Account u) {
         devices.findByAccount(u).forEach(devices::delete);
         u.setFullName("Người dùng đã xóa"); u.setUsername("deleted-" + u.getId()); u.setLocked(true); u.setLockedUntil(null);
         u.setLockReason("Đã xóa theo yêu cầu");
@@ -337,9 +444,6 @@ public class AdminController {
             t.setBio(""); t.setAchievements(""); t.setAvatar(null); t.setIdFront(null); t.setIdBack(null); t.setPortrait(null);
             t.setLat(null); t.setLng(null); t.setProfileStatus(Approval.NONE); t.setIdentityStatus(Approval.NONE);
         });
-        core.audit(principal, "Xóa dữ liệu cá nhân tài khoản #" + id + ", đã xác minh: " + note);
-        ra.addFlashAttribute("ok", "Đã xóa dữ liệu cá nhân.");
-        return "redirect:/admin/nguoi-dung/" + id;
     }
 
     private void deleteFile(String name, boolean isPrivate) {
@@ -348,7 +452,7 @@ public class AdminController {
 
     // ----- Duyệt & xác minh -----
 
-    public record Applicant(TutorProfile t, boolean hasCertificate, String state) {}
+    public record Applicant(TutorProfile t, boolean hasCertificate, String state, ReviewStage stage, Long slaLeft) {}
 
     /** wait: còn mục chờ duyệt; more: bị trả lại; ok: đã xác minh. */
     private String state(TutorProfile t, boolean pendingCertificate) {
@@ -358,35 +462,178 @@ public class AdminController {
     }
 
     @GetMapping("/duyet")
-    String review(@RequestParam(defaultValue = "wait") String tab, Model model) {
-        var certs = certificates.findAll();
-        List<Applicant> all = tutors.findAll().stream().map(t -> {
-            var own = certs.stream().filter(c -> c.getTutor().getId().equals(t.getId())).toList();
-            return new Applicant(t, own.stream().anyMatch(c -> c.getStatus() == Approval.APPROVED),
-                    state(t, own.stream().anyMatch(c -> c.getStatus() == Approval.PENDING)));
-        }).toList();
-        model.addAttribute("list", all.stream().filter(a -> a.state().equals(tab)).toList());
-        model.addAttribute("waiting", all.stream().filter(a -> a.state().equals("wait")).count());
-        model.addAttribute("ongoing", lessons.findAll().stream().filter(l -> l.getStatus() == LessonStatus.ONGOING).count());
-        model.addAttribute("openTickets", tickets.findAll().stream().filter(x -> x.getStatus() != TicketStatus.DONE).count());
-        model.addAttribute("tab", tab);
+    String review(@RequestParam(defaultValue = "all") String tab, @RequestParam(defaultValue = "") String q,
+                  @RequestParam(defaultValue = "") String subject, @RequestParam(defaultValue = "0") int days,
+                  @RequestParam(defaultValue = "0") long reviewer, @RequestParam(defaultValue = "false") boolean late, Model model) {
+        List<Applicant> all = applicants();
+        List<Applicant> open = all.stream().filter(a -> a.stage().isOpen()).toList();
+        String key = switch (tab) { case "wait" -> "all"; case "ok" -> "PASSED"; case "more" -> "SUPPLEMENT"; default -> tab; };
+        var needle = q.strip().toLowerCase();
+        var since = days > 0 ? LocalDateTime.now().minusDays(days) : null;
+        var list = all.stream().filter(a -> switch (key) {
+                    case "all" -> a.stage().isOpen();
+                    case "done" -> !a.stage().isOpen();
+                    default -> a.stage().name().equals(key);
+                })
+                .filter(a -> needle.isEmpty() || a.t().getAccount().getFullName().toLowerCase().contains(needle)
+                        || fmtCode(a.t().getId()).toLowerCase().contains(needle) || a.t().getAccount().getUsername().contains(needle))
+                .filter(a -> subject.isBlank() || (a.t().getSubjects() != null && a.t().getSubjects().contains(subject)))
+                .filter(a -> since == null || ReviewFlow.submitted(a.t()).isAfter(since))
+                .filter(a -> !late || (a.slaLeft() != null && a.slaLeft() < 0))
+                .filter(a -> reviewer == 0 || (reviewer == -1 ? a.t().getReviewer() == null
+                        : a.t().getReviewer() != null && a.t().getReviewer().getId() == reviewer))
+                .sorted(Comparator.comparing((Applicant a) -> a.slaLeft() == null ? Long.MAX_VALUE : a.slaLeft())
+                        .thenComparing(a -> ReviewFlow.submitted(a.t())))
+                .toList();
+        var counts = new java.util.LinkedHashMap<String, Long>();
+        counts.put("all", (long) open.size());
+        for (var st : List.of(ReviewStage.SUBMITTED, ReviewStage.REVIEWING, ReviewStage.INVITED, ReviewStage.SUPPLEMENT))
+            counts.put(st.name(), open.stream().filter(a -> a.stage() == st).count());
+        counts.put("done", all.stream().filter(a -> !a.stage().isOpen()).count());
+        model.addAttribute("list", list);
+        model.addAttribute("counts", counts);
+        model.addAttribute("tab", key);
+        model.addAttribute("q", q); model.addAttribute("subject", subject); model.addAttribute("days", days); model.addAttribute("reviewer", reviewer); model.addAttribute("late", late);
+        model.addAttribute("subjectsAll", core.names(CatalogType.SUBJECT));
+        model.addAttribute("reviewers", reviewerAccounts());
+        model.addAttribute("slaDays", core.number("REVIEW_SLA_DAYS", 3));
+        model.addAttribute("overdue", overdueReviews(all));
         return "admin/review";
+    }
+
+    static String fmtCode(Long id) { return "HS-" + String.format("%04d", id == null ? 0 : id); }
+
+    private List<Account> reviewerAccounts() {
+        return accounts.findByRoleOrderByCreatedAtDesc(Role.ADMIN).stream()
+                .filter(a -> a.getAdminRole() == AdminRole.SUPER || a.getAdminRole() == AdminRole.REVIEWER).toList();
     }
 
     @GetMapping("/duyet/gia-su/{id}")
     String reviewDetail(@PathVariable Long id, Model model, Principal principal) {
         TutorProfile t = tutors.findById(id).orElseThrow(Core::notFound);
         var certs = certificates.findByTutor(t);
+        boolean pendingCert = certs.stream().anyMatch(c -> c.getStatus() == Approval.PENDING);
+        var stage = ReviewFlow.stage(t, pendingCert);
+        // người duyệt mở hồ sơ đã nộp thì hồ sơ chuyển sang "Đang xét" và gán cho chính người đó
+        if (stage == ReviewStage.SUBMITTED) {
+            t.setStage(ReviewStage.REVIEWING);
+            if (t.getReviewer() == null) t.setReviewer(core.me(principal));
+            stage = ReviewStage.REVIEWING;
+        }
+        var meetings = meetingSlots.findByTutorOrderByStartAtDesc(t);
         model.addAttribute("x", t);
         model.addAttribute("certs", certs);
         model.addAttribute("results", results.findByTutorOrderByCreatedAtDesc(t));
-        model.addAttribute("state", state(t, certs.stream().anyMatch(c -> c.getStatus() == Approval.PENDING)));
+        model.addAttribute("state", state(t, pendingCert));
+        model.addAttribute("stage", stage);
+        model.addAttribute("code", fmtCode(t.getId()));
+        model.addAttribute("meeting", meetings.isEmpty() ? null : meetings.getFirst());
+        model.addAttribute("reviewers", reviewerAccounts());
         model.addAttribute("phone", t.getAccount().getUsername().replaceAll("(?<=^.{3}).(?=.{4})", "*"));
-        model.addAttribute("heading", "Thẩm định hồ sơ");
+        model.addAttribute("heading", "Duyệt hồ sơ · " + t.getAccount().getFullName());
         model.addAttribute("back", "/admin/duyet");
         model.addAttribute("hideTabs", true);
+        model.addAttribute("failReasons", FAIL_REASONS);
         core.audit(principal, "Xem hồ sơ thẩm định #" + id);
         return "admin/review-detail";
+    }
+
+    static final List<String> FAIL_REASONS = List.of("Chuyên môn chưa đạt", "Hồ sơ không hợp lệ", "Thái độ / giao tiếp", "Khác");
+
+    @PostMapping("/duyet/gia-su/{id}/nguoi-duyet")
+    String assignReviewer(@PathVariable Long id, @RequestParam long reviewerId, Principal principal, RedirectAttributes ra,
+                          @RequestHeader(value = "Referer", required = false) String referer) {
+        TutorProfile t = tutors.findById(id).orElseThrow(Core::notFound);
+        Account who = reviewerId == 0 ? null : reviewerAccounts().stream().filter(a -> a.getId() == reviewerId).findFirst()
+                .orElseThrow(() -> new BizException("Người duyệt không hợp lệ."));
+        t.setReviewer(who);
+        core.audit(principal, "Gán người duyệt hồ sơ #" + id + ": " + (who == null ? "bỏ gán" : who.getFullName()));
+        if (who != null && who.getId() != core.me(principal).getId())
+            core.notify(who, "Bạn được giao duyệt hồ sơ " + t.getAccount().getFullName() + ".", "/admin/duyet/gia-su/" + id);
+        ra.addFlashAttribute("ok", "Đã cập nhật người duyệt.");
+        return "redirect:" + (referer != null && referer.contains("/admin/duyet") ? referer.substring(referer.indexOf("/admin/duyet")) : "/admin/duyet");
+    }
+
+    @PostMapping("/duyet/gia-su/{id}/cccd")
+    String idCheck(@PathVariable Long id, @RequestParam boolean match, Principal principal) {
+        TutorProfile t = tutors.findById(id).orElseThrow(Core::notFound);
+        Core.require(t.getIdFront() != null, "Gia sư chưa gửi CCCD.");
+        t.setIdMatch(match);
+        core.audit(principal, "Đối chiếu CCCD hồ sơ #" + id + ": " + (match ? "khớp" : "không khớp"));
+        return "redirect:/admin/duyet/gia-su/" + id;
+    }
+
+    /** Màn "Yêu cầu bổ sung": chọn mục thiếu hoặc sai kèm ghi chú cho từng mục. */
+    @GetMapping("/duyet/gia-su/{id}/bo-sung")
+    String supplementForm(@PathVariable Long id, Model model) {
+        TutorProfile t = tutors.findById(id).orElseThrow(Core::notFound);
+        var items = new java.util.ArrayList<String[]>();
+        items.add(new String[]{"CCCD mặt trước", t.getIdFront() == null ? "Chưa gửi" : "Ảnh đã gửi"});
+        items.add(new String[]{"CCCD mặt sau", t.getIdBack() == null ? "Chưa gửi" : "Ảnh đã gửi"});
+        items.add(new String[]{"Ảnh chân dung", t.getPortrait() == null ? "Chưa gửi" : "Ảnh đã gửi"});
+        certificates.findByTutor(t).forEach(c -> items.add(new String[]{c.getTitle(), c.getStatus().getLabel()}));
+        items.add(new String[]{"Thành tích", t.getAchievements() == null || t.getAchievements().isBlank() ? "Chưa khai" : "Đã khai"});
+        items.add(new String[]{"Cam kết Thông tư", t.getCommittedAt() == null ? "Chưa xác nhận" : "Đã xác nhận"});
+        model.addAttribute("x", t);
+        model.addAttribute("items", items);
+        model.addAttribute("heading", "Yêu cầu bổ sung");
+        model.addAttribute("back", "/admin/duyet/gia-su/" + id);
+        model.addAttribute("hideTabs", true);
+        return "admin/supplement";
+    }
+
+    /** Màn "Kết luận hồ sơ". */
+    @GetMapping("/duyet/gia-su/{id}/ket-luan")
+    String conclusionForm(@PathVariable Long id, Model model) {
+        TutorProfile t = tutors.findById(id).orElseThrow(Core::notFound);
+        var meetings = meetingSlots.findByTutorOrderByStartAtDesc(t);
+        model.addAttribute("x", t);
+        model.addAttribute("meeting", meetings.isEmpty() ? null : meetings.getFirst());
+        model.addAttribute("failReasons", FAIL_REASONS);
+        model.addAttribute("resubmitDays", core.number("RESUBMIT_DAYS", 30));
+        model.addAttribute("heading", "Kết luận hồ sơ");
+        model.addAttribute("back", "/admin/duyet/gia-su/" + id);
+        model.addAttribute("hideTabs", true);
+        return "admin/conclusion";
+    }
+
+    @PostMapping("/duyet/gia-su/{id}/ket-luan")
+    String conclude(@PathVariable Long id, @RequestParam String result, @RequestParam(defaultValue = "") String reason,
+                    @RequestParam(defaultValue = "") String note, Principal principal, RedirectAttributes ra) {
+        TutorProfile t = tutors.findById(id).orElseThrow(Core::notFound);
+        if ("pass".equals(result)) {
+            approve(t, principal);
+            ra.addFlashAttribute("ok", "Đã chốt: Đạt. Hồ sơ được công khai và gắn tích xanh.");
+        } else {
+            Core.require(FAIL_REASONS.contains(reason), "Hãy chọn lý do không đạt.");
+            int wait = core.number("RESUBMIT_DAYS", 30);
+            t.setStage(ReviewStage.FAILED); t.setProfileStatus(Approval.REJECTED);
+            if (t.getIdentityStatus() == Approval.PENDING) t.setIdentityStatus(Approval.REJECTED);
+            t.setFailReason(reason); t.setFailNote(Core.text(note, 500)); t.setResubmitAfter(LocalDate.now().plusDays(wait));
+            t.setRejectReason(reason + (note.isBlank() ? "" : ": " + Core.text(note, 200)));
+            core.notify(t.getAccount(), "Hồ sơ chưa đạt (" + reason + "). " + (note.isBlank() ? "" : Core.text(note, 300) + " ")
+                    + "Bạn có thể nộp lại sau " + wait + " ngày.", "/gs/ho-so");
+            core.audit(principal, "Chốt không đạt hồ sơ gia sư #" + t.getAccount().getId() + ": " + reason);
+            ra.addFlashAttribute("ok", "Đã chốt: Không đạt. Gia sư được thông báo và có thể nộp lại sau " + wait + " ngày.");
+        }
+        return "redirect:/admin/duyet";
+    }
+
+    /** Điều kiện duyệt: đã đối chiếu CCCD, đã gặp hoặc chấm phỏng vấn, đã cam kết và ký hợp đồng. */
+    private void approve(TutorProfile t, Principal principal) {
+        Core.require(t.getProfileStatus() == Approval.PENDING || t.getIdentityStatus() == Approval.PENDING, "Không có mục nào chờ duyệt.");
+        Core.require(!Boolean.FALSE.equals(t.getIdMatch()), "CCCD đang đánh dấu không khớp: hãy yêu cầu bổ sung hoặc chọn Không đạt.");
+        requireComplete(t, t.getIdentityStatus() == Approval.PENDING || t.isVerified(), attended(t));
+        if (t.getProfileStatus() == Approval.PENDING) requireTeaching(t);
+        if (t.getProfileStatus() == Approval.PENDING) t.setProfileStatus(Approval.APPROVED);
+        if (t.getIdentityStatus() == Approval.PENDING) t.setIdentityStatus(Approval.APPROVED);
+        t.setStage(ReviewStage.PASSED); t.setRejectReason(null); t.setSupplement(null); t.setFailReason(null); t.setFailNote(null);
+        core.notify(t.getAccount(), t.isVerified() ? "Hồ sơ đã được duyệt và gắn tích xanh." : "Hồ sơ đã được duyệt.", "/gs/ho-so");
+        core.audit(principal, "Phê duyệt gia sư #" + t.getAccount().getId());
+    }
+
+    private boolean attended(TutorProfile t) {
+        return meetingSlots.findByTutorOrderByStartAtDesc(t).stream().anyMatch(m -> m.getStatus() == SlotStatus.ATTENDED);
     }
 
     /** Duyệt một lần mọi mục đang chờ (hồ sơ giảng dạy và danh tính). Bằng cấp duyệt riêng từng tấm. */
@@ -396,38 +643,40 @@ public class AdminController {
         Core.require(t.getContractSignedAt() != null, "Chưa thể duyệt: hãy ghi nhận ngày ký hợp đồng tại văn phòng.");
     }
 
-    private static void requireComplete(TutorProfile t, boolean identityOk) {
+    private static void requireComplete(TutorProfile t, boolean identityOk, boolean met) {
         Core.require(identityOk, "Chưa thể duyệt: gia sư chưa gửi CCCD hoặc CCCD chưa đạt.");
-        Core.require(t.getInterviewScore() != null, "Chưa thể duyệt: hãy nhập điểm phỏng vấn trước.");
+        Core.require(t.getInterviewScore() != null || met, "Chưa thể duyệt: hãy ghi nhận buổi mời gặp hoặc nhập điểm phỏng vấn trước.");
     }
 
     @PostMapping("/duyet/gia-su/{id}/phe-duyet")
     String approveAll(@PathVariable Long id, Principal principal, RedirectAttributes ra) {
-        TutorProfile t = tutors.findById(id).orElseThrow(Core::notFound);
-        Core.require(t.getProfileStatus() == Approval.PENDING || t.getIdentityStatus() == Approval.PENDING, "Không có mục nào chờ duyệt.");
-        requireComplete(t, t.getIdentityStatus() == Approval.PENDING || t.isVerified());
-        if (t.getProfileStatus() == Approval.PENDING) requireTeaching(t);
-        if (t.getProfileStatus() == Approval.PENDING) t.setProfileStatus(Approval.APPROVED);
-        if (t.getIdentityStatus() == Approval.PENDING) t.setIdentityStatus(Approval.APPROVED);
-        t.setRejectReason(null);
-        core.notify(t.getAccount(), t.isVerified() ? "Hồ sơ đã được duyệt và gắn tích xanh." : "Hồ sơ đã được duyệt.", "/gs/ho-so");
-        core.audit(principal, "Phê duyệt gia sư #" + t.getAccount().getId());
+        approve(tutors.findById(id).orElseThrow(Core::notFound), principal);
         ra.addFlashAttribute("ok", "Đã phê duyệt.");
         return "redirect:/admin/duyet/gia-su/" + id;
     }
 
     @PostMapping("/duyet/gia-su/{id}/bo-sung")
-    String askMore(@PathVariable Long id, @RequestParam String reason, Principal principal, RedirectAttributes ra) {
+    String askMore(@PathVariable Long id, @RequestParam(defaultValue = "") String reason, @RequestParam(required = false) List<String> items,
+                   @RequestParam java.util.Map<String, String> form, Principal principal, RedirectAttributes ra) {
         TutorProfile t = tutors.findById(id).orElseThrow(Core::notFound);
-        Core.require(!reason.isBlank(), "Vui lòng ghi rõ cần bổ sung gì.");
+        var lines = new java.util.ArrayList<String>();
+        if (items != null) for (String it : items) {
+            String note = form.getOrDefault("note_" + it, "").strip();
+            lines.add(it + (note.isEmpty() ? "" : ": " + note));
+        }
+        if (!reason.isBlank()) lines.add(reason.strip());
+        Core.require(!lines.isEmpty(), "Hãy chọn ít nhất một mục cần bổ sung hoặc ghi rõ cần bổ sung gì.");
         Core.require(t.getProfileStatus() == Approval.PENDING || t.getIdentityStatus() == Approval.PENDING, "Không có mục nào chờ duyệt.");
+        String all = Core.text(String.join("\n", lines), 1400);
         if (t.getProfileStatus() == Approval.PENDING) t.setProfileStatus(Approval.REJECTED);
         if (t.getIdentityStatus() == Approval.PENDING) t.setIdentityStatus(Approval.REJECTED);
-        t.setRejectReason(Core.text(reason, 250));
-        core.notify(t.getAccount(), "Hồ sơ cần bổ sung: " + reason, "/gs/ho-so");
-        core.audit(principal, "Yêu cầu bổ sung hồ sơ gia sư #" + t.getAccount().getId() + ": " + reason);
-        ra.addFlashAttribute("ok", "Đã gửi yêu cầu bổ sung.");
-        return "redirect:/admin/duyet/gia-su/" + id;
+        t.setStage(ReviewStage.SUPPLEMENT);
+        t.setSupplement(all);
+        t.setRejectReason(Core.text(all.replace("\n", "; "), 250));
+        core.notify(t.getAccount(), "Hồ sơ cần bổ sung: " + all.replace("\n", "; "), "/gs/ho-so");
+        core.audit(principal, "Yêu cầu bổ sung hồ sơ gia sư #" + t.getAccount().getId() + ": " + all.replace("\n", "; "));
+        ra.addFlashAttribute("ok", "Đã gửi yêu cầu bổ sung. Gia sư được thông báo và hồ sơ chuyển sang \"Cần bổ sung\".");
+        return "redirect:/admin/duyet";
     }
 
     @PostMapping("/duyet/gia-su/{id}/phong-van")
@@ -456,9 +705,10 @@ public class AdminController {
         Approval result = approve ? Approval.APPROVED : Approval.REJECTED;
         boolean identity = "identity".equals(kind);
         Core.require((identity ? t.getIdentityStatus() : t.getProfileStatus()) == Approval.PENDING, "Mục này không còn chờ duyệt.");
-        if (approve && !identity) { requireComplete(t, t.isVerified()); requireTeaching(t); }
+        if (approve && !identity) { requireComplete(t, t.isVerified(), attended(t)); requireTeaching(t); }
         if (identity) t.setIdentityStatus(result); else t.setProfileStatus(result);
         t.setRejectReason(approve ? null : Core.text(reason, 250));
+        if (!identity) { if (approve) t.setStage(ReviewStage.PASSED); else { t.setStage(ReviewStage.SUPPLEMENT); t.setSupplement(Core.text(reason, 250)); } }
         String what = identity ? "Xác minh danh tính" : "Hồ sơ giảng dạy";
         core.notify(t.getAccount(), what + (approve ? " đã được duyệt." : " bị từ chối: " + reason), "/gs/ho-so");
         core.audit(principal, what + " gia sư #" + t.getAccount().getId() + ": " + result.getLabel() + " " + reason);
@@ -476,6 +726,58 @@ public class AdminController {
         return "redirect:/admin/duyet/gia-su/" + c.getTutor().getId();
     }
 
+    // ----- Yêu cầu xóa dữ liệu (Luật 91/2025/QH15, xử lý trong 72 giờ) -----
+
+    public record Erasure(ErasureRequest r, String kind, long hoursLeft, long students, long activeClasses) {}
+
+    @GetMapping("/yeu-cau-xoa")
+    String erasureList(@RequestParam(defaultValue = "wait") String tab, Model model) {
+        var list = erasures.findAllByOrderByCreatedAtDesc().stream()
+                .filter(e -> "wait".equals(tab) == (e.getStatus() == ErasureStatus.PENDING))
+                .map(e -> {
+                    var a = e.getAccount();
+                    long hours = java.time.Duration.between(LocalDateTime.now(), e.getCreatedAt().plusHours(72)).toHours();
+                    long students = a.getRole() == Role.PARENT ? parents.findByAccount(a).map(p -> p.getStudentName() == null || p.getStudentName().isBlank() ? 0L : 1L).orElse(0L) : 0;
+                    long active = activeLessons(a);
+                    return new Erasure(e, a.getRole().getLabel(), hours, students, active);
+                }).toList();
+        model.addAttribute("list", list);
+        model.addAttribute("tab", tab);
+        model.addAttribute("waiting", erasures.findAllByOrderByCreatedAtDesc().stream().filter(e -> e.getStatus() == ErasureStatus.PENDING).count());
+        return "admin/erasure";
+    }
+
+    private long activeLessons(Account a) {
+        return lessons.findAll().stream().filter(l -> (l.getStatus() == LessonStatus.UPCOMING || l.getStatus() == LessonStatus.ONGOING)
+                && (l.getParent() != null && l.getParent().getId().equals(a.getId())
+                || l.getTutor().getAccount().getId().equals(a.getId()))).count();
+    }
+
+    @PostMapping("/yeu-cau-xoa/{id}/thuc-hien")
+    String eraseNow(@PathVariable Long id, Principal principal, RedirectAttributes ra) {
+        ErasureRequest e = erasures.findById(id).orElseThrow(Core::notFound);
+        Core.require(e.getStatus() == ErasureStatus.PENDING, "Yêu cầu này đã được xử lý.");
+        Core.require(e.isVerified(), "Yêu cầu chưa được xác thực chủ tài khoản.");
+        Core.require(activeLessons(e.getAccount()) == 0, "Tài khoản còn lớp đang dạy hoặc sắp học, hãy xử lý lớp trước khi xóa.");
+        eraseAccount(e.getAccount());
+        e.setStatus(ErasureStatus.DONE); e.setHandler(core.me(principal)); e.setHandledAt(LocalDateTime.now());
+        core.audit(principal, "Xóa dữ liệu cá nhân tài khoản #" + e.getAccount().getId() + " theo yêu cầu #" + id);
+        ra.addFlashAttribute("ok", "Đã xóa dữ liệu cá nhân theo yêu cầu.");
+        return "redirect:/admin/yeu-cau-xoa";
+    }
+
+    @PostMapping("/yeu-cau-xoa/{id}/tu-choi")
+    String eraseReject(@PathVariable Long id, @RequestParam(defaultValue = "") String reason, Principal principal, RedirectAttributes ra) {
+        ErasureRequest e = erasures.findById(id).orElseThrow(Core::notFound);
+        Core.require(e.getStatus() == ErasureStatus.PENDING, "Yêu cầu này đã được xử lý.");
+        Core.require(!reason.isBlank(), "Từ chối phải ghi lý do.");
+        e.setStatus(ErasureStatus.REJECTED); e.setHandler(core.me(principal)); e.setHandledAt(LocalDateTime.now()); e.setNote(Core.text(reason, 300));
+        core.notify(e.getAccount(), "Yêu cầu xóa dữ liệu chưa được thực hiện: " + reason, "/tai-khoan");
+        core.audit(principal, "Từ chối yêu cầu xóa dữ liệu #" + id + ": " + reason);
+        ra.addFlashAttribute("ok", "Đã từ chối yêu cầu.");
+        return "redirect:/admin/yeu-cau-xoa";
+    }
+
     // ----- Yêu cầu & ghép -----
 
     @GetMapping("/yeu-cau")
@@ -487,6 +789,11 @@ public class AdminController {
         model.addAttribute("statuses", RequestStatus.values());
         model.addAttribute("instantLimit", LocalDateTime.now().minusMinutes(core.number("INSTANT_WAIT_MINUTES", 30)));
         model.addAttribute("routeLimit", LocalDateTime.now().minusDays(2));
+        var iLim = LocalDateTime.now().minusMinutes(core.number("INSTANT_WAIT_MINUTES", 30));
+        var rLim = LocalDateTime.now().minusDays(2);
+        var open = requests.findAll().stream().filter(r -> r.getStatus() == RequestStatus.OPEN).toList();
+        model.addAttribute("waiting", open.size());
+        model.addAttribute("overdue", open.stream().filter(r -> r.getCreatedAt().isBefore(r.getType().name().equals("INSTANT") ? iLim : rLim)).count());
         return "admin/requests";
     }
 
@@ -498,6 +805,8 @@ public class AdminController {
         model.addAttribute("suggested", candidates(r).stream()
                 .filter(c -> within <= 0 || (c.meters() != null && c.meters() <= within)).limit(20).toList());
         model.addAttribute("within", within);
+        model.addAttribute("dots", radarDots(r, candidates(r), within <= 0 ? 1000 : within));
+        model.addAttribute("waitMinutes", java.time.Duration.between(r.getCreatedAt(), LocalDateTime.now()).toMinutes());
         model.addAttribute("located", !r.isOnline() && r.getLat() != null && r.getLng() != null);
         return "admin/request";
     }
@@ -523,6 +832,12 @@ public class AdminController {
         model.addAttribute("status", status);
         model.addAttribute("late", late);
         model.addAttribute("statuses", LessonStatus.values());
+        var all = lessons.findAllByOrderByStartAtDesc();
+        java.util.Map<String, Long> counts = new java.util.LinkedHashMap<>();
+        for (LessonStatus s : new LessonStatus[]{LessonStatus.UPCOMING, LessonStatus.ONGOING, LessonStatus.DONE, LessonStatus.CANCELLED})
+            counts.put(s.name(), all.stream().filter(l -> l.getStatus() == s).count());
+        model.addAttribute("counts", counts);
+        model.addAttribute("lateCount", all.stream().filter(l -> isLate(l, limit)).count());
         return "admin/lessons";
     }
 
@@ -545,6 +860,21 @@ public class AdminController {
         core.notify(l.getTutor().getAccount(), "Buổi học đã được điều chỉnh: " + status.getLabel(), "/buoi-hoc/" + id);
         if (l.getParent() != null) core.notify(l.getParent(), "Buổi học đã được điều chỉnh: " + status.getLabel(), "/buoi-hoc/" + id);
         return "redirect:/admin/buoi-hoc/" + id;
+    }
+
+    private static boolean isLate(Lesson l, LocalDateTime limit) {
+        return l.getStatus() == LessonStatus.DONE && l.getReportedAt() == null && l.getCheckOutAt() != null && l.getCheckOutAt().isBefore(limit);
+    }
+
+    @PostMapping("/buoi-hoc/nhac-tat-ca")
+    String remindAll(Principal principal, RedirectAttributes ra) {
+        var limit = LocalDateTime.now().minusHours(core.number("REPORT_DEADLINE_HOURS", 24));
+        var late = lessons.findAllByOrderByStartAtDesc().stream().filter(l -> isLate(l, limit)).toList();
+        for (Lesson l : late)
+            core.notify(l.getTutor().getAccount(), "Bạn chưa nộp báo cáo buổi học ngày " + l.getStartAt().toLocalDate(), "/buoi-hoc/" + l.getId());
+        core.audit(principal, "Nhắc nộp báo cáo " + late.size() + " buổi quá hạn");
+        ra.addFlashAttribute("ok", "Đã nhắc " + late.size() + " gia sư nộp báo cáo.");
+        return "redirect:/admin/buoi-hoc";
     }
 
     @PostMapping("/buoi-hoc/{id}/nhac")
@@ -589,6 +919,26 @@ public class AdminController {
 
     public record Candidate(TutorProfile tutor, Long meters) {}
 
+    /** Gia sư trên radar: x,y là % trong khung (tâm 50,50), pct là độ phù hợp. */
+    public record Dot(Candidate c, double x, double y, int pct) {}
+
+    private List<Dot> radarDots(TutorRequest r, List<Candidate> list, int radius) {
+        List<Dot> out = new java.util.ArrayList<>();
+        if (r.isOnline() || r.getLat() == null || r.getLng() == null) return out;
+        for (Candidate c : list) {
+            if (c.meters() == null || c.meters() > radius || c.tutor().getLat() == null) continue;
+            double dy = c.tutor().getLat() - r.getLat();
+            double dx = (c.tutor().getLng() - r.getLng()) * Math.cos(Math.toRadians(r.getLat()));
+            double len = Math.hypot(dx, dy);
+            double d = Math.min(1.0, c.meters() / (double) radius) * 40;
+            double ux = len == 0 ? 0 : dx / len, uy = len == 0 ? 0 : dy / len;
+            int pct = (int) Math.max(40, Math.round(98 - 58.0 * c.meters() / radius));
+            out.add(new Dot(c, 50 + ux * d, 50 - uy * d, pct));
+            if (out.size() >= 12) break;
+        }
+        return out;
+    }
+
     /** Gia sư đã xác minh dạy đúng môn, gần điểm học nhất xếp trước. */
     private List<Candidate> candidates(TutorRequest r) {
         return tutors.findAll().stream()
@@ -627,6 +977,7 @@ public class AdminController {
         }).sorted(Comparator.comparing((Ticket x) -> !(x.isUrgent() && x.getStatus() != TicketStatus.DONE)))
                 .map(x -> new Case(x, tutorOf(x))).toList());
         model.addAttribute("waiting", all.stream().filter(x -> x.getStatus() != TicketStatus.DONE).count());
+        model.addAttribute("sos", all.stream().filter(x -> x.isUrgent() && x.getStatus() != TicketStatus.DONE).findFirst().orElse(null));
         model.addAttribute("solved", all.stream().filter(x -> x.getResolvedAt() != null && x.getResolvedAt().isAfter(week)).count());
         model.addAttribute("tab", tab);
         return "admin/tickets";
@@ -666,6 +1017,21 @@ public class AdminController {
         return "redirect:/admin/yeu-cau/" + r.getId();
     }
 
+    /** Tin nhắn tranh chấp: bước 1 chọn phiếu, bước 2 đọc đoạn chat liên quan (ghi nhật ký). */
+    @GetMapping("/tranh-chap")
+    String disputes(@RequestParam(required = false) Long ticket, Principal principal, Model model) {
+        var list = tickets.findAllByOrderByCreatedAtDesc().stream()
+                .filter(x -> (x.getType() == TicketType.DISPUTE || x.getType() == TicketType.VIOLATION) && x.getTarget() != null).toList();
+        model.addAttribute("list", list);
+        if (ticket != null) {
+            Ticket t = tickets.findById(ticket).filter(list::contains).orElseThrow(Core::notFound);
+            core.audit(principal, "Xem tin nhắn theo phiếu #" + ticket);
+            model.addAttribute("x", t);
+            model.addAttribute("history", messages.between(t.getAuthor(), t.getTarget()));
+        }
+        return "admin/disputes";
+    }
+
     @GetMapping("/phieu/{id}")
     String ticket(@PathVariable Long id, @RequestParam(defaultValue = "false") boolean chat, Principal principal, Model model) {
         Ticket t = tickets.findById(id).orElseThrow(Core::notFound);
@@ -703,6 +1069,30 @@ public class AdminController {
         return "redirect:/admin/phieu/" + id;
     }
 
+    /** Chốt khiếu nại: nhắc nhở / hỗ trợ đổi gia sư / chuyển chế tài, kèm phản hồi cho phụ huynh. */
+    @PostMapping("/phieu/{id}/chot")
+    String settle(@PathVariable Long id, @RequestParam String action, @RequestParam String reply, Principal principal, RedirectAttributes ra) {
+        Ticket x = tickets.findById(id).orElseThrow(Core::notFound);
+        Core.require(!reply.isBlank(), "Hãy ghi phản hồi cho người gửi.");
+        switch (action) {
+            case "remind" -> remindTutor(id, principal, ra);
+            case "replace" -> replaceTutor(id, principal);
+            case "sanction" -> {
+                x.setStatus(TicketStatus.PROCESSING); takeIfFree(x, principal);
+                x.setReply(Core.text(reply, 2000));
+                core.audit(principal, "Chuyển phiếu #" + id + " sang chế tài");
+                Account tutor = tutorOf(x);
+                return "redirect:/admin/nguoi-dung/" + (tutor != null ? tutor.getId() : x.getAuthor().getId());
+            }
+            default -> throw new techcamp.giasu.service.BizException("Hãy chọn cách xử lý.");
+        }
+        x.setReply(Core.text(reply, 2000)); x.setStatus(TicketStatus.DONE); x.setResolvedAt(LocalDateTime.now());
+        core.notify(x.getAuthor(), "Phiếu \"" + x.getSubject() + "\" đã được xử lý.", "/ho-tro");
+        core.audit(principal, "Chốt xử lý phiếu #" + id + " (" + action + ")");
+        ra.addFlashAttribute("ok", "Đã chốt xử lý.");
+        return "redirect:/admin/phieu/" + id;
+    }
+
     @PostMapping("/phieu/{id}")
     String handle(@PathVariable Long id, @RequestParam TicketStatus status, @RequestParam String reply, Principal principal) {
         Ticket t = tickets.findById(id).orElseThrow(Core::notFound);
@@ -716,14 +1106,25 @@ public class AdminController {
     // ----- Đánh giá -----
 
     @GetMapping("/danh-gia")
-    String reviewList(Model model) {
-        model.addAttribute("reviews", reviews.findAllByOrderByCreatedAtDesc());
+    String reviewList(@RequestParam(defaultValue = "reported") String tab, Model model) {
+        var all = reviews.findAllByOrderByCreatedAtDesc();
+        model.addAttribute("reviews", all.stream().filter(r -> switch (tab) {
+            case "all" -> true;
+            case "hidden" -> r.isHidden();
+            default -> r.getReportReason() != null && !r.isHidden();
+        }).toList());
+        model.addAttribute("tab", tab);
+        model.addAttribute("cReported", all.stream().filter(r -> r.getReportReason() != null && !r.isHidden()).count());
+        model.addAttribute("cAll", all.size());
+        model.addAttribute("cHidden", all.stream().filter(Review::isHidden).count());
         return "admin/reviews";
     }
 
     @PostMapping("/danh-gia/{id}")
     String hide(@PathVariable Long id, @RequestParam boolean hidden, Principal principal) {
-        reviews.findById(id).orElseThrow(Core::notFound).setHidden(hidden);
+        var rv = reviews.findById(id).orElseThrow(Core::notFound);
+        rv.setHidden(hidden);
+        if (!hidden) { rv.setReportReason(null); rv.setReportedAt(null); }
         core.audit(principal, (hidden ? "Ẩn" : "Hiện") + " đánh giá #" + id);
         return "redirect:/admin/danh-gia";
     }
@@ -731,7 +1132,9 @@ public class AdminController {
     // ----- Danh mục, thông báo, cấu hình -----
 
     @GetMapping("/danh-muc")
-    String catalogPage(Model model) {
+    String catalogPage(@RequestParam(defaultValue = "AREA") String tab, Model model) {
+        model.addAttribute("tab", tab);
+        model.addAttribute("v", settings.findAll().stream().collect(Collectors.toMap(Setting::getCode, Setting::getContent, (a, b) -> a)));
         model.addAttribute("types", CatalogType.values());
         model.addAttribute("items", catalog.findAll(Sort.by("id")));
         return "admin/catalog";
@@ -826,25 +1229,101 @@ public class AdminController {
         return Arrays.stream(list.split(",\\s*")).map(x -> x.equalsIgnoreCase(old) ? next : x).collect(Collectors.joining(", "));
     }
 
+    public static final List<String> BROADCAST_KINDS = List.of("Bảo trì hệ thống", "Chính sách mới", "Nhắc nộp báo cáo", "Thông tin chung");
+
     @GetMapping("/thong-bao")
-    String broadcastForm() { return "admin/broadcast"; }
+    String broadcastForm(Model model) {
+        model.addAttribute("nParent", job.audience("PARENT").size());
+        model.addAttribute("nTutor", job.audience("TUTOR").size());
+        model.addAttribute("kinds", BROADCAST_KINDS);
+        model.addAttribute("history", broadcasts.findTop20ByOrderByCreatedAtDesc());
+        return "admin/broadcast";
+    }
 
     @PostMapping("/thong-bao")
-    String broadcast(@RequestParam String group, @RequestParam String body, Principal principal, RedirectAttributes ra) {
+    String broadcast(@RequestParam String group, @RequestParam String body, @RequestParam(defaultValue = "") String title,
+                     @RequestParam(defaultValue = "") String kind, @RequestParam(defaultValue = "now") String when,
+                     @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME) LocalDateTime at,
+                     Principal principal, RedirectAttributes ra) {
         Core.require(!body.isBlank(), "Nhập nội dung.");
-        List<Account> to = accounts.findAll().stream()
-                .filter(a -> a.getRole() != Role.ADMIN && ("ALL".equals(group) || a.getRole().name().equals(group))).toList();
-        to.forEach(a -> core.notify(a, body, null));
-        core.audit(principal, "Gửi thông báo tới " + group + ": " + body);
-        ra.addFlashAttribute("ok", "Đã gửi tới " + to.size() + " người.");
+        Core.require(List.of("ALL", "PARENT", "TUTOR").contains(group), "Chọn nhóm nhận thông báo.");
+        boolean later = "later".equals(when);
+        Core.require(!later || (at != null && at.isAfter(LocalDateTime.now())), "Hãy chọn giờ hẹn trong tương lai.");
+        BroadcastLog log = new BroadcastLog();
+        log.setSender(core.me(principal)); log.setAudience(group); log.setKind(BROADCAST_KINDS.contains(kind) ? kind : "Thông tin chung");
+        log.setTitle(title.isBlank() ? Core.text(body, 60) : Core.text(title, 120)); log.setContent(Core.text(body, 2000));
+        if (later) { log.setScheduledAt(at); log.setSent(false); }
+        else job.deliver(log);
+        broadcasts.save(log);
+        core.audit(principal, (later ? "Hẹn giờ gửi thông báo tới " : "Gửi thông báo tới ") + group + ": " + log.getTitle());
+        ra.addFlashAttribute("ok", later ? "Đã hẹn giờ gửi thông báo." : "Đã gửi tới " + log.getRecipients() + " người.");
         return "redirect:/admin/thong-bao";
     }
 
     @GetMapping("/cau-hinh")
     String config(Model model) {
-        model.addAttribute("settings", settings.findAll(Sort.by("id")));
-        model.addAttribute("labels", SETTING_LABELS);
+        var v = new java.util.LinkedHashMap<String, String>();
+        settings.findAll(Sort.by("id")).forEach(x -> v.put(x.getCode(), x.getContent()));
+        model.addAttribute("v", v);
         return "admin/settings";
+    }
+
+    /** Quy tắc vận hành dạng số: mã, giá trị nhỏ nhất, lớn nhất. */
+    private static final Object[][] RULES = {
+            {"INSTANT_WAIT_MINUTES", 1, 1440}, {"SEARCH_RADIUS_KM", 1, 100}, {"CHECKIN_RADIUS_M", 10, 1000},
+            {"REPORT_DEADLINE_HOURS", 1, 720}, {"REPORT_EDIT_HOURS", 0, 720}, {"REVIEW_SLA_DAYS", 1, 30},
+            {"RESUBMIT_DAYS", 1, 365}, {"MAX_NO_SHOW", 1, 10}, {"RANK_GOOD_LESSONS", 0, 9999}, {"RANK_EXCELLENT_LESSONS", 0, 9999}};
+    private static final String[] RATING_RULES = {"RANK_GOOD_RATING", "RANK_EXCELLENT_RATING"};
+    private static final String[] TEXT_RULES = {"OFFICE_ADDRESS", "MEETING_HOST", "SUPPORT_PHONE", "SUPPORT_ZALO", "SUPPORT_EMAIL"};
+
+    /** Lưu cùng lúc các quy tắc có trong biểu mẫu; giá trị sai thì không lưu gì cả. */
+    @PostMapping("/cau-hinh")
+    String saveRules(@RequestParam java.util.Map<String, String> form, @RequestParam(defaultValue = "/admin/cau-hinh") String next,
+                     Principal principal, RedirectAttributes ra) {
+        var changes = new java.util.LinkedHashMap<String, String>();
+        for (var r : RULES) {
+            String code = (String) r[0], val = form.get(code);
+            if (val == null) continue;
+            val = val.strip();
+            Core.require(val.matches("\\d{1,4}") && Integer.parseInt(val) >= (int) r[1] && Integer.parseInt(val) <= (int) r[2],
+                    SETTING_LABELS.get(code) + " phải từ " + r[1] + " đến " + r[2] + ".");
+            changes.put(code, val);
+        }
+        for (String code : RATING_RULES) {
+            String val = form.get(code);
+            if (val == null) continue;
+            Core.require(val.strip().matches("[0-4](\\.\\d)?|5(\\.0)?"), "Điểm đánh giá từ 0 đến 5.");
+            changes.put(code, val.strip());
+        }
+        for (String code : TEXT_RULES) if (form.get(code) != null) changes.put(code, Core.text(form.get(code), code.startsWith("SUPPORT_") ? 120 : 150));
+        if (form.get("SOS_ENABLED") != null) changes.put("SOS_ENABLED", "1".equals(form.get("SOS_ENABLED")) ? "1" : "0");
+        Core.require(!changes.isEmpty(), "Không có thay đổi nào để lưu.");
+        changes.forEach((code, val) -> {
+            Setting st = settings.findByCode(code).orElseGet(() -> { Setting n = new Setting(); n.setCode(code); return n; });
+            if (!val.equals(st.getContent())) { st.setContent(val); st.setUpdatedAt(LocalDateTime.now()); st.setUpdatedBy(core.me(principal).getFullName()); settings.save(st); }
+        });
+        core.audit(principal, "Sửa cấu hình vận hành: " + String.join(", ", changes.keySet()));
+        ra.addFlashAttribute("ok", "Đã lưu thay đổi. Quy tắc có hiệu lực ngay và được ghi nhật ký.");
+        return "redirect:" + (next.startsWith("/admin/") ? next : "/admin/cau-hinh");
+    }
+
+    // ----- Nội dung pháp lý -----
+
+    @GetMapping("/phap-ly")
+    String legal(Model model) {
+        model.addAttribute("docs", settings.findAll(Sort.by("id")).stream().filter(x -> x.getCode().startsWith("LEGAL_")).toList());
+        model.addAttribute("labels", SETTING_LABELS);
+        return "admin/legal";
+    }
+
+    @GetMapping("/phap-ly/{id}")
+    String legalEdit(@PathVariable Long id, Model model) {
+        Setting s = settings.findById(id).filter(x -> x.getCode().startsWith("LEGAL_")).orElseThrow(Core::notFound);
+        model.addAttribute("s", s);
+        model.addAttribute("label", SETTING_LABELS.get(s.getCode()));
+        model.addAttribute("heading", SETTING_LABELS.get(s.getCode()));
+        model.addAttribute("back", "/admin/phap-ly");
+        return "admin/legal-edit";
     }
 
     private static final java.util.Map<String, String> SETTING_LABELS = java.util.Map.ofEntries(
@@ -857,6 +1336,11 @@ public class AdminController {
             java.util.Map.entry("RANK_GOOD_RATING", "Hạng Giỏi: điểm đánh giá tối thiểu"),
             java.util.Map.entry("RANK_EXCELLENT_LESSONS", "Hạng Xuất sắc: số buổi đã dạy tối thiểu"),
             java.util.Map.entry("RANK_EXCELLENT_RATING", "Hạng Xuất sắc: điểm đánh giá tối thiểu"),
+            java.util.Map.entry("REVIEW_SLA_DAYS", "SLA duyệt hồ sơ (ngày làm việc)"),
+            java.util.Map.entry("RESUBMIT_DAYS", "Chờ nộp lại hồ sơ sau khi Không đạt (ngày)"),
+            java.util.Map.entry("MAX_NO_SHOW", "Vắng buổi mời gặp tối đa (lần)"),
+            java.util.Map.entry("OFFICE_ADDRESS", "Địa chỉ văn phòng mời gặp"),
+            java.util.Map.entry("MEETING_HOST", "Người tiếp ứng viên"),
             java.util.Map.entry("SUPPORT_PHONE", "Số điện thoại chăm sóc khách hàng"),
             java.util.Map.entry("SUPPORT_ZALO", "Zalo chăm sóc khách hàng (số hoặc đường dẫn)"),
             java.util.Map.entry("SUPPORT_EMAIL", "Email chăm sóc khách hàng"),
@@ -878,22 +1362,30 @@ public class AdminController {
                 s.setVersion(s.getVersionNumber() + 1);
                 s.setEffectiveDate(date);
             }
-        } else if (s.getCode().startsWith("SUPPORT_")) {
-            value = Core.text(value, 120);
+        } else if (s.getCode().startsWith("SUPPORT_") || s.getCode().equals("OFFICE_ADDRESS") || s.getCode().equals("MEETING_HOST")) {
+            value = Core.text(value, 150);
         } else if (s.getCode().endsWith("_RATING")) {
             Core.require(value.matches("[0-4](\\.\\d)?|5(\\.0)?"), "Điểm đánh giá từ 0 đến 5.");
         } else Core.require(value.matches("\\d{1,4}"), "Giá trị phải là số.");
         s.setContent(value);
         s.setUpdatedAt(LocalDateTime.now());
+        s.setUpdatedBy(core.me(principal).getFullName());
         core.audit(principal, "Sửa cấu hình " + s.getCode());
-        ra.addFlashAttribute("ok", "Đã lưu.");
-        return "redirect:/admin/cau-hinh";
+        ra.addFlashAttribute("ok", s.getCode().startsWith("LEGAL_") ? "Đã đăng phiên bản v" + s.getVersionNumber() + "." : "Đã lưu.");
+        return s.getCode().startsWith("LEGAL_") ? "redirect:/admin/phap-ly" : "redirect:/admin/cau-hinh";
     }
 
         // ----- Ngân hàng câu hỏi đầu vào -----
 
     @GetMapping("/cau-hoi")
-    String questionList(Model model) {
+    String questionList(@RequestParam(defaultValue = "rank") String tab, Model model) {
+        model.addAttribute("tab", tab);
+        model.addAttribute("v", settings.findAll().stream().collect(Collectors.toMap(Setting::getCode, Setting::getContent, (a, b) -> a)));
+        var counts = new java.util.LinkedHashMap<String, Long>();
+        var all = questions.findAll();
+        core.names(CatalogType.SUBJECT).forEach(n -> counts.put(n, all.stream().filter(x -> n.equals(x.getSubject())).count()));
+        model.addAttribute("counts", counts);
+        model.addAttribute("perTest", 10);
         model.addAttribute("subjects", core.names(CatalogType.SUBJECT));
         model.addAttribute("questions", questions.findAll(Sort.by("subject", "id")));
         return "admin/questions";
@@ -964,8 +1456,34 @@ public class AdminController {
     }
 
     @GetMapping("/nhat-ky")
-    String log(Model model) {
-        model.addAttribute("logs", audits.findTop200ByOrderByCreatedAtDesc());
+    String log(@RequestParam(defaultValue = "ALL") String cat, @RequestParam(defaultValue = "") String q,
+               @RequestParam(defaultValue = "0") long admin, @RequestParam(defaultValue = "0") int days, Model model) {
+        var list = filterLogs(cat, q, admin, days);
+        model.addAttribute("logs", list.stream().limit(300).toList());
+        model.addAttribute("cat", cat); model.addAttribute("q", q); model.addAttribute("admin", admin); model.addAttribute("days", days);
+        model.addAttribute("admins", accounts.findByRoleOrderByCreatedAtDesc(Role.ADMIN));
         return "admin/audit";
+    }
+
+    private List<AuditLog> filterLogs(String cat, String q, long admin, int days) {
+        var needle = q.strip().toLowerCase();
+        var since = days > 0 ? LocalDateTime.now().minusDays(days) : null;
+        return audits.findAll(Sort.by(Sort.Direction.DESC, "createdAt", "id")).stream()
+                .filter(l -> "ALL".equals(cat) || cat.equals(l.getCategory()))
+                .filter(l -> needle.isEmpty() || l.getAction().toLowerCase().contains(needle) || l.getAdmin().getFullName().toLowerCase().contains(needle)
+                        || (l.getCode() != null && l.getCode().toLowerCase().contains(needle)))
+                .filter(l -> admin == 0 || l.getAdmin().getId() == admin)
+                .filter(l -> since == null || l.getCreatedAt().isAfter(since)).toList();
+    }
+
+    @GetMapping("/nhat-ky/xuat")
+    ResponseEntity<byte[]> exportLog(@RequestParam(defaultValue = "ALL") String cat, @RequestParam(defaultValue = "") String q,
+                                     @RequestParam(defaultValue = "0") long admin, @RequestParam(defaultValue = "0") int days, Principal principal) {
+        var out = new StringBuilder("﻿Thời gian,Người thao tác,Hành động,Mã chức năng\n");
+        filterLogs(cat, q, admin, days).forEach(l -> out.append(l.getCreatedAt().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))).append(',')
+                .append(csv(l.getAdmin().getFullName())).append(csv(l.getAction())).append(l.getCode() == null ? "" : l.getCode()).append('\n'));
+        core.audit(principal, "Xuất nhật ký thao tác");
+        return ResponseEntity.ok().header("Content-Type", "text/csv; charset=UTF-8")
+                .header("Content-Disposition", "attachment; filename=nhat-ky.csv").body(out.toString().getBytes(StandardCharsets.UTF_8));
     }
 }

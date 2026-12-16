@@ -132,7 +132,7 @@ public class Matching {
         return list;
     }
 
-    private static int score(TutorProfile t, String grade, String area, long budget) {
+    public static int score(TutorProfile t, String grade, String area, long budget) {
         int s = 0;
         if (contains(t.getGrades(), grade)) s += 40;
         if (area != null && area.equals(t.getArea())) s += 25;

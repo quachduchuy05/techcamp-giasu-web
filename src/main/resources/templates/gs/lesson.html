@@ -2,6 +2,8 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title>Buổi học - CoreLink Tutor</title></head>
 <body><main>
+<h1>Điểm danh tại điểm dạy</h1><p class="sub">Xác thực vị trí và thời gian thực tế</p>
+<div class="pt-cols"><div class="pt-stack">
 <div class="card tint">
   <div class="top"><h3 th:text="${l.subject} + ' · Buổi ' + ${number}"></h3>
     <span class="tag ok-tag" th:if="${l.checkInAt != null}" th:text="'✔ GPS ' + ${#temporals.format(l.checkInAt, 'HH:mm')} + (${l.checkOutAt != null} ? ' – ' + ${#temporals.format(l.checkOutAt, 'HH:mm')} : '')"></span></div>
@@ -17,6 +19,9 @@
   <label style="display:flex;gap:10px;flex-basis:100%"><input type="checkbox" name="commit" value="true" required> <span>Tôi cam kết không dạy thêm thu tiền học sinh chính khóa của mình.</span></label>
   <button class="wide" name="accept" value="true">Nhận lịch học thử</button></form>
 <form th:if="${l.status.name() == 'REQUESTED' and !(l.proposedBy != null and l.proposedBy.id == me.id)}" th:action="@{/buoi-hoc/{id}/xac-nhan(id=${l.id})}" method="post"><button class="wide ghost" name="accept" value="false">Từ chối</button></form>
+<div class="pt-card gpsmap" th:if="${l.lat != null}"><div class="map-fake"><i class="pin">🏠</i><i class="me-dot"></i></div><p class="muted">Bán kính điểm danh <b th:text="${radius}"></b> m quanh điểm học. Hệ thống ghi vị trí và giờ thực tế làm bằng chứng khi có tranh chấp.</p></div>
+</div>
+<div class="pt-stack">
 <p class="zone" hidden th:if="${(l.status.name() == 'UPCOMING' or l.status.name() == 'ONGOING') and l.lat != null}" th:attr="data-zone=${radius},data-lat=${l.lat},data-lng=${l.lng}"></p>
 <form th:if="${l.status.name() == 'UPCOMING' or l.status.name() == 'ONGOING'}" th:action="@{/buoi-hoc/{id}/diem-danh(id=${l.id})}" method="post" data-geo-submit>
   <input type="hidden" name="lat"><input type="hidden" name="lng">
@@ -61,6 +66,7 @@
   </div>
   <button class="wide">Gửi báo cáo cho phụ huynh →</button>
 </form>
+</div></div>
 <p style="margin-top:16px"><th:block th:if="${l.parent != null}"><a th:href="@{/tin-nhan/{id}(id=${l.parent.id})}">💬 Nhắn phụ huynh</a> · </th:block><a th:href="@{/ho-tro(lesson=${l.id})}">Khiếu nại buổi này</a></p>
 <details th:if="${l.status.name() == 'UPCOMING' or l.status.name() == 'REQUESTED'}"><summary>Hủy buổi học</summary>
   <form th:action="@{/buoi-hoc/{id}/huy(id=${l.id})}" method="post" data-confirm="Hủy buổi học này?">

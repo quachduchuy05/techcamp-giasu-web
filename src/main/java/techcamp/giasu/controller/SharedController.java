@@ -43,12 +43,13 @@ public class SharedController {
     private final techcamp.giasu.config.LoginGuard guard;
     private final PushService push;
     private final PasswordEncoder encoder;
+    private final ErasureRequests erasures;
 
     public SharedController(Matching matching, PushService push, Requests requests, Parents parents, Lessons lessons, Messages messages, Accounts accounts, Tutors tutors, Invitations invitations,
                             Tickets tickets, Notifications notifications, Certificates certificates, Core core,
                             PasswordEncoder encoder, techcamp.giasu.service.LessonRules rules,
-                            techcamp.giasu.config.LoginGuard guard) {
-        this.guard = guard;
+                            techcamp.giasu.config.LoginGuard guard, ErasureRequests erasures) {
+        this.guard = guard; this.erasures = erasures;
         this.rules = rules; this.matching = matching; this.push = push; this.requests = requests; this.parents = parents; this.lessons = lessons; this.messages = messages; this.accounts = accounts; this.tutors = tutors;
         this.invitations = invitations; this.tickets = tickets; this.notifications = notifications;
         this.certificates = certificates; this.core = core; this.encoder = encoder;
@@ -250,6 +251,31 @@ public class SharedController {
         return "redirect:/buoi-hoc/" + id;
     }
 
+    /** Phụ huynh đánh giá buổi học thử và chọn bước tiếp theo. */
+    @PostMapping("/buoi-hoc/{id}/hoc-thu")
+    String trialResult(@PathVariable Long id, @RequestParam int expertise, @RequestParam int method, @RequestParam int punctual,
+                       @RequestParam int attitude, @RequestParam(defaultValue = "") String comment,
+                       @RequestParam String decision, Principal principal, RedirectAttributes ra) {
+        Account me = core.me(principal);
+        Lesson l = mine(id, me);
+        Core.own(isParent(l, me));
+        Core.require(l.getType() == LessonType.TRIAL && l.getStatus() == LessonStatus.DONE, "Chỉ đánh giá được buổi học thử đã hoàn thành.");
+        Core.require(l.getTrialDecision() == null, "Bạn đã gửi kết quả buổi học thử.");
+        Core.require(List.of("OFFICIAL", "CHANGE", "STOP").contains(decision), "Hãy chọn bước tiếp theo.");
+        for (int v : new int[]{expertise, method, punctual, attitude}) Core.require(v >= 1 && v <= 5, "Điểm từ 1 đến 5 sao.");
+        l.setTrialRatings(expertise + "," + method + "," + punctual + "," + attitude);
+        l.setTrialComment(Core.text(comment, 1000));
+        l.setTrialDecision(decision);
+        String text = switch (decision) {
+            case "OFFICIAL" -> "Phụ huynh chọn học chính thức sau buổi học thử.";
+            case "CHANGE" -> "Phụ huynh muốn đổi gia sư sau buổi học thử.";
+            default -> "Phụ huynh dừng sau buổi học thử.";
+        };
+        tellOther(l, me, text);
+        ra.addFlashAttribute("ok", "Đã gửi kết quả buổi học thử.");
+        return "redirect:" + ("CHANGE".equals(decision) ? "/ph/yeu-cau/moi" : "/buoi-hoc/" + id);
+    }
+
     /** Ảnh vở ghi: chỉ hai bên của buổi học và bộ phận CSKH. */
     @GetMapping("/buoi-hoc/{id}/anh")
     ResponseEntity<Resource> reportPhoto(@PathVariable Long id, Principal principal) {
@@ -268,7 +294,11 @@ public class SharedController {
 
     @GetMapping("/tin-nhan")
     String inbox(Principal principal, Model model) {
-        Account me = core.me(principal);
+        model.addAttribute("threads", threadsOf(core.me(principal)));
+        return "messages";
+    }
+
+    private java.util.Collection<ChatThread> threadsOf(Account me) {
         Map<Long, ChatThread> threads = new LinkedHashMap<>();
         for (Message m : messages.involving(me)) {
             Account other = m.getSender().getId().equals(me.getId()) ? m.getReceiver() : m.getSender();
@@ -276,8 +306,7 @@ public class SharedController {
             threads.merge(other.getId(), new ChatThread(other, m, unread),
                     (a, b) -> new ChatThread(a.other(), a.last(), a.unread() || b.unread()));
         }
-        model.addAttribute("threads", threads.values());
-        return "messages";
+        return threads.values();
     }
 
     /** Chỉ phụ huynh <-> gia sư; gia sư chỉ nhắn trước khi đã có kết nối với phụ huynh. */
@@ -306,6 +335,7 @@ public class SharedController {
         List<Message> list = messages.between(me, other);
         list.stream().filter(m -> m.getReceiver().getId().equals(me.getId())).forEach(m -> m.setSeen(true));
         model.addAttribute("other", other);
+        model.addAttribute("threads", threadsOf(me));
         model.addAttribute("messages", list);
         return "chat";
     }
@@ -384,8 +414,21 @@ public class SharedController {
     // ----- Thông báo, tài khoản, tệp riêng tư -----
 
     @GetMapping("/thong-bao")
-    String notices(Principal principal, Model model) {
-        var list = notifications.findTop50ByAccountOrderByCreatedAtDesc(core.me(principal));
+    String notices(Principal principal, @RequestParam(defaultValue = "all") String k, Model model) {
+        var list = new java.util.ArrayList<>(notifications.findTop50ByAccountOrderByCreatedAtDesc(core.me(principal)));
+        model.addAttribute("k", k);
+        model.addAttribute("total", list.size());
+        java.util.function.Predicate<String> keep = b -> {
+            String s = b.toLowerCase();
+            return switch (k) {
+                case "match" -> s.contains("yêu cầu") || s.contains("lời mời") || s.contains("nhận lớp") || s.contains("gia sư");
+                case "time" -> s.contains("lịch") || s.contains("đổi");
+                case "report" -> s.contains("báo cáo");
+                case "center" -> s.contains("bảo trì") || s.contains("hệ thống") || s.contains("thông báo") || s.contains("trung tâm") || s.contains("phiếu");
+                default -> true;
+            };
+        };
+        list.removeIf(n -> !keep.test(n.getBody()));
         model.addAttribute("fresh", list.stream().filter(n -> !n.isSeen()).map(Notification::getId).toList());
         model.addAttribute("notes", list);
         list.forEach(n -> n.setSeen(true));
@@ -401,7 +444,26 @@ public class SharedController {
             if (secret == null) session.setAttribute("otp.setup", secret = techcamp.giasu.service.Totp.newSecret());
             model.addAttribute("secret", secret);
         }
+        model.addAttribute("erasurePending", !erasures.findByAccountAndStatus(me, ErasureStatus.PENDING).isEmpty());
         return "account";
+    }
+
+    /** Chủ tài khoản yêu cầu xóa dữ liệu cá nhân (Luật 91/2025/QH15): xác thực bằng mật khẩu, quản trị viên xử lý trong 72 giờ. */
+    @PostMapping("/tai-khoan/xoa-du-lieu")
+    String eraseRequest(Principal principal, @RequestParam String password, RedirectAttributes ra) {
+        Account me = core.me(principal);
+        Core.require(me.getRole() != Role.ADMIN, "Tài khoản quản trị không dùng chức năng này.");
+        Core.require(encoder.matches(password, me.getPassword()), "Mật khẩu không đúng.");
+        Core.require(erasures.findByAccountAndStatus(me, ErasureStatus.PENDING).isEmpty(),
+                "Bạn đã gửi yêu cầu, quản trị viên sẽ xử lý trong vòng 72 giờ.");
+        ErasureRequest e = new ErasureRequest();
+        e.setAccount(me); e.setVerified(true);
+        erasures.save(e);
+        accounts.findByRoleOrderByCreatedAtDesc(Role.ADMIN).stream()
+                .filter(a -> a.getAdminRole() == AdminRole.SUPER || a.getAdminRole() == AdminRole.SUPPORT)
+                .forEach(a -> core.notify(a, me.getFullName() + " gửi yêu cầu xóa dữ liệu cá nhân.", "/admin/yeu-cau-xoa"));
+        ra.addFlashAttribute("ok", "Đã gửi yêu cầu xóa dữ liệu. Chúng tôi sẽ xử lý trong vòng 72 giờ.");
+        return "redirect:/tai-khoan";
     }
 
     /** Mã QR để thêm vào ứng dụng xác thực. */

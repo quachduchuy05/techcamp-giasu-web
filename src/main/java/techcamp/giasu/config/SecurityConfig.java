@@ -64,14 +64,14 @@ public class SecurityConfig implements WebMvcConfigurer {
                         .requestMatchers("/ph/**").hasRole("PARENT")
                         .requestMatchers("/gs/**").hasRole("TUTOR")
                         // Theo ma trận phân quyền: chỉ super admin được quản trị hệ thống và áp chế tài
-                        .requestMatchers("/admin/quan-tri-vien/**", "/admin/nhat-ky/**", "/admin/cau-hinh/**", "/admin/thong-bao/**",
+                        .requestMatchers("/admin/quan-tri-vien/**", "/admin/nhat-ky/**", "/admin/thong-ke", "/admin/phap-ly/**", "/admin/cau-hinh/**", "/admin/thong-bao/**",
                                 "/admin/nguoi-dung/xuat-csv", "/admin/bao-cao/**", "/admin/cau-hoi/**", "/admin/nguoi-dung/*/khoa", "/admin/nguoi-dung/*/che-tai",
                                 "/admin/nguoi-dung/*/hang").hasAuthority("ADM_SUPER")
                         .requestMatchers(HttpMethod.POST, "/admin/danh-muc/**").hasAuthority("ADM_SUPER")
                         .requestMatchers("/admin/danh-muc/**").hasAnyAuthority("ADM_SUPER", "ADM_SUPPORT")
-                        .requestMatchers("/admin/duyet/**").hasAnyAuthority("ADM_SUPER", "ADM_REVIEWER")
+                        .requestMatchers("/admin/duyet/**", "/admin/lich-moi-gap/**", "/admin/thay-doi-ho-so/**").hasAnyAuthority("ADM_SUPER", "ADM_REVIEWER")
                         .requestMatchers("/admin/nguoi-dung/**", "/admin/lop/**", "/admin/yeu-cau/**", "/admin/buoi-hoc/**",
-                                "/admin/phieu/**", "/admin/danh-gia/**").hasAnyAuthority("ADM_SUPER", "ADM_SUPPORT")
+                                "/admin/phieu/**", "/admin/tranh-chap/**", "/admin/danh-gia/**", "/admin/yeu-cau-xoa/**").hasAnyAuthority("ADM_SUPER", "ADM_SUPPORT")
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .formLogin(f -> f.loginPage("/login")

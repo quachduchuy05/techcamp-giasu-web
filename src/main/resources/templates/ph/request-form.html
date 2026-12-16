@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title>Tạo yêu cầu - CoreLink</title></head>
 <body><main>
-<form class="card" th:action="@{/ph/yeu-cau}" method="post">
+<div class="pt-cols reqf"><form class="card" th:action="@{/ph/yeu-cau}" method="post">
   <h1 th:text="${type.label}"></h1>
   <input type="hidden" name="type" th:value="${type}">
   <label>Môn học</label><select name="subject" required><option th:each="s : ${subjects}" th:value="${s}" th:text="${s}"></option></select>
@@ -22,8 +22,15 @@
   </th:block>
   <th:block th:if="${type.name() == 'INSTANT'}">
     <label>Số người học</label><input type="number" name="studentCount" min="1" max="20" value="1">
-    <label>Hạng gia sư</label><select name="tutorRank"><option value="">Bất kỳ</option><option th:each="x : ${ranks}" th:value="${x}" th:text="${x.label}"></option></select>
-    <label>Học phí (đ/buổi)</label><input type="number" name="fee" min="0" step="10000" required>
+    <label>Thời lượng</label>
+    <div class="pick" data-dur><label th:each="m : ${ {30, 60, 90} }"><input type="radio" name="dur" th:value="${m}" th:checked="${m == 60}"><span th:text="${m == 90} ? '1.5 giờ' : (${m == 60} ? '1 giờ' : '30 phút')"></span></label></div>
+    <label>Hạng gia sư</label>
+    <div class="rank-cards" data-ranks>
+      <label class="opt2"><input type="radio" name="tutorRank" value="" data-rate="83000" checked><span><b>Bất kỳ</b><small>83.000đ/giờ</small></span></label>
+      <label class="opt2" th:each="x : ${ranks}" th:with="rate=${x.name() == 'STANDARD' ? 83000 : (x.name() == 'GOOD' ? 120000 : 200000)}"><input type="radio" name="tutorRank" th:value="${x}" th:attr="data-rate=${rate}"><span><b th:text="${x.label}"></b><small th:text="${#numbers.formatInteger(rate, 1, 'POINT')} + 'đ/giờ'"></small></span></label>
+    </div>
+    <label>Học phí ước tính (đ/buổi)</label><input type="number" name="fee" min="0" step="1000" required data-fee>
+    <script>(()=>{const f=document.querySelector('[data-fee]');if(!f)return;const upd=()=>{const r=document.querySelector('[data-ranks] input:checked'),d=document.querySelector('[data-dur] input:checked');if(r&&d)f.value=Math.round(+r.dataset.rate*(+d.value/60)/1000)*1000};document.querySelectorAll('[data-ranks] input,[data-dur] input').forEach(i=>i.addEventListener('change',upd));upd()})();</script>
     <p><label style="font-weight:400"><input type="checkbox" name="trial" value="true"> Học thử trước (60 phút, có phí)</label></p>
   </th:block>
   <label>Khung giờ muốn học (để gợi ý gia sư rảnh đúng giờ)</label>
@@ -36,4 +43,8 @@
   <label>Ghi chú</label><textarea name="note" maxlength="1000"></textarea>
   <button>Gửi yêu cầu</button>
 </form>
+<div class="pt-stack"><section class="pt-card"><div class="pt-h"><h2>Tóm tắt</h2></div>
+  <p class="muted" th:text="${type.label} + ' · gia sư phù hợp sẽ nhận lời mời trong ít phút'"></p>
+  <p class="muted">Gắn vị trí để gia sư gần bạn tìm thấy yêu cầu. Học thử 60 phút giúp bạn thấy năng lực thật trước khi cam kết.</p></section>
+  <section class="pt-card tipc"><img th:src="@{/css/mascot-base.png}" alt="" width="64"><div><b>Linko gợi ý</b><p class="muted">Chọn điểm yếu và mục tiêu giúp Linko gợi ý đúng gia sư hơn.</p></div></section></div></div>
 </main></body></html>

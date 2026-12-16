@@ -2,9 +2,11 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title>Đăng nhập - CoreLink</title></head>
 <body><main>
+<div class="auth-split"><aside class="auth-hero"><img th:src="@{/css/mascot-base.png}" alt="" width="260"><h2>Dạy học gần nhà,<br><span>nhận lớp trong vài phút</span></h2><p>Quét lớp quanh bạn, điểm danh GPS và báo cáo buổi học chỉ 30 giây cùng Linko.</p></aside>
 <div class="auth">
   <div class="mascot-round"><img class="mascot" th:src="@{/css/logo.png}" alt="" width="124" height="124"></div>
-  <div class="center"><h1>Chào mừng trở lại!</h1><p class="lead">Đăng nhập vào CoreLink Tutor</p></div>
+  <div class="center" th:if="${param.quantri}"><h1>CoreLink Admin</h1><p class="lead">Khu vực dành cho quản trị viên · có thể bật xác thực 2 lớp</p></div>
+  <div class="center" th:unless="${param.quantri}"><h1>Chào mừng trở lại!</h1><p class="lead">Đăng nhập vào CoreLink Tutor</p></div>
   <div class="alert err" th:if="${param.error}">Sai tài khoản, mật khẩu, hoặc tài khoản đã bị khóa.</div>
   <div class="alert err" th:if="${param.wait}">Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút hoặc bấm “Quên mật khẩu”.</div>
   <div class="alert err" th:if="${param.locked}">Phiên đã kết thúc do tài khoản bị khóa hoặc đổi quyền.</div>
@@ -19,8 +21,8 @@
     </div>
     <button class="wide">Đăng nhập</button>
   </form>
-  <div class="or">Hoặc tiếp tục với</div>
+  <th:block th:unless="${param.quantri}"><div class="or">Hoặc tiếp tục với</div>
   <button type="button" class="google" disabled title="Chưa cấu hình đăng nhập Google">G&nbsp; Tiếp tục với Google (sắp có)</button>
-  <p class="switch-line">Chưa có tài khoản? <a th:href="@{/dang-ky}">Đăng ký ngay</a></p>
-</div>
+  <p class="switch-line">Chưa có tài khoản? <a th:href="@{/dang-ky}">Đăng ký ngay</a></p></th:block>
+</div></div>
 </main></body></html>

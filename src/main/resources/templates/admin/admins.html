@@ -2,21 +2,33 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title>Quản trị viên - CoreLink</title></head>
 <body><main>
-<h1>Quản trị viên &amp; phân quyền</h1>
-<div class="card">
-  <form th:each="a : ${admins}" th:if="${a.totpSecret != null}" th:action="@{/admin/quan-tri-vien/{id}/tat-2-lop(id=${a.id})}" method="post" data-confirm="Tắt xác thực 2 lớp của người này?"><button class="link" th:text="'Tắt 2 lớp của ' + ${a.username} + ' (khi mất điện thoại)'"></button></form>
-  <form class="row between" th:each="a : ${admins}" th:action="@{/admin/quan-tri-vien/{id}(id=${a.id})}" method="post" style="padding:6px 0">
-    <b th:text="${a.fullName} + ' (' + ${a.username} + ')'"></b>
-    <span class="row"><select name="adminRole"><option th:each="x : ${roles}" th:value="${x}" th:text="${x.label}" th:selected="${x == a.adminRole}"></option></select>
-      <label><input type="checkbox" name="locked" value="true" th:checked="${a.locked}"> Khóa</label><button class="ghost">Lưu</button></span>
-  </form>
+<div class="card table"><table>
+  <tr><th>Quản trị viên</th><th>Vai trò</th><th>2FA</th><th>Hoạt động</th><th></th></tr>
+  <tr th:each="a : ${admins}">
+    <form th:action="@{/admin/quan-tri-vien/{id}(id=${a.id})}" method="post" th:id="'f' + ${a.id}"></form>
+    <td><b th:text="${a.fullName}"></b><br><small class="muted" th:text="${a.username}"></small></td>
+    <td><select name="adminRole" th:form="'f' + ${a.id}"><option th:each="x : ${roles}" th:value="${x}" th:text="${x.label}" th:selected="${x == a.adminRole}"></option></select></td>
+    <td><span class="pill g" th:if="${a.totpSecret != null}">Đã bật</span><span class="pill" th:unless="${a.totpSecret != null}">Chưa bật</span>
+      <form th:if="${a.totpSecret != null}" th:action="@{/admin/quan-tri-vien/{id}/tat-2-lop(id=${a.id})}" method="post" data-confirm="Tắt xác thực 2 lớp của người này?"><button class="link">Tắt 2FA</button></form></td>
+    <td><label class="sw"><input type="checkbox" name="locked" value="true" th:form="'f' + ${a.id}" th:checked="${a.locked}"><span></span> khóa</label></td>
+    <td><button class="btn sm" th:form="'f' + ${a.id}">Lưu</button></td>
+  </tr></table></div>
+<div class="panel">
+  <div class="ph"><b>Phạm vi quyền</b></div>
+  <div class="card table"><table>
+    <tr><th>Chức năng</th><th>Super admin</th><th>Duyệt hồ sơ</th><th>CSKH</th></tr>
+    <tr><td>Duyệt hồ sơ gia sư, lịch mời gặp</td><td>✔</td><td>✔</td><td>—</td></tr>
+    <tr><td>Hỗ trợ, khiếu nại, yêu cầu xóa dữ liệu</td><td>✔</td><td>—</td><td>✔</td></tr>
+    <tr><td>Ghép lớp, buổi học, đánh giá</td><td>✔</td><td>✔</td><td>✔</td></tr>
+    <tr><td>Chế tài, cấu hình, pháp lý, quản trị viên</td><td>✔</td><td>—</td><td>—</td></tr>
+  </table></div>
 </div>
-<form class="card" th:action="@{/admin/quan-tri-vien}" method="post">
-  <h2>Thêm quản trị viên</h2>
-  <label>Tên đăng nhập</label><input name="username" required pattern="[a-zA-Z0-9_.]{4,40}" autocomplete="off">
-  <label>Họ tên</label><input name="fullName" required maxlength="80">
-  <label>Mật khẩu (từ 8 ký tự)</label><input type="password" name="password" required minlength="8" autocomplete="new-password">
-  <label>Vai trò</label><select name="adminRole"><option th:each="x : ${roles}" th:value="${x}" th:text="${x.label}"></option></select>
-  <button>Tạo</button>
+<form class="panel" th:action="@{/admin/quan-tri-vien}" method="post">
+  <div class="ph"><b>Thêm quản trị viên</b></div>
+  <label>Tên đăng nhập<input name="username" required pattern="[a-zA-Z0-9_.]{4,40}" autocomplete="off"></label>
+  <label>Họ tên<input name="fullName" required maxlength="80"></label>
+  <label>Mật khẩu (từ 8 ký tự)<input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
+  <label>Vai trò<select name="adminRole"><option th:each="x : ${roles}" th:value="${x}" th:text="${x.label}"></option></select></label>
+  <button class="btn">+ Thêm quản trị viên</button>
 </form>
 </main></body></html>

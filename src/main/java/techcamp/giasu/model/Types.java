@@ -53,6 +53,24 @@ public final class Types {
         NEW("Mới"), PROCESSING("Đang xử lý"), DONE("Đã xử lý");
         private final String label; TicketStatus(String l) { label = l; } public String getLabel() { return label; }
     }
+    /** Chặng trong quy trình duyệt hồ sơ gia sư. */
+    public enum ReviewStage implements Labeled {
+        SUBMITTED("Đã nộp"), REVIEWING("Đang xét"), SUPPLEMENT("Cần bổ sung"), INVITED("Mời gặp"), PASSED("Đạt"), FAILED("Không đạt");
+        private final String label; ReviewStage(String l) { label = l; } public String getLabel() { return label; }
+        public boolean isOpen() { return this != PASSED && this != FAILED; }
+    }
+    public enum SlotStatus implements Labeled {
+        OPEN("Trống"), INVITED("Chờ phản hồi"), CONFIRMED("Đã xác nhận"), ATTENDED("Có mặt"), ABSENT("Vắng mặt");
+        private final String label; SlotStatus(String l) { label = l; } public String getLabel() { return label; }
+    }
+    public enum ChangeStatus implements Labeled {
+        PENDING("Chờ duyệt"), APPROVED("Đã duyệt"), REJECTED("Từ chối");
+        private final String label; ChangeStatus(String l) { label = l; } public String getLabel() { return label; }
+    }
+    public enum ErasureStatus implements Labeled {
+        PENDING("Chờ xử lý"), DONE("Đã xóa"), REJECTED("Đã từ chối");
+        private final String label; ErasureStatus(String l) { label = l; } public String getLabel() { return label; }
+    }
     public enum CatalogType implements Labeled {
         SUBJECT("Môn học"), GRADE("Cấp lớp"), AREA("Khu vực"), PROGRAM("Chương trình"), BUILDING("Tòa nhà / phân khu");
         private final String label; CatalogType(String l) { label = l; } public String getLabel() { return label; }

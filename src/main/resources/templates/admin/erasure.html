@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Yêu cầu xóa dữ liệu - CoreLink Admin</title></head>
+<body><main>
+<div class="q-banner ok" style="background:#ecebff;border-color:#d6d2ff;color:#4b3fd0"><span>🛡 Hoàn tất trong 72 giờ kể từ khi chủ tài khoản gửi yêu cầu (Luật 91/2025/QH15).</span></div>
+<div class="chips solid">
+  <a th:href="@{/admin/yeu-cau-xoa}" th:classappend="${tab == 'wait'} ? 'on'" th:text="'Chờ xử lý ' + ${waiting}"></a>
+  <a th:href="@{/admin/yeu-cau-xoa(tab='done')}" th:classappend="${tab == 'done'} ? 'on'">Đã xử lý</a>
+</div>
+<p class="muted" th:if="${#lists.isEmpty(list)}">Không có yêu cầu nào.</p>
+<div class="chg-grid">
+<div class="card" th:each="e, st : ${list}">
+  <div class="top"><div class="who"><span class="avatar" th:classappend="'av' + (${st.index % 5} + 1)" th:text="${@fmt.initials(e.r.account.fullName)}"></span>
+    <div><b th:text="${e.r.account.fullName}"></b><p class="meta" th:text="${e.kind} + ' · ' + ${#temporals.format(e.r.createdAt, 'dd/MM')}"></p></div></div>
+    <span class="pill" th:if="${e.r.status.name() == 'PENDING'}" th:classappend="${e.hoursLeft < 24} ? 'r' : 'y'"
+          th:text="${e.hoursLeft < 0} ? 'Quá hạn' : (${e.hoursLeft < 24} ? 'Còn ' + ${e.hoursLeft} + ' giờ' : 'Còn ' + ${e.hoursLeft / 24} + ' ngày')"></span>
+    <span class="pill" th:unless="${e.r.status.name() == 'PENDING'}" th:classappend="${e.r.status.name() == 'DONE'} ? 'g' : 'r'" th:text="${e.r.status.label}"></span></div>
+  <div class="checks-row"><span class="tag ok-tag" th:if="${e.r.verified}">✓ Đã xác thực mật khẩu</span>
+    <span class="tag" th:if="${e.students > 0}" th:text="${e.students} + ' học sinh'"></span>
+    <span class="tag danger" th:if="${e.activeClasses > 0}" th:text="'⚠ Còn ' + ${e.activeClasses} + ' lớp đang dạy'"></span></div>
+  <p class="meta"><b>Sẽ xóa:</b> hồ sơ, ảnh, tin nhắn. <b>Giữ tối thiểu:</b> mã giao dịch và lịch sử buổi học để đối chiếu theo luật.</p>
+  <p class="meta" th:if="${e.r.note}" th:text="'Lý do từ chối: ' + ${e.r.note}"></p>
+  <div th:if="${e.r.status.name() == 'PENDING'}" class="chg-act">
+    <form th:action="@{/admin/yeu-cau-xoa/{id}/tu-choi(id=${e.r.id})}" method="post"><input name="reason" placeholder="Lý do (bắt buộc khi từ chối)" aria-label="Lý do từ chối" required><button class="ghost wide" style="margin-top:8px">Từ chối</button></form>
+    <form th:action="@{/admin/yeu-cau-xoa/{id}/thuc-hien(id=${e.r.id})}" method="post" data-confirm="Xóa dữ liệu cá nhân của tài khoản này? Việc này không thể hoàn tác."><button class="danger wide" style="margin-top:8px" th:disabled="${e.activeClasses > 0}">🗑 Thực hiện xóa</button></form>
+  </div>
+</div>
+</div>
+</main></body></html>

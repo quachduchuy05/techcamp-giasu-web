@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Giải trình vi phạm - CoreLink</title></head>
+<body><main>
+<h1>Giải trình vi phạm</h1><p class="sub">Trong 48 giờ trước khi Admin kết luận</p>
+<p class="muted" th:if="${#lists.isEmpty(list)}">Bạn không có báo cáo vi phạm nào cần giải trình.</p>
+<div class="pt-cols" th:each="x : ${list}">
+  <section class="pt-card">
+    <div class="pt-h"><h2 th:text="'Báo cáo vi phạm VP-' + ${#numbers.formatInteger(x.id, 4)}"></h2>
+      <span class="pt-chip y" th:if="${x.explainedAt == null}" th:text="'Còn ' + ${(48L - T(java.time.Duration).between(x.createdAt, T(java.time.LocalDateTime).now()).toHours() > 0 ? 48L - T(java.time.Duration).between(x.createdAt, T(java.time.LocalDateTime).now()).toHours() : 0L)} + ' giờ'"></span>
+      <span class="pt-chip g" th:unless="${x.explainedAt == null}">Đã giải trình</span></div>
+    <p class="muted" th:text="${x.subject} + ' · Nhận ' + ${#temporals.format(x.createdAt, 'dd/MM')}"></p>
+    <p class="pt-note">🛡 Thông tin người báo được ẩn với báo cáo liên quan an toàn học sinh.</p>
+    <p class="pre" th:text="${x.content}"></p>
+    <form th:if="${x.explainedAt == null}" th:action="@{/gs/vi-pham/{id}(id=${x.id})}" method="post">
+      <label>Nội dung giải trình</label><textarea name="explanation" required maxlength="2000" rows="5"></textarea>
+      <button class="btn">Gửi giải trình</button></form>
+    <p th:unless="${x.explainedAt == null}" class="pre" th:text="${x.explanation}"></p>
+  </section>
+  <section class="pt-card"><div class="pt-h"><h2>Quy trình</h2></div>
+    <p class="chk">☑ Nhận thông báo</p>
+    <p class="chk" th:text="(${x.explainedAt != null} ? '☑' : '☐') + ' Gửi giải trình trong 48 giờ'"></p>
+    <p class="chk" th:text="(${x.status.name() == 'DONE'} ? '☑' : '☐') + ' Admin kết luận'"></p>
+    <p class="muted">Admin nghe cả hai bên trước khi áp dụng chế tài.</p></section>
+</div>
+</main></body></html>

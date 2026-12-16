@@ -1,8 +1,41 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
-<head><title>Nhật ký - CoreLink</title></head>
+<head><title>Nhật ký thao tác - CoreLink Admin</title></head>
 <body><main>
-<h1>Nhật ký thao tác (200 gần nhất)</h1>
-<div class="card table"><table><tr><th>Thời gian</th><th>Quản trị viên</th><th>Thao tác</th></tr>
-  <tr th:each="a : ${logs}"><td th:text="${#temporals.format(a.createdAt, 'dd/MM/yyyy HH:mm')}"></td><td th:text="${a.admin.username}"></td><td th:text="${a.action}"></td></tr></table></div>
+<div class="row between" style="margin-bottom:12px">
+  <span class="muted">🔒 Nhật ký không thể sửa hoặc xóa</span>
+  <a class="btn ghost" th:href="@{/admin/nhat-ky/xuat(cat=${cat},q=${q},admin=${admin},days=${days})}">⬇ Xuất</a>
+</div>
+<div class="chips solid">
+  <a th:href="@{/admin/nhat-ky(cat='ALL',q=${q},admin=${admin},days=${days})}" th:classappend="${cat == 'ALL'} ? 'on'">Tất cả</a>
+  <a th:href="@{/admin/nhat-ky(cat='REVIEW',q=${q},admin=${admin},days=${days})}" th:classappend="${cat == 'REVIEW'} ? 'on'">Duyệt hồ sơ</a>
+  <a th:href="@{/admin/nhat-ky(cat='LOCK',q=${q},admin=${admin},days=${days})}" th:classappend="${cat == 'LOCK'} ? 'on'">Khóa TK</a>
+  <a th:href="@{/admin/nhat-ky(cat='LESSON',q=${q},admin=${admin},days=${days})}" th:classappend="${cat == 'LESSON'} ? 'on'">Buổi học</a>
+  <a th:href="@{/admin/nhat-ky(cat='CHAT',q=${q},admin=${admin},days=${days})}" th:classappend="${cat == 'CHAT'} ? 'on'">Xem chat</a>
+</div>
+<form class="q-filter" th:action="@{/admin/nhat-ky}" method="get">
+  <input type="hidden" name="cat" th:value="${cat}">
+  <input type="search" name="q" th:value="${q}" placeholder="Tìm theo quản trị viên, mã hồ sơ…" aria-label="Tìm nhật ký">
+  <select name="admin" aria-label="Quản trị viên"><option value="0">Quản trị viên: Tất cả</option><option th:each="a : ${admins}" th:value="${a.id}" th:text="${a.fullName}" th:selected="${a.id == admin}"></option></select>
+  <select name="days" aria-label="Khoảng ngày"><option value="0">Mọi ngày</option><option value="1" th:selected="${days == 1}">Hôm nay</option><option value="7" th:selected="${days == 7}">7 ngày qua</option><option value="30" th:selected="${days == 30}">30 ngày qua</option></select>
+  <button>Lọc</button>
+</form>
+<p class="muted" th:if="${#lists.isEmpty(logs)}">Chưa có thao tác nào.</p>
+<div class="card table q-table" th:unless="${#lists.isEmpty(logs)}">
+  <table><thead><tr><th>Thời gian</th><th>Người thao tác</th><th>Hành động</th><th>Chức năng</th></tr></thead>
+  <tbody><tr th:each="l, st : ${logs}">
+    <td class="muted" th:text="${@fmt.when(l.createdAt)}"></td>
+    <td><div class="who"><span class="avatar" th:classappend="'av' + (${l.admin.id % 5} + 1)" style="width:30px;height:30px;font-size:12px" th:text="${#strings.substring(l.admin.fullName, 0, 1)}"></span><b th:text="${l.admin.fullName}"></b></div></td>
+    <td><b th:text="${l.action}" style="font-weight:600"></b></td>
+    <td><span class="pill" th:if="${l.code}" th:classappend="${l.category == 'REVIEW'} ? 'g' : (${l.category == 'LOCK'} ? 'r' : (${l.category == 'CHAT'} ? 'y' : 'v'))" th:text="${l.code}"></span></td>
+  </tr></tbody></table>
+</div>
+<div class="q-list">
+  <div class="q-item" th:each="l : ${logs}" th:classappend="${l.category == 'CHAT'} ? 'warnline'">
+    <div class="q-main"><p class="meta" style="margin:0" th:text="${@fmt.when(l.createdAt)}"></p>
+      <b th:text="${l.action}" style="display:block;margin:4px 0 8px"></b>
+      <div class="row between"><span class="who"><span class="avatar av2" style="width:26px;height:26px;font-size:11px" th:text="${#strings.substring(l.admin.fullName, 0, 1)}"></span><span th:text="${l.admin.fullName}"></span></span>
+        <span class="pill" th:if="${l.code}" th:classappend="${l.category == 'REVIEW'} ? 'g' : (${l.category == 'LOCK'} ? 'r' : (${l.category == 'CHAT'} ? 'y' : 'v'))" th:text="${l.code}"></span></div></div>
+  </div>
+</div>
 </main></body></html>

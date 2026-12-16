@@ -38,6 +38,9 @@ public class Lesson {
     @Column(length = 1000) private String homework;
     @Column(length = 1000) private String nextPlan;
     private LocalDateTime reportedAt;
+    @Column(length = 40) private String trialRatings;
+    @Column(length = 1000) private String trialComment;
+    @Column(length = 20) private String trialDecision;
     private boolean parentConfirmed;
     private Boolean autoConfirmed;
     private String adminNote;

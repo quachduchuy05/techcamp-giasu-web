@@ -1,40 +1,82 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
-<head><title>Duyệt hồ sơ - CoreLink Admin</title></head>
+<head><title>Hàng chờ hồ sơ - CoreLink Admin</title></head>
 <body><main>
-<h1 style="margin-bottom:18px">Duyệt hồ sơ gia sư</h1>
-<p class="sub">Thẩm định danh tính &amp; chất lượng chuyên môn</p>
-<div class="stats">
-  <div class="stat"><b class="blue" th:text="${waiting}"></b>Hồ sơ chờ duyệt</div>
-  <div class="stat"><b th:text="${ongoing}"></b>Lớp đang dạy</div>
-  <div class="stat"><b class="amber" th:text="${openTickets}"></b>Yêu cầu hỗ trợ</div>
+<div class="q-banner" th:if="${overdue > 0 and !late}"><span th:text="'⚠ ' + ${overdue} + ' hồ sơ quá hạn SLA ' + ${slaDays} + ' ngày làm việc'"></span><a th:href="@{/admin/duyet(late=true)}">Lọc hồ sơ quá hạn</a></div>
+<div class="q-banner" th:if="${late}"><span>Đang chỉ hiện hồ sơ quá hạn SLA</span><a th:href="@{/admin/duyet}">Bỏ lọc</a></div>
+<div class="q-links">
+  <a class="pill v" th:href="@{/admin/lich-moi-gap}">📅 Lịch mời gặp</a>
+  <a class="pill v" th:href="@{/admin/thay-doi-ho-so}">✎ Thay đổi hồ sơ<b th:if="${badgeChanges > 0}" th:text="' ' + ${badgeChanges}"></b></a>
 </div>
 <div class="chips solid">
-  <a th:href="@{/admin/duyet}" th:classappend="${tab == 'wait'} ? 'on'" th:text="'Chờ duyệt (' + ${waiting} + ')'"></a>
-  <a th:href="@{/admin/duyet(tab='ok')}" th:classappend="${tab == 'ok'} ? 'on'">Đã xác minh</a>
-  <a th:href="@{/admin/duyet(tab='more')}" th:classappend="${tab == 'more'} ? 'on'">Cần bổ sung</a>
+  <a th:href="@{/admin/duyet(tab='all',q=${q},subject=${subject},days=${days},reviewer=${reviewer})}" th:classappend="${tab == 'all'} ? 'on'" th:text="'Tất cả ' + ${counts.get('all')}"></a>
+  <a th:href="@{/admin/duyet(tab='SUBMITTED',q=${q},subject=${subject},days=${days},reviewer=${reviewer})}" th:classappend="${tab == 'SUBMITTED'} ? 'on'" th:text="'Đã nộp ' + ${counts.get('SUBMITTED')}"></a>
+  <a th:href="@{/admin/duyet(tab='REVIEWING',q=${q},subject=${subject},days=${days},reviewer=${reviewer})}" th:classappend="${tab == 'REVIEWING'} ? 'on'" th:text="'Đang xét ' + ${counts.get('REVIEWING')}"></a>
+  <a th:href="@{/admin/duyet(tab='INVITED',q=${q},subject=${subject},days=${days},reviewer=${reviewer})}" th:classappend="${tab == 'INVITED'} ? 'on'" th:text="'Mời gặp ' + ${counts.get('INVITED')}"></a>
+  <a th:href="@{/admin/duyet(tab='SUPPLEMENT',q=${q},subject=${subject},days=${days},reviewer=${reviewer})}" th:classappend="${tab == 'SUPPLEMENT'} ? 'on'" th:text="'Cần bổ sung ' + ${counts.get('SUPPLEMENT')}"></a>
+  <a th:href="@{/admin/duyet(tab='done',q=${q},subject=${subject},days=${days},reviewer=${reviewer})}" th:classappend="${tab == 'done'} ? 'on'" th:text="'Đã xử lý ' + ${counts.get('done')}"></a>
 </div>
+<form class="q-filter" th:action="@{/admin/duyet}" method="get">
+  <input type="hidden" name="tab" th:value="${tab}">
+  <input type="search" name="q" th:value="${q}" placeholder="Tìm tên, môn, SĐT, mã hồ sơ…" aria-label="Tìm hồ sơ">
+  <select name="subject" aria-label="Môn"><option value="">Môn: Tất cả</option><option th:each="s : ${subjectsAll}" th:value="${s}" th:text="${s}" th:selected="${s == subject}"></option></select>
+  <select name="days" aria-label="Ngày nộp"><option value="0">Ngày nộp: Tất cả</option><option value="1" th:selected="${days == 1}">Hôm nay</option><option value="7" th:selected="${days == 7}">7 ngày qua</option><option value="30" th:selected="${days == 30}">30 ngày qua</option></select>
+  <select name="reviewer" aria-label="Người duyệt"><option value="0">Người duyệt: Tất cả</option><option value="-1" th:selected="${reviewer == -1}">Chưa gán</option>
+    <option th:each="r : ${reviewers}" th:value="${r.id}" th:text="${r.fullName}" th:selected="${r.id == reviewer}"></option></select>
+  <button>Lọc</button>
+</form>
 <p class="muted" th:if="${#lists.isEmpty(list)}">Không có hồ sơ nào.</p>
-<div class="cards">
-  <div class="card" th:each="a, st : ${list}" th:classappend="${st.even} ? 'tint'">
-    <div class="who">
-      <img th:if="${a.t.avatar}" class="avatar" th:src="@{/anh/{f}(f=${a.t.avatar})}" alt="">
-      <div th:unless="${a.t.avatar}" class="avatar">🎓</div>
-      <h3 th:text="${a.t.account.fullName}"></h3>
-      <span class="tag" th:classappend="${a.state == 'wait'} ? 'warn' : (${a.state == 'ok'} ? 'ok-tag' : 'danger')"
-            th:text="${a.state == 'wait'} ? 'Chờ duyệt' : (${a.state == 'ok'} ? 'Đã xác minh' : 'Cần bổ sung')"></span>
-    </div>
-    <p class="meta" th:text="${(a.t.school != null and a.t.school != '' ? a.t.school + ' · ' : '') + (a.t.subjects ?: 'Chưa khai môn') + (a.t.area != null and a.t.area != '' ? ' · ' + a.t.area : '')}"></p>
-    <div class="checks-row">
-      <span class="tag" th:classappend="${a.t.identityStatus.name() == 'APPROVED'} ? 'ok-tag'" th:text="(${a.t.identityStatus.name() == 'APPROVED'} ? '✓ ' : '') + 'CCCD' + (${a.t.identityStatus.name() == 'NONE'} ? ': chưa gửi' : (${a.t.identityStatus.name() == 'PENDING'} ? ': chờ' : ''))"></span>
-      <span class="tag" th:classappend="${a.hasCertificate} ? 'ok-tag'" th:text="${a.hasCertificate} ? '✓ Bằng cấp' : 'Chưa duyệt bằng'"></span>
-      <span class="tag" th:classappend="${a.t.committedAt != null} ? 'ok-tag'" th:text="${a.t.committedAt != null} ? '✓ Cam kết TT 29' : 'Chưa cam kết'"></span>
-      <span class="tag" th:classappend="${a.t.contractSignedAt != null} ? 'ok-tag'" th:text="${a.t.contractSignedAt != null} ? '✓ Đã ký HĐ' : 'Chưa ký HĐ'"></span>
-    </div>
-    <div class="actions" style="justify-content:space-between">
-      <a class="btn ghost narrow-btn" th:href="@{/admin/duyet/gia-su/{id}(id=${a.t.id})}">Xem giấy tờ</a>
-      <a class="btn narrow-btn" th:if="${a.state == 'wait'}" th:href="@{/admin/duyet/gia-su/{id}(id=${a.t.id})}">Thẩm định &amp; duyệt</a>
-    </div>
+
+<!-- Máy tính: bảng -->
+<div class="card table q-table" th:unless="${#lists.isEmpty(list)}">
+  <table>
+    <thead><tr><th>Ứng viên</th><th>Môn</th><th>Ngày nộp</th><th>Trạng thái</th><th>SLA</th><th>Người duyệt</th><th></th></tr></thead>
+    <tbody>
+      <tr th:each="a, st : ${list}">
+        <td><div class="who"><img th:if="${a.t.avatar}" class="avatar" th:src="@{/anh/{f}(f=${a.t.avatar})}" alt="">
+          <span th:unless="${a.t.avatar}" class="avatar" th:classappend="'av' + (${st.index % 5} + 1)" th:text="${@fmt.initials(a.t.account.fullName)}"></span>
+          <div><b th:text="${a.t.account.fullName}"></b><span class="id-sub" th:text="${@fmt.code(a.t.id)}"></span></div></div></td>
+        <td th:text="${a.t.subjects ?: 'Chưa khai môn'}"></td>
+        <td th:text="${#temporals.format(a.t.submittedAt ?: a.t.account.createdAt, 'dd/MM')}"></td>
+        <td><span class="pill" th:classappend="${a.stage.name() == 'SUPPLEMENT'} ? 'y' : (${a.stage.name() == 'INVITED'} ? 'v' : (${a.stage.name() == 'PASSED'} ? 'g' : (${a.stage.name() == 'FAILED'} ? 'r' : 'b')))" th:text="${a.stage.label}"></span></td>
+        <td><th:block th:if="${a.slaLeft != null}">
+          <span class="pill r" th:if="${a.slaLeft < 0}" th:text="'⏱ Quá ' + ${-a.slaLeft} + ' ngày'"></span>
+          <span class="pill y" th:if="${a.slaLeft == 0}">⏱ Hết hạn hôm nay</span>
+          <span class="pill" th:classappend="${a.slaLeft == 1} ? 'y' : 'g'" th:if="${a.slaLeft > 0}" th:text="'⏱ Còn ' + ${a.slaLeft} + ' ngày'"></span></th:block>
+          <span th:if="${a.slaLeft == null}" class="muted">—</span></td>
+        <td><form th:if="${a.stage.open}" th:action="@{/admin/duyet/gia-su/{id}/nguoi-duyet(id=${a.t.id})}" method="post" class="rv-form">
+            <select name="reviewerId" data-autosubmit aria-label="Người duyệt" th:classappend="${a.t.reviewer == null} ? 'none'">
+              <option value="0" th:selected="${a.t.reviewer == null}">Chưa gán</option>
+              <option th:each="r : ${reviewers}" th:value="${r.id}" th:text="${r.fullName}" th:selected="${a.t.reviewer != null and a.t.reviewer.id == r.id}"></option></select></form>
+          <span th:unless="${a.stage.open}" class="muted" th:text="${a.t.reviewer != null} ? ${a.t.reviewer.fullName} : '—'"></span></td>
+        <td><a class="btn soft" th:href="@{/admin/duyet/gia-su/{id}(id=${a.t.id})}">Mở</a></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- Điện thoại: thẻ -->
+<div class="q-list">
+  <div class="q-item" th:each="a, st : ${list}">
+    <a class="q-main" th:href="@{/admin/duyet/gia-su/{id}(id=${a.t.id})}">
+      <div class="top">
+        <div class="who"><img th:if="${a.t.avatar}" class="avatar" th:src="@{/anh/{f}(f=${a.t.avatar})}" alt="">
+          <span th:unless="${a.t.avatar}" class="avatar" th:classappend="'av' + (${st.index % 5} + 1)" th:text="${@fmt.initials(a.t.account.fullName)}"></span>
+          <div><h3 th:text="${a.t.account.fullName}"></h3><p class="meta" th:text="${a.t.subjects ?: 'Chưa khai môn'}"></p></div></div>
+        <th:block th:if="${a.slaLeft != null}">
+          <span class="pill r" th:if="${a.slaLeft < 0}" th:text="'⏱ Quá ' + ${-a.slaLeft} + ' ngày'"></span>
+          <span class="pill y" th:if="${a.slaLeft == 0}">⏱ Hôm nay</span>
+          <span class="pill" th:classappend="${a.slaLeft == 1} ? 'y' : 'g'" th:if="${a.slaLeft > 0}" th:text="'⏱ Còn ' + ${a.slaLeft} + ' ngày'"></span></th:block>
+        <span th:if="${a.slaLeft == null}" class="pill" th:classappend="${a.stage.name() == 'PASSED'} ? 'g' : (${a.stage.name() == 'FAILED'} ? 'r' : 'y')" th:text="${a.stage.label}"></span>
+      </div>
+      <div class="q-sub"><span th:text="'Nộp ' + ${#temporals.format(a.t.submittedAt ?: a.t.account.createdAt, 'dd/MM')} + ' · ' + ${a.stage.label}"></span></div>
+    </a>
+    <div class="q-meta"><span>Người duyệt</span>
+      <form th:if="${a.stage.open}" th:action="@{/admin/duyet/gia-su/{id}/nguoi-duyet(id=${a.t.id})}" method="post" class="rv-form">
+        <select name="reviewerId" data-autosubmit aria-label="Người duyệt" th:classappend="${a.t.reviewer == null} ? 'none'">
+          <option value="0" th:selected="${a.t.reviewer == null}">Chưa gán</option>
+          <option th:each="r : ${reviewers}" th:value="${r.id}" th:text="${r.fullName}" th:selected="${a.t.reviewer != null and a.t.reviewer.id == r.id}"></option></select></form>
+      <span th:unless="${a.stage.open}" th:text="${a.t.reviewer != null} ? ${a.t.reviewer.fullName} : '—'"></span></div>
   </div>
 </div>
 </main></body></html>

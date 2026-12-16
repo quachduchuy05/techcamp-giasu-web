@@ -1,30 +1,50 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
-<head><title>Báo cáo - CoreLink Admin</title></head>
+<head><title>Bảng điều khiển - CoreLink Admin</title></head>
 <body><main>
-<h1 style="margin-bottom:18px">Báo cáo</h1>
-<p class="sub">Tổng quan hoạt động &amp; chất lượng</p>
-<div class="stats"><div class="stat" th:each="s : ${stats}"><b class="blue" th:text="${s.value}"></b><span th:text="${s.label}"></span></div></div>
-<a class="btn wide" th:if="${me.adminRole.name() == 'SUPER'}" th:href="@{/admin/bao-cao/excel}" style="margin:0 0 10px">⬇ Xuất báo cáo Excel</a>
-<a class="btn wide outline" th:if="${me.adminRole.name() == 'SUPER'}" th:href="@{/admin/bao-cao}" style="margin:0 0 10px">🖨 Báo cáo để in / PDF</a>
-<a class="btn wide outline" th:if="${me.adminRole.name() == 'SUPER'}" th:href="@{/admin/nguoi-dung/xuat-csv}" style="margin:0 0 14px">⬇ Xuất danh sách người dùng (CSV)</a>
-<div class="card table" th:if="${me.adminRole.name() == 'SUPER'}"><h2>Chất lượng gia sư</h2>
-  <table><tr><th>Gia sư</th><th>Xong</th><th>Hủy</th><th>Trễ báo cáo</th><th>Đánh giá</th></tr>
-    <tr th:each="x : ${quality}"><td th:text="${x.tutor.account.fullName}"></td><td th:text="${x.done}"></td><td th:text="${x.cancelled} + ' (' + ${x.cancelRate} + '%)'"></td><td th:text="${x.late} + ' (' + ${x.lateRate} + '%)'"></td>
-      <td th:text="${x.rating > 0} ? ${#numbers.formatDecimal(x.rating, 1, 1)} : '-'"></td></tr></table></div>
-<div class="card" th:if="${me.adminRole.name() == 'SUPER'}"><h2>Lý do hủy yêu cầu ghép</h2>
-  <p class="muted" th:if="${#sets.isEmpty(cancelReasons)}">Chưa có.</p>
-  <p th:each="e : ${cancelReasons}" th:text="${e.key} + ' (' + ${e.value} + ')'"></p></div>
-<div class="card menu" th:with="r=${me.adminRole.name()}">
-  <a th:if="${r != 'REVIEWER'}" th:href="@{/admin/nguoi-dung}">Người dùng <span>›</span></a>
-  <a th:if="${r != 'REVIEWER'}" th:href="@{/admin/danh-gia}">Kiểm duyệt đánh giá <span>›</span></a>
-  <a th:if="${r != 'REVIEWER'}" th:href="@{/admin/danh-muc}">Danh mục môn, cấp, khu vực <span>›</span></a>
-  <a th:if="${r == 'SUPER'}" th:href="@{/admin/thong-bao}">Gửi thông báo <span>›</span></a>
-  <a th:if="${r == 'SUPER'}" th:href="@{/admin/quan-tri-vien}">Quản trị viên &amp; phân quyền <span>›</span></a>
-  <a th:if="${r == 'SUPER'}" th:href="@{/admin/cau-hoi}">Bài kiểm tra đầu vào <span>›</span></a>
-  <a th:if="${r == 'SUPER'}" th:href="@{/admin/cau-hinh}">Cấu hình &amp; pháp lý <span>›</span></a>
-  <a th:if="${r == 'SUPER'}" th:href="@{/admin/nhat-ky}">Nhật ký thao tác <span>›</span></a>
-  <a th:href="@{/tai-khoan}">Đổi mật khẩu <span>›</span></a>
-  <form th:action="@{/logout}" method="post"><button class="link">Đăng xuất <span>›</span></button></form>
+<div class="banner" style="background:#eef0ff;color:#3b3f8f;margin-bottom:12px"><span><b>Bạn muốn làm gì hôm nay?</b> Chọn một thẻ bên dưới, mỗi thẻ dẫn bạn từng bước.</span></div>
+<div class="kpis quick">
+  <a class="kpi" th:href="@{/admin/duyet}"><small>Duyệt hồ sơ gia sư</small><b>›</b><span class="flat">Xem hàng chờ và hồ sơ sắp quá hạn</span></a>
+  <a class="kpi" th:href="@{/admin/yeu-cau}"><small>Ghép lớp cho phụ huynh</small><b>›</b><span class="flat">Yêu cầu chờ lâu, gia sư gần nhất</span></a>
+  <a class="kpi" th:href="@{/admin/phieu}"><small>Trả lời khiếu nại</small><b>›</b><span class="flat">Phiếu mới cần người phụ trách</span></a>
+  <a class="kpi" th:href="@{/admin/nguoi-dung}"><small>Tra cứu một người</small><b>›</b><span class="flat">Theo tên hoặc số điện thoại</span></a>
+</div>
+<div class="kpis">
+  <div class="kpi"><small>Người dùng mới hôm nay</small><b th:text="${newToday}"></b>
+    <span th:if="${newDelta != null}" th:classappend="${newDelta >= 0} ? 'up' : 'down'" th:text="(${newDelta >= 0} ? '▲ ' : '▼ ') + ${newDelta >= 0 ? newDelta : -newDelta} + '% so với hôm qua'"></span>
+    <span th:unless="${newDelta != null}" class="flat">Chưa có dữ liệu hôm qua</span></div>
+  <div class="kpi"><small>Lớp đang chạy</small><b th:text="${running}"></b><span class="up" th:text="${todayLessons} + ' buổi hôm nay'"></span></div>
+  <div class="kpi"><small>Tỷ lệ ghép thành công</small><b th:text="${matchRate != null} ? ${matchRate} + '%' : '—'"></b><span class="flat">Trên mọi yêu cầu ghép lớp</span></div>
+  <div class="kpi"><small>Hồ sơ chờ duyệt</small><b th:text="${waiting}"></b>
+    <span th:if="${overdue > 0}" class="bad" th:text="${overdue} + ' quá hạn SLA'"></span><span th:unless="${overdue > 0}" class="up">Không có hồ sơ quá hạn</span></div>
+</div>
+<div class="dash">
+  <section class="panel a">
+    <div class="ph"><h2>Cần xử lý ngay</h2><a th:href="@{/admin/phieu}">Xem tất cả</a></div>
+    <div class="todo">
+      <a th:each="t : ${todo}" th:href="@{${t.href}}">
+        <span class="ic" th:classappend="${t.tone}" th:switch="${t.icon}">
+          <svg th:case="'doc'" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></svg>
+          <svg th:case="'target'" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.500"/></svg>
+          <svg th:case="'flag'" viewBox="0 0 24 24"><path d="M6 21V4M6 5h11l-2 4 2 4H6"/></svg>
+          <svg th:case="*" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>
+        </span>
+        <span th:text="${t.label}"></span>
+        <span class="n" th:classappend="${t.n > 0} ? ${t.tone}" th:text="${t.n}"></span>
+        <span class="chev">›</span>
+      </a>
+    </div>
+  </section>
+  <section class="panel b">
+    <div class="ph"><h2>Yêu cầu ghép lớp 7 ngày qua</h2></div>
+    <div class="bars"><div th:each="b : ${bars}" th:classappend="${b.max} ? 'max'"><i th:style="'height:' + ${b.pct} + '%'" th:title="${b.n}"></i><span th:text="${b.day}"></span></div></div>
+    <p class="bars-note"><span th:text="'Tổng: ' + ${barTotal} + ' yêu cầu'"></span><span th:text="'Trung bình: ' + ${#numbers.formatDecimal(barAvg, 1, 1)} + '/ngày'"></span></p>
+  </section>
+  <section class="panel c">
+    <div class="ph"><h2>Tuyển gia sư</h2></div>
+    <div class="funnel">
+      <div th:each="f : ${funnel}"><p><span th:text="${f.label}"></span><b th:text="${f.n}"></b></p><span class="track" th:classappend="${f.css}"><i th:style="'width:' + ${f.pct} + '%'"></i></span></div>
+    </div>
+  </section>
 </div>
 </main></body></html>
