@@ -53,12 +53,13 @@ public class AdminController {
     private final PasswordEncoder encoder;
     private final MeetingSlots meetingSlots;
     private final ErasureRequests erasures;
+    private final Broadcasts broadcasts;
 
     public AdminController(Questions questions, TestResults results, Violations violations, PushDevices devices, Accounts accounts, Parents parents, Tutors tutors, Certificates certificates, Requests requests,
                            Invitations invitations, Lessons lessons, Tickets tickets, Messages messages, Reviews reviews,
                            AuditLogs audits, Catalog catalog, Settings settings, Core core, Matching matching,
-                           PasswordEncoder encoder, MeetingSlots meetingSlots, ErasureRequests erasures) {
-        this.meetingSlots = meetingSlots; this.erasures = erasures;
+                           PasswordEncoder encoder, MeetingSlots meetingSlots, ErasureRequests erasures, Broadcasts broadcasts) {
+        this.meetingSlots = meetingSlots; this.erasures = erasures; this.broadcasts = broadcasts;
         this.questions = questions; this.results = results; this.violations = violations; this.devices = devices; this.accounts = accounts; this.parents = parents; this.tutors = tutors; this.certificates = certificates;
         this.requests = requests; this.invitations = invitations; this.lessons = lessons; this.tickets = tickets;
         this.messages = messages; this.reviews = reviews; this.audits = audits; this.catalog = catalog;
@@ -1024,7 +1025,9 @@ public class AdminController {
     // ----- Danh mục, thông báo, cấu hình -----
 
     @GetMapping("/danh-muc")
-    String catalogPage(Model model) {
+    String catalogPage(@RequestParam(defaultValue = "AREA") String tab, Model model) {
+        model.addAttribute("tab", tab);
+        model.addAttribute("v", settings.findAll().stream().collect(Collectors.toMap(Setting::getCode, Setting::getContent, (a, b) -> a)));
         model.addAttribute("types", CatalogType.values());
         model.addAttribute("items", catalog.findAll(Sort.by("id")));
         return "admin/catalog";
@@ -1119,25 +1122,97 @@ public class AdminController {
         return Arrays.stream(list.split(",\\s*")).map(x -> x.equalsIgnoreCase(old) ? next : x).collect(Collectors.joining(", "));
     }
 
+    public static final List<String> BROADCAST_KINDS = List.of("Bảo trì hệ thống", "Chính sách mới", "Nhắc nộp báo cáo", "Thông tin chung");
+
     @GetMapping("/thong-bao")
-    String broadcastForm() { return "admin/broadcast"; }
+    String broadcastForm(Model model) {
+        model.addAttribute("kinds", BROADCAST_KINDS);
+        model.addAttribute("history", broadcasts.findTop20ByOrderByCreatedAtDesc());
+        return "admin/broadcast";
+    }
 
     @PostMapping("/thong-bao")
-    String broadcast(@RequestParam String group, @RequestParam String body, Principal principal, RedirectAttributes ra) {
+    String broadcast(@RequestParam String group, @RequestParam String body, @RequestParam(defaultValue = "") String title,
+                     @RequestParam(defaultValue = "") String kind, Principal principal, RedirectAttributes ra) {
         Core.require(!body.isBlank(), "Nhập nội dung.");
+        Core.require(List.of("ALL", "PARENT", "TUTOR").contains(group), "Chọn nhóm nhận thông báo.");
         List<Account> to = accounts.findAll().stream()
-                .filter(a -> a.getRole() != Role.ADMIN && ("ALL".equals(group) || a.getRole().name().equals(group))).toList();
-        to.forEach(a -> core.notify(a, body, null));
-        core.audit(principal, "Gửi thông báo tới " + group + ": " + body);
+                .filter(a -> a.getRole() != Role.ADMIN && !a.isLocked() && ("ALL".equals(group) || a.getRole().name().equals(group))).toList();
+        String head = title.isBlank() ? "" : Core.text(title, 120) + ": ";
+        to.forEach(a -> core.notify(a, head + body, null));
+        BroadcastLog log = new BroadcastLog();
+        log.setSender(core.me(principal)); log.setAudience(group); log.setKind(BROADCAST_KINDS.contains(kind) ? kind : "Thông tin chung");
+        log.setTitle(title.isBlank() ? Core.text(body, 60) : Core.text(title, 120)); log.setContent(Core.text(body, 2000)); log.setRecipients(to.size());
+        broadcasts.save(log);
+        core.audit(principal, "Gửi thông báo tới " + group + ": " + head + body);
         ra.addFlashAttribute("ok", "Đã gửi tới " + to.size() + " người.");
         return "redirect:/admin/thong-bao";
     }
 
     @GetMapping("/cau-hinh")
     String config(Model model) {
-        model.addAttribute("settings", settings.findAll(Sort.by("id")));
-        model.addAttribute("labels", SETTING_LABELS);
+        var v = new java.util.LinkedHashMap<String, String>();
+        settings.findAll(Sort.by("id")).forEach(x -> v.put(x.getCode(), x.getContent()));
+        model.addAttribute("v", v);
         return "admin/settings";
+    }
+
+    /** Quy tắc vận hành dạng số: mã, giá trị nhỏ nhất, lớn nhất. */
+    private static final Object[][] RULES = {
+            {"INSTANT_WAIT_MINUTES", 1, 1440}, {"SEARCH_RADIUS_KM", 1, 100}, {"CHECKIN_RADIUS_M", 10, 1000},
+            {"REPORT_DEADLINE_HOURS", 1, 720}, {"REPORT_EDIT_HOURS", 0, 720}, {"REVIEW_SLA_DAYS", 1, 30},
+            {"RESUBMIT_DAYS", 1, 365}, {"MAX_NO_SHOW", 1, 10}, {"RANK_GOOD_LESSONS", 0, 9999}, {"RANK_EXCELLENT_LESSONS", 0, 9999}};
+    private static final String[] RATING_RULES = {"RANK_GOOD_RATING", "RANK_EXCELLENT_RATING"};
+    private static final String[] TEXT_RULES = {"OFFICE_ADDRESS", "MEETING_HOST", "SUPPORT_PHONE", "SUPPORT_ZALO", "SUPPORT_EMAIL"};
+
+    /** Lưu cùng lúc các quy tắc có trong biểu mẫu; giá trị sai thì không lưu gì cả. */
+    @PostMapping("/cau-hinh")
+    String saveRules(@RequestParam java.util.Map<String, String> form, @RequestParam(defaultValue = "/admin/cau-hinh") String next,
+                     Principal principal, RedirectAttributes ra) {
+        var changes = new java.util.LinkedHashMap<String, String>();
+        for (var r : RULES) {
+            String code = (String) r[0], val = form.get(code);
+            if (val == null) continue;
+            val = val.strip();
+            Core.require(val.matches("\\d{1,4}") && Integer.parseInt(val) >= (int) r[1] && Integer.parseInt(val) <= (int) r[2],
+                    SETTING_LABELS.get(code) + " phải từ " + r[1] + " đến " + r[2] + ".");
+            changes.put(code, val);
+        }
+        for (String code : RATING_RULES) {
+            String val = form.get(code);
+            if (val == null) continue;
+            Core.require(val.strip().matches("[0-4](\\.\\d)?|5(\\.0)?"), "Điểm đánh giá từ 0 đến 5.");
+            changes.put(code, val.strip());
+        }
+        for (String code : TEXT_RULES) if (form.get(code) != null) changes.put(code, Core.text(form.get(code), code.startsWith("SUPPORT_") ? 120 : 150));
+        if (form.get("SOS_ENABLED") != null) changes.put("SOS_ENABLED", "1".equals(form.get("SOS_ENABLED")) ? "1" : "0");
+        Core.require(!changes.isEmpty(), "Không có thay đổi nào để lưu.");
+        changes.forEach((code, val) -> {
+            Setting st = settings.findByCode(code).orElseGet(() -> { Setting n = new Setting(); n.setCode(code); return n; });
+            if (!val.equals(st.getContent())) { st.setContent(val); st.setUpdatedAt(LocalDateTime.now()); st.setUpdatedBy(core.me(principal).getFullName()); settings.save(st); }
+        });
+        core.audit(principal, "Sửa cấu hình vận hành: " + String.join(", ", changes.keySet()));
+        ra.addFlashAttribute("ok", "Đã lưu thay đổi. Quy tắc có hiệu lực ngay và được ghi nhật ký.");
+        return "redirect:" + (next.startsWith("/admin/") ? next : "/admin/cau-hinh");
+    }
+
+    // ----- Nội dung pháp lý -----
+
+    @GetMapping("/phap-ly")
+    String legal(Model model) {
+        model.addAttribute("docs", settings.findAll(Sort.by("id")).stream().filter(x -> x.getCode().startsWith("LEGAL_")).toList());
+        model.addAttribute("labels", SETTING_LABELS);
+        return "admin/legal";
+    }
+
+    @GetMapping("/phap-ly/{id}")
+    String legalEdit(@PathVariable Long id, Model model) {
+        Setting s = settings.findById(id).filter(x -> x.getCode().startsWith("LEGAL_")).orElseThrow(Core::notFound);
+        model.addAttribute("s", s);
+        model.addAttribute("label", SETTING_LABELS.get(s.getCode()));
+        model.addAttribute("heading", SETTING_LABELS.get(s.getCode()));
+        model.addAttribute("back", "/admin/phap-ly");
+        return "admin/legal-edit";
     }
 
     private static final java.util.Map<String, String> SETTING_LABELS = java.util.Map.ofEntries(
@@ -1150,6 +1225,11 @@ public class AdminController {
             java.util.Map.entry("RANK_GOOD_RATING", "Hạng Giỏi: điểm đánh giá tối thiểu"),
             java.util.Map.entry("RANK_EXCELLENT_LESSONS", "Hạng Xuất sắc: số buổi đã dạy tối thiểu"),
             java.util.Map.entry("RANK_EXCELLENT_RATING", "Hạng Xuất sắc: điểm đánh giá tối thiểu"),
+            java.util.Map.entry("REVIEW_SLA_DAYS", "SLA duyệt hồ sơ (ngày làm việc)"),
+            java.util.Map.entry("RESUBMIT_DAYS", "Chờ nộp lại hồ sơ sau khi Không đạt (ngày)"),
+            java.util.Map.entry("MAX_NO_SHOW", "Vắng buổi mời gặp tối đa (lần)"),
+            java.util.Map.entry("OFFICE_ADDRESS", "Địa chỉ văn phòng mời gặp"),
+            java.util.Map.entry("MEETING_HOST", "Người tiếp ứng viên"),
             java.util.Map.entry("SUPPORT_PHONE", "Số điện thoại chăm sóc khách hàng"),
             java.util.Map.entry("SUPPORT_ZALO", "Zalo chăm sóc khách hàng (số hoặc đường dẫn)"),
             java.util.Map.entry("SUPPORT_EMAIL", "Email chăm sóc khách hàng"),
@@ -1171,22 +1251,30 @@ public class AdminController {
                 s.setVersion(s.getVersionNumber() + 1);
                 s.setEffectiveDate(date);
             }
-        } else if (s.getCode().startsWith("SUPPORT_")) {
-            value = Core.text(value, 120);
+        } else if (s.getCode().startsWith("SUPPORT_") || s.getCode().equals("OFFICE_ADDRESS") || s.getCode().equals("MEETING_HOST")) {
+            value = Core.text(value, 150);
         } else if (s.getCode().endsWith("_RATING")) {
             Core.require(value.matches("[0-4](\\.\\d)?|5(\\.0)?"), "Điểm đánh giá từ 0 đến 5.");
         } else Core.require(value.matches("\\d{1,4}"), "Giá trị phải là số.");
         s.setContent(value);
         s.setUpdatedAt(LocalDateTime.now());
+        s.setUpdatedBy(core.me(principal).getFullName());
         core.audit(principal, "Sửa cấu hình " + s.getCode());
-        ra.addFlashAttribute("ok", "Đã lưu.");
-        return "redirect:/admin/cau-hinh";
+        ra.addFlashAttribute("ok", s.getCode().startsWith("LEGAL_") ? "Đã đăng phiên bản v" + s.getVersionNumber() + "." : "Đã lưu.");
+        return s.getCode().startsWith("LEGAL_") ? "redirect:/admin/phap-ly" : "redirect:/admin/cau-hinh";
     }
 
         // ----- Ngân hàng câu hỏi đầu vào -----
 
     @GetMapping("/cau-hoi")
-    String questionList(Model model) {
+    String questionList(@RequestParam(defaultValue = "rank") String tab, Model model) {
+        model.addAttribute("tab", tab);
+        model.addAttribute("v", settings.findAll().stream().collect(Collectors.toMap(Setting::getCode, Setting::getContent, (a, b) -> a)));
+        var counts = new java.util.LinkedHashMap<String, Long>();
+        var all = questions.findAll();
+        core.names(CatalogType.SUBJECT).forEach(n -> counts.put(n, all.stream().filter(x -> n.equals(x.getSubject())).count()));
+        model.addAttribute("counts", counts);
+        model.addAttribute("perTest", 10);
         model.addAttribute("subjects", core.names(CatalogType.SUBJECT));
         model.addAttribute("questions", questions.findAll(Sort.by("subject", "id")));
         return "admin/questions";
@@ -1257,8 +1345,34 @@ public class AdminController {
     }
 
     @GetMapping("/nhat-ky")
-    String log(Model model) {
-        model.addAttribute("logs", audits.findTop200ByOrderByCreatedAtDesc());
+    String log(@RequestParam(defaultValue = "ALL") String cat, @RequestParam(defaultValue = "") String q,
+               @RequestParam(defaultValue = "0") long admin, @RequestParam(defaultValue = "0") int days, Model model) {
+        var list = filterLogs(cat, q, admin, days);
+        model.addAttribute("logs", list.stream().limit(300).toList());
+        model.addAttribute("cat", cat); model.addAttribute("q", q); model.addAttribute("admin", admin); model.addAttribute("days", days);
+        model.addAttribute("admins", accounts.findByRoleOrderByCreatedAtDesc(Role.ADMIN));
         return "admin/audit";
+    }
+
+    private List<AuditLog> filterLogs(String cat, String q, long admin, int days) {
+        var needle = q.strip().toLowerCase();
+        var since = days > 0 ? LocalDateTime.now().minusDays(days) : null;
+        return audits.findAll(Sort.by(Sort.Direction.DESC, "createdAt", "id")).stream()
+                .filter(l -> "ALL".equals(cat) || cat.equals(l.getCategory()))
+                .filter(l -> needle.isEmpty() || l.getAction().toLowerCase().contains(needle) || l.getAdmin().getFullName().toLowerCase().contains(needle)
+                        || (l.getCode() != null && l.getCode().toLowerCase().contains(needle)))
+                .filter(l -> admin == 0 || l.getAdmin().getId() == admin)
+                .filter(l -> since == null || l.getCreatedAt().isAfter(since)).toList();
+    }
+
+    @GetMapping("/nhat-ky/xuat")
+    ResponseEntity<byte[]> exportLog(@RequestParam(defaultValue = "ALL") String cat, @RequestParam(defaultValue = "") String q,
+                                     @RequestParam(defaultValue = "0") long admin, @RequestParam(defaultValue = "0") int days, Principal principal) {
+        var out = new StringBuilder("﻿Thời gian,Người thao tác,Hành động,Mã chức năng\n");
+        filterLogs(cat, q, admin, days).forEach(l -> out.append(l.getCreatedAt().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))).append(',')
+                .append(csv(l.getAdmin().getFullName())).append(csv(l.getAction())).append(l.getCode() == null ? "" : l.getCode()).append('\n'));
+        core.audit(principal, "Xuất nhật ký thao tác");
+        return ResponseEntity.ok().header("Content-Type", "text/csv; charset=UTF-8")
+                .header("Content-Disposition", "attachment; filename=nhat-ky.csv").body(out.toString().getBytes(StandardCharsets.UTF_8));
     }
 }

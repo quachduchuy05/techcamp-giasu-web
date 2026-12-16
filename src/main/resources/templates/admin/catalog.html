@@ -1,17 +1,32 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
-<head><title>Danh mục - CoreLink</title></head>
-<body><main>
-<h1>Danh mục dùng chung</h1>
-<form class="card row" th:if="${me.adminRole.name() == 'SUPER'}" th:action="@{/admin/danh-muc}" method="post">
-  <select name="type"><option th:each="x : ${types}" th:value="${x}" th:text="${x.label}"></option></select>
-  <input name="name" placeholder="Tên mục mới" required maxlength="80"><button>Thêm</button></form>
-<div class="grid"><div class="card" th:each="x : ${types}"><h2 th:text="${x.label}"></h2>
-  <th:block th:each="i : ${items}"><div class="row between" th:if="${i.type == x}">
-      <form th:if="${me.adminRole.name() == 'SUPER'}" th:action="@{/admin/danh-muc/{id}/sua(id=${i.id})}" method="post" class="row"><input name="name" th:value="${i.name}" required maxlength="80" aria-label="Tên mục" style="max-width:190px;margin:0"><button class="link">Lưu</button></form>
-      <span th:unless="${me.adminRole.name() == 'SUPER'}" th:text="${i.name}"></span>
-      <span class="tag warn" th:unless="${i.shown}">Đang ẩn</span>
-      <form th:if="${me.adminRole.name() == 'SUPER'}" th:action="@{/admin/danh-muc/{id}/an(id=${i.id})}" method="post"><input type="hidden" name="hidden" th:value="${i.shown}"><button class="link" th:text="${i.shown} ? 'Ẩn' : 'Hiện'"></button></form>
-    <form th:if="${me.adminRole.name() == 'SUPER'}" th:action="@{/admin/danh-muc/{id}/xoa(id=${i.id})}" method="post" data-confirm="Xóa mục này?"><button class="link">Xóa</button></form></div></th:block>
-</div></div>
+<head><title>Danh mục - CoreLink Admin</title></head>
+<body><main th:with="canEdit=${me.adminRole.name() == 'SUPER'}">
+<div class="chips solid">
+  <a th:href="@{/admin/danh-muc(tab='SUBJECT')}" th:classappend="${tab == 'SUBJECT'} ? 'on'">Môn</a>
+  <a th:href="@{/admin/danh-muc(tab='GRADE')}" th:classappend="${tab == 'GRADE'} ? 'on'">Cấp lớp</a>
+  <a th:href="@{/admin/danh-muc(tab='PROGRAM')}" th:classappend="${tab == 'PROGRAM'} ? 'on'">Chương trình</a>
+  <a th:href="@{/admin/danh-muc(tab='AREA')}" th:classappend="${tab == 'AREA'} ? 'on'">Khu vực</a>
+</div>
+<div class="chg-grid cat-grid">
+  <th:block th:each="x : ${types}" th:if="${tab == x.name() or (tab == 'AREA' and x.name() == 'BUILDING')}">
+  <section class="card">
+    <div class="ph"><h2 th:text="${x.name() == 'BUILDING'} ? 'Phân khu / Tòa nhà' : (${x.name() == 'AREA'} ? 'Khu vực' : ${x.label})"></h2></div>
+    <th:block th:each="i : ${items}"><div class="cat-row" th:if="${i.type == x}">
+      <form th:if="${canEdit}" th:action="@{/admin/danh-muc/{id}/sua(id=${i.id})}" method="post" class="cat-name"><input name="name" th:value="${i.name}" required maxlength="80" aria-label="Tên mục"></form>
+      <span th:unless="${canEdit}" class="cat-name" th:text="${i.name}"></span>
+      <form th:if="${canEdit}" th:action="@{/admin/danh-muc/{id}/an(id=${i.id})}" method="post"><input type="hidden" name="hidden" th:value="${i.shown}">
+        <button class="sw" th:classappend="${i.shown} ? 'on'" th:title="${i.shown} ? 'Đang hiện, bấm để ẩn' : 'Đang ẩn, bấm để hiện'" aria-label="Bật tắt hiển thị"><i></i></button></form>
+      <form th:if="${canEdit}" th:action="@{/admin/danh-muc/{id}/xoa(id=${i.id})}" method="post" data-confirm="Xóa mục này?"><button class="link" style="color:var(--bad)">Xóa</button></form>
+    </div></th:block>
+    <form th:if="${canEdit}" class="row cat-add" th:action="@{/admin/danh-muc}" method="post"><input type="hidden" name="type" th:value="${x}">
+      <input name="name" placeholder="Thêm mục mới" required maxlength="80"><button>Thêm</button></form>
+  </section></th:block>
+  <section class="card" th:if="${tab == 'AREA'}">
+    <div class="ph"><h2>Bán kính quét GPS mặc định</h2></div>
+    <div class="gauge"><p><span>Tìm gia sư</span><b th:text="${v['SEARCH_RADIUS_KM']} + ' km'"></b></p><span class="track"><i th:style="'width:' + ${@fmt.pctOf(v['SEARCH_RADIUS_KM'], 30)} + '%'"></i></span></div>
+    <div class="gauge"><p><span>Check-in buổi học</span><b th:text="${v['CHECKIN_RADIUS_M']} + ' m'"></b></p><span class="track"><i th:style="'width:' + ${@fmt.pctOf(v['CHECKIN_RADIUS_M'], 500)} + '%'"></i></span></div>
+    <p class="muted"><a th:href="@{/admin/cau-hinh}">Sửa trong Quy tắc vận hành →</a></p>
+  </section>
+</div>
 </main></body></html>

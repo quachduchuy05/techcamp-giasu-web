@@ -435,7 +435,9 @@ class GiasuApplicationTests {
 		for (String url : new String[]{"/admin/duyet?tab=REVIEWING", "/admin/duyet?tab=done&q=Thử", "/admin/duyet?late=true",
 				"/admin/duyet/gia-su/" + t6.getId() + "/bo-sung", "/admin/duyet/gia-su/" + t6.getId() + "/ket-luan",
 				"/admin/lich-moi-gap", "/admin/lich-moi-gap?week=1", "/admin/thay-doi-ho-so", "/admin/thay-doi-ho-so?tab=ok",
-				"/admin/yeu-cau-xoa", "/admin/thong-ke", "/admin/them", "/admin/nhat-ky"})
+				"/admin/yeu-cau-xoa", "/admin/thong-ke", "/admin/them", "/admin/nhat-ky", "/admin/nhat-ky?cat=REVIEW&q=hồ sơ&days=7",
+				"/admin/nhat-ky/xuat", "/admin/phap-ly", "/admin/danh-muc?tab=SUBJECT", "/admin/danh-muc?tab=AREA", "/admin/cau-hoi?tab=test",
+				"/admin/cau-hoi?tab=rank", "/admin/thong-bao", "/admin/cau-hinh"})
 			page(url, admin);
 		ok(post("/admin/duyet/gia-su/" + t6.getId() + "/cccd").param("match", "true"), admin);
 		assertEquals(true, tutors.findById(t6.getId()).orElseThrow().getIdMatch());
@@ -470,6 +472,16 @@ class GiasuApplicationTests {
 		assertEquals(2, failed.getNoShows());
 		assertEquals(true, failed.getResubmitAfter().isAfter(java.time.LocalDate.now()));
 		assertEquals(true, call(post("/gs/ho-so/gui-duyet").param("commit", "true"), gt).getFlashMap().get("error") != null);
+		// quy tắc vận hành: lưu nhiều giá trị một lần, giá trị sai thì không lưu
+		ok(post("/admin/cau-hinh").param("REVIEW_SLA_DAYS", "4").param("MAX_NO_SHOW", "2").param("OFFICE_ADDRESS", "Tòa S3"), admin);
+		assertEquals("4", settings.findByCode("REVIEW_SLA_DAYS").orElseThrow().getContent());
+		assertEquals(true, call(post("/admin/cau-hinh").param("REVIEW_SLA_DAYS", "400"), admin).getFlashMap().get("error") != null);
+		assertEquals("4", settings.findByCode("REVIEW_SLA_DAYS").orElseThrow().getContent());
+		ok(post("/admin/cau-hinh").param("REVIEW_SLA_DAYS", "3"), admin);
+		// thông báo có loại và tiêu đề, lưu lịch sử
+		ok(post("/admin/thong-bao").param("group", "TUTOR").param("kind", "Bảo trì hệ thống").param("title", "Bảo trì 23h").param("body", "Hệ thống tạm dừng 30 phút"), admin);
+		assertEquals(true, html("/admin/thong-bao", admin).contains("Bảo trì 23h"));
+		assertEquals(true, html("/admin/nhat-ky?cat=REVIEW", admin).contains("FR-AD-08"));
 		// kết luận Không đạt bắt buộc chọn lý do
 		ok(post("/dang-ky").param("fullName", "Gia Sư Hai").param("username", "0944444444").param("password", "12345678")
 				.param("role", "TUTOR").param("agree", "true"), null);

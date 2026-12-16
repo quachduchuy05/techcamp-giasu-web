@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Nội dung pháp lý - CoreLink Admin</title></head>
+<body><main>
+<div class="card legal-list">
+  <div class="row-item" th:each="d : ${docs}">
+    <div class="grow"><b th:text="${labels[d.code] ?: d.code}"></b>
+      <small th:text="'Hiệu lực từ ' + (${d.effectiveDate != null} ? ${#temporals.format(d.effectiveDate, 'dd/MM/yyyy')} : 'khi đăng')"></small>
+      <small th:text="'Cập nhật ' + ${#temporals.format(d.updatedAt, 'dd/MM')} + (${d.updatedBy != null} ? ' bởi ' + ${d.updatedBy} : '')"></small></div>
+    <span class="pill g" th:text="'v' + ${d.versionNumber}"></span>
+    <a class="link" th:href="@{/admin/phap-ly/{id}(id=${d.id})}">Sửa nội dung →</a>
+  </div>
+</div>
+<p class="muted">Mỗi lần sửa nội dung hoặc ngày hiệu lực sẽ tạo phiên bản mới (số phiên bản tự tăng).</p>
+</main></body></html>

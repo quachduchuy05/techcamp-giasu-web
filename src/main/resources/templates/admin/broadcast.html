@@ -1,11 +1,23 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
-<head><title>Gửi thông báo - CoreLink</title></head>
+<head><title>Thông báo - CoreLink Admin</title></head>
 <body><main>
+<div class="chg-grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
 <form class="card" th:action="@{/admin/thong-bao}" method="post" data-confirm="Gửi thông báo này cho cả nhóm?">
-  <h1>Gửi thông báo hệ thống</h1>
-  <label>Gửi tới</label><select name="group"><option value="ALL">Tất cả</option><option value="PARENT">Phụ huynh</option><option value="TUTOR">Gia sư</option></select>
-  <label>Nội dung</label><textarea name="body" required maxlength="1000"></textarea>
-  <button>Gửi</button>
+  <h2>Soạn thông báo</h2>
+  <label>Gửi tới</label><select name="group"><option value="PARENT">Phụ huynh</option><option value="TUTOR">Gia sư</option><option value="ALL">Tất cả</option></select>
+  <label>Loại</label><select name="kind"><option th:each="k : ${kinds}" th:value="${k}" th:text="${k}"></option></select>
+  <label>Tiêu đề</label><input name="title" maxlength="120" placeholder="VD: Bảo trì lúc 23:00 ngày 20/12">
+  <label>Nội dung</label><textarea name="body" required maxlength="1000" rows="5"></textarea>
+  <button class="wide" style="margin-top:12px">➤ Gửi thông báo</button>
 </form>
+<section class="card">
+  <h2>Đã gửi gần đây</h2>
+  <p class="muted" th:if="${#lists.isEmpty(history)}">Chưa gửi thông báo nào.</p>
+  <div class="row-item" th:each="h : ${history}">
+    <div class="grow"><b th:text="${h.title}"></b>
+      <small th:text="${#temporals.format(h.createdAt, 'dd/MM')} + ' · ' + (${h.audience == 'PARENT'} ? 'Phụ huynh' : (${h.audience == 'TUTOR'} ? 'Gia sư' : 'Tất cả')) + ' · ' + ${h.recipients} + ' người · ' + ${h.kind}"></small></div>
+    <span class="pill g">Đã gửi</span></div>
+</section>
+</div>
 </main></body></html>
