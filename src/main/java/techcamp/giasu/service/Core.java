@@ -32,6 +32,10 @@ public class Core {
     private final boolean inDatabase;
     private final PushService push;
 
+    public java.util.List<techcamp.giasu.model.Notification> notes(techcamp.giasu.model.Account a) {
+        return notifications.findTop50ByAccountOrderByCreatedAtDesc(a);
+    }
+
     public Core(StoredFiles files, @Value("${app.storage}") String storage, PushService push, Accounts accounts, Tutors tutors, Parents parents, Notifications notifications,
                 AuditLogs audits, Settings settings, Catalog catalog, @Value("${app.upload-dir}") String dir) {
         this.files = files; this.inDatabase = "db".equals(storage); this.push = push; this.accounts = accounts; this.tutors = tutors; this.parents = parents;

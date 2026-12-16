@@ -1,42 +1,58 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
-<head><title>Tìm lớp - CoreLink Tutor</title></head>
+<head><title>Tổng quan - CoreLink Tutor</title></head>
 <body><main>
-<p class="hello" th:text="'Chào ' + ${me.fullName} + ' 👋'"></p>
-<h1 class="headline">Tìm lớp <span>phù hợp</span> gần bạn</h1>
-<div class="card tint">
-  <div class="top">
-    <div><h3 th:text="${t.available} ? 'Đang nhận lớp mới' : 'Đang tạm nghỉ nhận lớp'"></h3>
-      <p class="meta" style="margin-top:2px">Nhận thông báo khi có phụ huynh mời</p></div>
-    <form th:action="@{/gs/san-sang}" method="post"><button class="switch" th:classappend="${t.available} ? 'on'" aria-label="Bật tắt nhận lớp"></button></form>
-  </div>
-  <span class="tag ok-tag" th:if="${t.verified}" style="margin-top:10px" th:text="'✔ ' + ${t.badge}"></span>
-</div>
-<th:block th:replace="~{push :: card}"></th:block>
+<h1 class="headline" th:text="'Chào ' + ${me.fullName}"></h1>
+<p class="sub" th:text="${#temporals.format(#temporals.createNow(), 'dd/MM/yyyy')} + ' · ' + ${#lists.size(today)} + ' buổi hôm nay'"></p>
 <div class="alert err" th:unless="${t.listed}">Hồ sơ: <span th:text="${t.profileStatus.label}"></span>. <a th:href="@{/gs/ho-so}">Hoàn thiện và gửi duyệt</a> để nhận lớp.</div>
-<div class="search">
-  <input data-search placeholder="Tìm môn, lớp, khu vực…" aria-label="Tìm lớp">
-  <a class="btn" th:href="@{/gs/tim-lop}" style="margin:0;white-space:nowrap">◎ Quét lớp GPS</a>
+<div class="pt-kpis">
+  <div class="pt-kpi"><small>Lớp đang dạy</small><b th:text="${kClasses}"></b><span class="v" th:text="${kUpcoming} + ' buổi sắp tới'"></span></div>
+  <div class="pt-kpi"><small>Buổi tuần này</small><b th:text="${kWeek}"></b></div>
+  <div class="pt-kpi"><small>Đánh giá TB</small><b th:text="${kReviews > 0} ? ${#numbers.formatDecimal(kRating, 1, 1)} : '—'"></b><span class="g" th:text="${kReviews} + ' lượt'"></span></div>
+  <div class="pt-kpi"><small>Báo cáo chờ nộp</small><b th:text="${kReports}"></b><span class="r" th:if="${kReports > 0}">hạn trong 24h</span></div>
 </div>
-<div class="chips">
-  <button type="button" th:each="s : ${subjects}" th:attr="data-chip=${s}" th:text="${s}"></button>
-  <button type="button" data-chip="học thử">Học thử</button>
-  <button type="button" data-chip="học ngay">Học ngay</button>
+<div class="pt-cols">
+ <div class="pt-stack">
+  <section class="pt-card">
+    <div class="pt-h"><h2>Lịch hôm nay</h2><a th:href="@{/gs/lich-day}">Xem lịch dạy</a></div>
+    <p class="muted" th:if="${#lists.isEmpty(today)}">Hôm nay chưa có buổi dạy.</p>
+    <a class="pt-row" th:each="l : ${today}" th:href="@{/buoi-hoc/{id}(id=${l.id})}">
+      <b class="time" th:text="${#temporals.format(l.startAt, 'HH:mm')}"></b>
+      <span><b th:text="${l.subject} + ' · ' + ${l.studentName}"></b><small th:text="${l.location} + ' · ' + ${l.minutes} + ' phút'"></small></span>
+      <em class="pt-chip" th:text="${l.status.label}"></em></a>
+  </section>
+  <section class="pt-card" th:if="${!#lists.isEmpty(invites)}">
+    <div class="pt-h"><h2>Đang chờ trả lời</h2></div>
+    <div class="pt-row" th:each="i : ${invites}">
+      <span><b th:text="${i.request.subject} + ' ' + ${i.request.grade}"></b><small th:text="${i.fromTutor} ? 'Bạn đề nghị' : 'Phụ huynh ' + ${i.request.parent.fullName} + ' mời'"></small></span>
+      <a class="btn sm" th:href="@{/gs/lop/{id}(id=${i.request.id})}">Xem</a></div>
+  </section>
+  <section class="pt-card">
+    <div class="pt-h"><h2>Lớp mới quanh bạn</h2><a th:href="@{/gs/tim-lop}">Mở radar</a></div>
+    <p class="muted" th:if="${#lists.isEmpty(items)}">Hiện chưa có lớp mới.</p>
+    <div class="pt-row" th:each="i, st : ${items}" th:if="${st.index < 4}">
+      <span><b th:text="${i.subject} + ' ' + ${i.grade}"></b><small th:text="(${i.distanceText} != null ? 'Cách ' + ${i.distanceText} + ' · ' : '') + ${#numbers.formatInteger(i.fee, 1, 'POINT')} + 'đ/buổi'"></small></span>
+      <a class="btn sm ghost" th:href="@{/gs/lop/{id}(id=${i.id})}">Nhận lớp</a></div>
+  </section>
+ </div>
+ <div class="pt-stack">
+  <section class="pt-card">
+    <div class="pt-h"><h2>Hồ sơ giảng dạy</h2><span class="pt-chip g" th:if="${t.verified}">Đã xác minh</span></div>
+    <div class="pt-prog"><span>Hoàn thiện</span><b th:text="${complete} + '%'"></b></div>
+    <div class="pt-bar"><i th:style="'width:' + ${complete} + '%'"></i></div>
+    <p class="muted" th:if="${complete < 100}"><a th:href="@{/gs/ho-so}">Bổ sung hồ sơ để đạt 100%</a></p>
+  </section>
+  <section class="pt-card">
+    <div class="pt-h"><h2>Chế độ nhận lớp</h2>
+      <form th:action="@{/gs/san-sang}" method="post"><button class="switch" th:classappend="${t.available} ? 'on'" aria-label="Bật tắt nhận lớp"></button></form></div>
+    <p class="muted" th:text="${t.available} ? 'Đang sẵn sàng nhận yêu cầu mới' : 'Đang tạm nghỉ nhận lớp'"></p>
+  </section>
+  <section class="pt-card">
+    <div class="pt-h"><h2>Thông báo</h2><a th:href="@{/thong-bao}">Tất cả</a></div>
+    <p class="muted" th:if="${#lists.isEmpty(notes)}">Chưa có thông báo.</p>
+    <a class="pt-row" th:each="n : ${notes}" th:href="@{${n.link != null} ? ${n.link} : '/thong-bao'}"><span><b th:text="${n.body}"></b></span><em class="pt-chip r" th:unless="${n.seen}">Mới</em></a>
+  </section>
+  <th:block th:replace="~{push :: card}"></th:block>
+ </div>
 </div>
-<th:block th:if="${!#lists.isEmpty(invites)}">
-  <div class="head"><h2>Đang chờ trả lời</h2></div>
-  <div class="cards"><div class="card active" th:each="i : ${invites}">
-    <div class="top"><h3 th:text="${i.request.subject} + ' ' + ${i.request.grade}"></h3><span class="tag" th:text="${i.fromTutor} ? 'Bạn đề nghị' : 'Phụ huynh mời'"></span></div>
-    <p class="meta" th:text="'Phụ huynh: ' + ${i.request.parent.fullName}"></p>
-    <div class="actions">
-      <a class="btn outline" th:href="@{/gs/lop/{id}(id=${i.request.id})}">Chi tiết</a>
-      <a class="btn" th:if="${!i.fromTutor}" th:href="@{/gs/lop/{id}(id=${i.request.id})}">Nhận lớp</a>
-      <form class="narrow-btn" th:if="${!i.fromTutor}" th:action="@{/gs/loi-moi/{id}(id=${i.id})}" method="post"><button class="ghost" name="accept" value="false">Từ chối</button></form>
-    </div>
-  </div></div>
-</th:block>
-<div class="head"><h2>Lớp mới gần bạn</h2><a th:href="@{/gs/tim-lop}">Bản đồ GPS →</a></div>
-<p class="muted" th:if="${#lists.isEmpty(items)}">Hiện chưa có lớp mới.</p>
-<p class="muted" id="no-match" hidden>Không có lớp khớp bộ lọc.</p>
-<div class="cards"><th:block th:each="i : ${items}"><div th:replace="~{gs/parts :: class(${i})}"></div></th:block></div>
 </main></body></html>

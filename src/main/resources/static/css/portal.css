@@ -1,0 +1,56 @@
+/* Giao diện web cho gia sư & phụ huynh (màn hình rộng). Điện thoại giữ thanh dưới như cũ. */
+.pt-nav{display:none}
+@media(min-width:900px){
+  body.tutor-app.glass{--tint:#eef0ff;--pink:#6c5ce7;--pink-soft:#5b4bd6;background:#f5f6fd}
+  body.glass::before,body.glass::after{display:none}
+  body.tutor-app>.app-bar,body.tutor-app>nav.tabs{display:none}
+  .pt-nav{display:block;position:sticky;top:0;z-index:1200;background:#fff;border-bottom:1px solid #e8eaf5}
+  .pt-in{max-width:1240px;margin:0 auto;padding:0 24px;height:64px;display:flex;align-items:center;gap:14px}
+  .pt-brand{display:flex;align-items:center;gap:10px;color:#14162b;margin-right:12px;text-decoration:none}
+  .pt-brand span{display:grid;line-height:1.1}.pt-brand b{font-size:17px;font-weight:800;color:#5b4bd6}.pt-brand small{font-size:12px;color:#7a7f9c}
+  .pt-links{display:flex;gap:2px;margin-right:auto}
+  .pt-links a{position:relative;padding:8px 14px;border-radius:99px;font-size:14px;font-weight:600;color:#3a3f60;text-decoration:none}
+  .pt-links a:hover{background:#f1f2fb}
+  .pt-links a.on{background:#e9e7ff;color:#5b4bd6}
+  .pt-links em{font-style:normal;background:#d92d20;color:#fff;border-radius:99px;font-size:11px;padding:1px 6px;margin-left:6px}
+  .pt-pill{background:#e3f6ec;color:#067647;border-radius:99px;padding:6px 14px;font-size:13px;font-weight:700}
+  .pt-pill:not(.live){background:#eef0f8;color:#5f6485}
+  .pt-bell{position:relative;width:40px;height:40px;border:1px solid #e1e4f2;border-radius:50%;display:grid;place-items:center;text-decoration:none;filter:grayscale(1)}
+  .pt-bell i{position:absolute;top:8px;right:9px;width:8px;height:8px;border-radius:50%;background:#d92d20}
+  .pt-me{display:flex;align-items:center;gap:8px;color:#14162b;text-decoration:none;font-size:14px}
+  .pt-me i{width:32px;height:32px;border-radius:50%;background:#e7e9ff;color:#3b3f8f;display:grid;place-items:center;font-style:normal;font-weight:800}
+  body.tutor-app main{max-width:1160px;padding:28px 24px 60px;min-height:0;background:transparent}
+  body.tutor-app main main{padding:0}
+  body.tutor-app h1{font-size:30px;letter-spacing:-.02em}
+  body.tutor-app .card{border-radius:16px;border-color:#e8eaf5;box-shadow:0 1px 2px #14162b0a}
+}
+
+/* Thẻ & lưới dùng chung (mọi kích thước) */
+.pt-kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:14px 0}
+.pt-kpi{background:#fff;border:1px solid #e8eaf5;border-radius:14px;padding:12px 14px}
+.pt-kpi small{display:block;color:#7a7f9c;font-size:13px}.pt-kpi b{display:block;font-size:28px;font-weight:800;margin:2px 0}
+.pt-kpi span{font-size:12.5px;font-weight:700}.pt-kpi .v{color:#5b4bd6}.pt-kpi .g{color:#067647}.pt-kpi .r{color:#c4320a}
+.pt-cols{display:grid;gap:14px;align-items:start}
+.pt-stack{display:grid;gap:14px;min-width:0}
+.pt-card{background:#fff;border:1px solid #e8eaf5;border-radius:16px;padding:16px 18px;box-shadow:0 1px 2px #14162b0a}
+.pt-h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+.pt-h h2{margin:0;font-size:16px}.pt-h a{font-size:13px;font-weight:700;color:#5b4bd6}
+.pt-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #eef0f8;color:inherit}
+.pt-row:first-of-type{border-top:0}
+.pt-row>span{flex:1;min-width:0}.pt-row small{display:block;color:#7a7f9c;font-size:12.5px;font-weight:400}
+.pt-row .time{min-width:52px;font-size:16px}
+.pt-chip{font-style:normal;border-radius:99px;padding:3px 10px;font-size:12px;font-weight:700;background:#eef0ff;color:#4b3fc7;white-space:nowrap}
+.pt-chip.g{background:#e3f6ec;color:#067647}.pt-chip.r{background:#fde8e6;color:#c4320a}.pt-chip.y{background:#fff3cd;color:#8a5a00}
+.pt-prog{display:flex;justify-content:space-between;margin:4px 0}.pt-bar{height:8px;border-radius:9px;background:#eceefa;overflow:hidden}
+.pt-bar i{display:block;height:100%;background:#6c5ce7;border-radius:9px}
+@media(min-width:760px){.pt-kpis{grid-template-columns:repeat(4,1fr)}}
+@media(min-width:900px){.pt-cols{grid-template-columns:1.5fr 1fr}}
+@media(min-width:900px){
+  body.tutor-app,body.tutor-app.parent-app{padding-left:0}
+  body.tutor-app main{margin:0 auto}
+  .pt-card a,.pt-h a,.pt-row,.pt-me,.pt-bell{text-decoration:none}
+  .pt-bell{filter:none;font-size:17px}
+  .pt-bell,.pt-me{color:#14162b}
+}
+.pt-card .btn.sm{padding:7px 14px;font-size:13px;margin:0;width:auto}
+.pt-row .btn{white-space:nowrap}

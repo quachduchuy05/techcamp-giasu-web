@@ -6,6 +6,7 @@
   <meta name="robots" th:content="${indexable} ? 'index,follow' : 'noindex'">
   <title th:replace="${title}">CoreLink</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
+  <link rel="stylesheet" th:if="${me != null and me.role.name() != 'ADMIN'}" th:href="@{/css/portal.css}">
   <link rel="stylesheet" th:if="${me != null and me.role.name() == 'ADMIN'}" th:href="@{/css/admin.css}">
   <link rel="manifest" th:href="@{/manifest.webmanifest}">
   <link rel="icon" type="image/png" th:href="@{/css/favicon.png}">
@@ -28,6 +29,30 @@
 <a class="login" th:href="@{/login}">Đăng nhập</a>
 </div>
 </header>
+<nav class="pt-nav noprint" th:if="${tutor or parent}">
+  <div class="pt-in">
+    <a class="pt-brand" th:href="@{${tutor} ? '/gs' : '/ph'}"><img th:src="@{/css/logo.png}" alt="" width="40" height="40"><span><b>CoreLink</b><small th:text="${tutor} ? 'Gia sư' : 'Tutor'"></small></span></a>
+    <div class="pt-links" th:if="${tutor}">
+      <a th:href="@{/gs}" th:classappend="${path == '/gs'} ? 'on'">Tổng quan</a>
+      <a th:href="@{/gs/tim-lop}" th:classappend="${path == '/gs/tim-lop' or #strings.startsWith(path, '/gs/lop')} ? 'on'">Tìm lớp</a>
+      <a th:href="@{/gs/lich-day}" th:classappend="${#strings.startsWith(path, '/gs/lich-day') or #strings.startsWith(path, '/buoi-hoc')} ? 'on'">Lịch dạy</a>
+      <a th:href="@{/gs/ho-so}" th:classappend="${#strings.startsWith(path, '/gs/ho-so')} ? 'on'">Hồ sơ</a>
+      <a th:href="@{/tin-nhan}" th:classappend="${#strings.startsWith(path, '/tin-nhan')} ? 'on'">Trò chuyện<em th:if="${newMessages > 0}" th:text="${newMessages}"></em></a>
+      <a th:href="@{/ho-tro}" th:classappend="${path == '/ho-tro' or #strings.startsWith(path, '/tro-giup') or #strings.startsWith(path, '/phap-ly')} ? 'on'">Hỗ trợ</a>
+      <a th:href="@{/gs/thu-nhap}" th:classappend="${path == '/gs/thu-nhap'} ? 'on'">Tài chính</a>
+    </div>
+    <div class="pt-links" th:if="${parent}">
+      <a th:href="@{/ph/quet}" th:classappend="${path == '/ph' or path == '/ph/quet' or #strings.startsWith(path, '/gia-su') or path == '/ph/goi-y'} ? 'on'">Tìm gia sư</a>
+      <a th:href="@{/ph/yeu-cau}" th:classappend="${#strings.startsWith(path, '/ph/yeu-cau')} ? 'on'">Yêu cầu</a>
+      <a th:href="@{/buoi-hoc}" th:classappend="${#strings.startsWith(path, '/buoi-hoc')} ? 'on'">Buổi học</a>
+      <a th:href="@{/tin-nhan}" th:classappend="${#strings.startsWith(path, '/tin-nhan')} ? 'on'">Trò chuyện<em th:if="${newMessages > 0}" th:text="${newMessages}"></em></a>
+      <a th:href="@{/ho-tro}" th:classappend="${path == '/ho-tro' or #strings.startsWith(path, '/tro-giup') or #strings.startsWith(path, '/phap-ly')} ? 'on'">Hỗ trợ</a>
+    </div>
+    <span class="pt-pill" th:if="${tutor}" th:classappend="${t != null and t.available} ? 'live'" th:text="${t != null and t.available} ? '● Sẵn sàng nhận lớp' : '● Đang tạm nghỉ'"></span>
+    <a class="pt-bell" th:href="@{/thong-bao}" aria-label="Thông báo">🔔<i th:if="${newNotes > 0}"></i></a>
+    <a class="pt-me" th:href="@{${tutor} ? '/gs/ho-so' : '/ph/ho-so'}"><i th:text="${#strings.toUpperCase(#strings.substring(me.fullName, 0, 1))}"></i><b th:text="${me.fullName}"></b></a>
+  </div>
+</nav>
 <header class="app-bar noprint" th:if="${parent}">
   <div class="bar">
     <a class="back" th:if="${path != '/ph' and path != '/gia-su'}" th:href="@{/ph}" aria-label="Quay lại">←</a>
