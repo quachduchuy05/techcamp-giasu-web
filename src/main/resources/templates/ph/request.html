@@ -25,6 +25,7 @@
   <p class="meta pre" th:if="${r.note != null and r.note != ''}" th:text="${r.note}"></p>
   <p class="meta" th:if="${r.cancelReason}" th:text="'Lý do hủy: ' + ${r.cancelReason}"></p>
 </div>
+<div class="prog" th:if="${r.status.name() == 'OPEN'}"><i th:style="'width:' + ${#lists.size(invites) == 0 ? 15 : 45} + '%'"></i></div>
 <div class="head"><h2>Gia sư được mời / đề nghị dạy</h2></div>
 <p class="muted" th:if="${#lists.isEmpty(invites)}">Chưa có ai.</p>
 <div class="cards"><div class="card" th:each="i : ${invites}">
@@ -47,8 +48,10 @@
     <form th:action="@{/ph/yeu-cau/{id}/moi(id=${r.id})}" method="post" style="margin:-4px 0 14px"><input type="hidden" name="tutorId" th:value="${t.id}"><button class="wide outline" style="margin:0">Mời dạy</button></form>
   </div></div>
 </th:block>
-<details class="card" th:if="${r.status.name() == 'OPEN'}"><summary>Hủy yêu cầu</summary>
-  <form th:action="@{/ph/yeu-cau/{id}/huy(id=${r.id})}" method="post" data-confirm="Hủy yêu cầu này?">
-    <select name="group" required><option value="">Chọn lý do hủy</option><option th:each="g : ${cancelGroups}" th:value="${g}" th:text="${g}"></option></select>
-    <input name="reason" placeholder="Ghi thêm (bắt buộc nếu chọn Khác)" maxlength="200"><button class="wide ghost">Xác nhận hủy</button></form></details>
+<p th:if="${r.status.name() == 'OPEN'}"><a class="btn danger" href="#huy" style="width:auto">Hủy yêu cầu</a></p>
+<div class="modal" id="huy" th:if="${r.status.name() == 'OPEN'}"><form class="box" th:action="@{/ph/yeu-cau/{id}/huy(id=${r.id})}" method="post">
+  <h2>Hủy yêu cầu này?</h2><p class="muted">Cho chúng tôi biết lý do để cải thiện dịch vụ.</p>
+  <label class="opt2" th:each="g : ${cancelGroups}"><input type="radio" name="group" th:value="${g}" required><span><b th:text="${g}"></b></span></label>
+  <input name="reason" placeholder="Ghi thêm (bắt buộc nếu chọn Khác)" maxlength="200">
+  <div class="actions"><a class="btn ghost" href="#">Giữ yêu cầu</a><button class="btn danger">Xác nhận hủy</button></div></form></div>
 </main></body></html>

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Đánh giá - CoreLink Tutor</title></head>
+<body><main>
+<h1>Đánh giá của phụ huynh</h1><p class="sub">Bạn trả lời công khai 1 lần dưới mỗi đánh giá</p>
+<div class="pt-cols">
+  <div class="pt-stack">
+    <section class="pt-card" th:if="${!#lists.isEmpty(trials)}"><div class="pt-h"><h2>Kết quả học thử gần đây</h2></div>
+      <div class="pt-row" th:each="l : ${trials}"><span><b th:text="${l.studentName} + ' · ' + ${#temporals.format(l.startAt, 'dd/MM')}"></b><small th:text="${l.trialComment}"></small></span>
+        <em class="pt-chip" th:classappend="${l.trialDecision == 'OFFICIAL'} ? 'g' : 'y'" th:text="${l.trialDecision == 'OFFICIAL'} ? 'Học chính thức' : (${l.trialDecision == 'CHANGE'} ? 'Đổi gia sư' : 'Dừng')"></em></div></section>
+    <p class="muted" th:if="${#lists.isEmpty(reviews)}">Chưa có đánh giá.</p>
+    <section class="pt-card" th:each="r : ${reviews}">
+      <div class="pt-h"><b th:text="'PH ' + ${r.parent.fullName}"></b><span class="stars" th:text="${'★'.repeat(r.stars)}"></span></div>
+      <p class="pre" th:text="${r.comment}"></p>
+      <p class="reply" th:if="${r.tutorReply}"><b>Bạn đã trả lời:</b> <span th:text="${r.tutorReply}"></span></p>
+      <p th:if="${r.reportReason}"><span class="pt-chip r">Đã gửi khiếu nại đánh giá</span></p>
+      <form th:if="${r.tutorReply == null}" th:action="@{/gs/danh-gia/{id}/tra-loi(id=${r.id})}" method="post" class="row">
+        <input name="reply" placeholder="Trả lời công khai" required maxlength="500"><button class="btn sm">Trả lời công khai</button></form>
+      <form th:if="${r.reportReason == null}" th:action="@{/gs/danh-gia/{id}/bao-cao(id=${r.id})}" method="post" class="row">
+        <input name="reason" placeholder="Lý do khiếu nại đánh giá" required maxlength="200"><button class="btn sm danger">⚑ Khiếu nại đánh giá</button></form>
+    </section>
+  </div>
+  <div class="pt-stack"><section class="pt-card"><div class="pt-h"><h2>Điểm đánh giá TB</h2><b class="big" th:text="${#numbers.formatDecimal(avg, 1, 1)}"></b></div>
+    <div class="pt-bar"><i th:style="'width:' + ${avg * 20} + '%'"></i></div><p class="muted" th:text="${#lists.size(reviews)} + ' đánh giá'"></p></section>
+    <p class="pt-note">🛡 Khiếu nại cần kèm bằng chứng. Đánh giá vẫn hiển thị đến khi Admin kết luận.</p></div>
+</div>
+</main></body></html>

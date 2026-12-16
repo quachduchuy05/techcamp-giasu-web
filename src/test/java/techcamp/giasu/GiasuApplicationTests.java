@@ -265,6 +265,14 @@ class GiasuApplicationTests {
 		assertEquals(true, html("/gs/lich-ranh", tutor).contains("2 khung"));
 		assertEquals("T2 08:00 · T3 10:00", tutors.findById(t.getId()).orElseThrow().getSchedule());
 		for (String sub : new String[]{"xac-minh", "nop", "trang-thai", "lich-gap", "bo-sung", "ket-qua"}) page("/gs/ho-so/" + sub, tutor);
+		page("/gs/ho-so/thay-doi", tutor);
+		ok(post("/gs/ho-so/thay-doi/huy"), tutor);
+		page("/gs/danh-gia", tutor);
+		for (String k : new String[]{"all", "match", "time", "report", "center"}) page("/thong-bao?k=" + k, parent);
+		page("/ho-tro", parent);
+		page("/ph/goi-y?subject=Toán", parent);
+		page("/ph/ho-so", parent);
+		page("/gia-su/" + t.getId(), parent);
 		// Học thử: phụ huynh đánh giá và chọn bước tiếp theo
 		var trial = new techcamp.giasu.model.Lesson();
 		trial.setTutor(t); trial.setParent(accounts.findByUsername("0900000001").orElseThrow()); trial.setStudentName("Bé Thử");
@@ -502,6 +510,10 @@ class GiasuApplicationTests {
 		ok(post("/admin/cau-hinh").param("REVIEW_SLA_DAYS", "3"), admin);
 		// thông báo có loại và tiêu đề, lưu lịch sử
 		ok(post("/admin/thong-bao").param("group", "TUTOR").param("kind", "Bảo trì hệ thống").param("title", "Bảo trì 23h").param("body", "Hệ thống tạm dừng 30 phút"), admin);
+		ok(post("/admin/thong-bao").param("group", "PARENT").param("title", "Hẹn giờ").param("body", "Gửi sau").param("when", "later").param("at", java.time.LocalDateTime.now().plusDays(1).format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm"))), admin);
+		page("/admin/thong-bao", admin);
+		page("/admin/tranh-chap", admin);
+		page("/admin", admin);
 		assertEquals(true, html("/admin/thong-bao", admin).contains("Bảo trì 23h"));
 		assertEquals(true, html("/admin/nhat-ky?cat=REVIEW", admin).contains("FR-AD-08"));
 		// kết luận Không đạt bắt buộc chọn lý do

@@ -109,6 +109,7 @@ public interface Repos {
     }
     interface Broadcasts extends JpaRepository<BroadcastLog, Long> {
         List<BroadcastLog> findTop20ByOrderByCreatedAtDesc();
+        List<BroadcastLog> findBySentFalseAndScheduledAtBefore(java.time.LocalDateTime t);
     }
     interface Settings extends JpaRepository<Setting, Long> {
         Optional<Setting> findByCode(String code);

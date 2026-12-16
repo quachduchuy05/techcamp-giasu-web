@@ -2,6 +2,13 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title>Bảng điều khiển - CoreLink Admin</title></head>
 <body><main>
+<div class="banner" style="background:#eef0ff;color:#3b3f8f;margin-bottom:12px"><span><b>Bạn muốn làm gì hôm nay?</b> Chọn một thẻ bên dưới, mỗi thẻ dẫn bạn từng bước.</span></div>
+<div class="kpis quick">
+  <a class="kpi" th:href="@{/admin/duyet}"><small>Duyệt hồ sơ gia sư</small><b>›</b><span class="flat">Xem hàng chờ và hồ sơ sắp quá hạn</span></a>
+  <a class="kpi" th:href="@{/admin/yeu-cau}"><small>Ghép lớp cho phụ huynh</small><b>›</b><span class="flat">Yêu cầu chờ lâu, gia sư gần nhất</span></a>
+  <a class="kpi" th:href="@{/admin/phieu}"><small>Trả lời khiếu nại</small><b>›</b><span class="flat">Phiếu mới cần người phụ trách</span></a>
+  <a class="kpi" th:href="@{/admin/nguoi-dung}"><small>Tra cứu một người</small><b>›</b><span class="flat">Theo tên hoặc số điện thoại</span></a>
+</div>
 <div class="kpis">
   <div class="kpi"><small>Người dùng mới hôm nay</small><b th:text="${newToday}"></b>
     <span th:if="${newDelta != null}" th:classappend="${newDelta >= 0} ? 'up' : 'down'" th:text="(${newDelta >= 0} ? '▲ ' : '▼ ') + ${newDelta >= 0 ? newDelta : -newDelta} + '% so với hôm qua'"></span>

@@ -414,8 +414,21 @@ public class SharedController {
     // ----- Thông báo, tài khoản, tệp riêng tư -----
 
     @GetMapping("/thong-bao")
-    String notices(Principal principal, Model model) {
-        var list = notifications.findTop50ByAccountOrderByCreatedAtDesc(core.me(principal));
+    String notices(Principal principal, @RequestParam(defaultValue = "all") String k, Model model) {
+        var list = new java.util.ArrayList<>(notifications.findTop50ByAccountOrderByCreatedAtDesc(core.me(principal)));
+        model.addAttribute("k", k);
+        model.addAttribute("total", list.size());
+        java.util.function.Predicate<String> keep = b -> {
+            String s = b.toLowerCase();
+            return switch (k) {
+                case "match" -> s.contains("yêu cầu") || s.contains("lời mời") || s.contains("nhận lớp") || s.contains("gia sư");
+                case "time" -> s.contains("lịch") || s.contains("đổi");
+                case "report" -> s.contains("báo cáo");
+                case "center" -> s.contains("bảo trì") || s.contains("hệ thống") || s.contains("thông báo") || s.contains("trung tâm") || s.contains("phiếu");
+                default -> true;
+            };
+        };
+        list.removeIf(n -> !keep.test(n.getBody()));
         model.addAttribute("fresh", list.stream().filter(n -> !n.isSeen()).map(Notification::getId).toList());
         model.addAttribute("notes", list);
         list.forEach(n -> n.setSeen(true));

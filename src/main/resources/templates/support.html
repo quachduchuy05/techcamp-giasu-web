@@ -2,22 +2,33 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title>Hỗ trợ - CoreLink</title></head>
 <body><main>
-<form class="card" th:action="@{/ho-tro}" method="post">
-  <h1>Gửi yêu cầu hỗ trợ / báo cáo</h1>
-  <p th:if="${about}">Về tài khoản: <b th:text="${about.fullName}"></b><input type="hidden" name="targetId" th:value="${about.id}"></p>
-  <p th:if="${lessonId}">Về buổi học #<span th:text="${lessonId}"></span><input type="hidden" name="lessonId" th:value="${lessonId}"></p>
-  <label th:if="${lessonId != null and me.role.name() == 'PARENT'}" style="display:flex;gap:10px"><input type="checkbox" name="changeTutor" value="true"> Tôi muốn đổi gia sư</label>
-  <label>Loại</label><select name="type"><option th:each="x : ${types}" th:value="${x}" th:text="${x.label}"
-      th:selected="${(lessonId != null and x.name() == 'DISPUTE') or (lessonId == null and about != null and x.name() == 'VIOLATION')}"></option></select>
-  <label>Tiêu đề</label><input name="subject" required maxlength="200">
-  <label>Nội dung</label><textarea name="content" required maxlength="2000"></textarea>
-  <button>Gửi</button>
-</form>
-<th:block th:replace="~{sos :: button(null)}"></th:block>
-<div class="card"><h2>Yêu cầu của tôi</h2>
-  <p class="muted" th:if="${#lists.isEmpty(tickets)}">Chưa có.</p>
-  <div th:each="x : ${tickets}" style="border-bottom:1px solid var(--line);padding:6px 0">
-    <b th:text="${x.subject}"></b> <span class="code" th:text="'Mã #HT-' + ${x.id}"></span> <span class="tag" th:text="${x.type.label}"></span> <span class="tag" th:text="${x.status.label}"></span>
-    <p class="pre" th:if="${x.reply}" th:text="'Phản hồi: ' + ${x.reply}"></p></div>
+<h1>Cần giúp đỡ?</h1><p class="sub">Chúng tôi phản hồi trong giờ làm việc</p>
+<div class="pt-cols">
+  <div class="pt-stack">
+    <section class="pt-card"><div class="pt-h"><h2>Câu hỏi thường gặp</h2></div>
+      <details class="faq"><summary>Làm sao để hủy buổi học?</summary><p>Vào <a th:href="@{/buoi-hoc}">Buổi học</a>, mở buổi cần hủy và bấm "Hủy buổi học", ghi lý do.</p></details>
+      <details class="faq"><summary>Gia sư có được xác minh không?</summary><p>Gia sư có nhãn "Đã xác minh &amp; Ký HĐ" đã được đối chiếu CCCD và bằng cấp tại văn phòng CoreLink.</p></details>
+      <details class="faq"><summary>Tôi muốn đổi gia sư thì làm thế nào?</summary><p>Mở buổi học, chọn "Khiếu nại" và tích "Tôi muốn đổi gia sư"; CSKH sẽ mở yêu cầu mới cho bạn.</p></details>
+      <details class="faq"><summary>Dữ liệu của con được bảo vệ ra sao?</summary><p>Chỉ dùng để ghép lớp và quản lý buổi học theo <a th:href="@{/phap-ly/bao-mat}">Chính sách bảo mật</a>.</p></details></section>
+    <section class="pt-card"><div class="pt-h"><h2>Yêu cầu của tôi</h2></div>
+      <p class="muted" th:if="${#lists.isEmpty(tickets)}">Chưa có.</p>
+      <div class="pt-row" th:each="x : ${tickets}"><span><b th:text="${x.subject}"></b><small th:text="'Mã #HT-' + ${x.id} + ' · ' + ${x.type.label}"></small>
+        <small class="pre" th:if="${x.reply}" th:text="'Phản hồi: ' + ${x.reply}"></small></span>
+        <em class="pt-chip" th:classappend="${x.status.name() == 'DONE'} ? 'g' : 'y'" th:text="${x.status.label}"></em></div></section>
+  </div>
+  <div class="pt-stack">
+    <form class="pt-card" th:action="@{/ho-tro}" method="post">
+      <div class="pt-h"><h2>Gửi yêu cầu hỗ trợ</h2></div>
+      <p th:if="${about}">Về tài khoản: <b th:text="${about.fullName}"></b><input type="hidden" name="targetId" th:value="${about.id}"></p>
+      <p th:if="${lessonId}">Về buổi học #<span th:text="${lessonId}"></span><input type="hidden" name="lessonId" th:value="${lessonId}"></p>
+      <label th:if="${lessonId != null and me.role.name() == 'PARENT'}" class="opt2"><input type="checkbox" name="changeTutor" value="true"><span>Tôi muốn đổi gia sư</span></label>
+      <label>Vấn đề</label><select name="type"><option th:each="x : ${types}" th:value="${x}" th:text="${x.label}"
+        th:selected="${(lessonId != null and x.name() == 'DISPUTE') or (lessonId == null and about != null and x.name() == 'VIOLATION')}"></option></select>
+      <label>Tiêu đề</label><input name="subject" required maxlength="200">
+      <label>Mô tả</label><textarea name="content" required maxlength="2000" rows="4"></textarea>
+      <button class="btn">Gửi phiếu hỗ trợ</button></form>
+    <section class="pt-card"><div class="pt-h"><h2>Liên hệ CSKH</h2></div><p class="muted">Hotline giờ làm việc 8:00–21:00 · <a th:href="@{/tro-giup}">Trung tâm trợ giúp</a></p></section>
+    <th:block th:replace="~{sos :: button(null)}"></th:block>
+  </div>
 </div>
 </main></body></html>

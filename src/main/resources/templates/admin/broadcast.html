@@ -9,15 +9,23 @@
   <label>Loại</label><select name="kind"><option th:each="k : ${kinds}" th:value="${k}" th:text="${k}"></option></select>
   <label>Tiêu đề</label><input name="title" maxlength="120" placeholder="VD: Bảo trì lúc 23:00 ngày 20/12">
   <label>Nội dung</label><textarea name="body" required maxlength="1000" rows="5"></textarea>
+  <label>Gửi lúc nào?</label>
+  <div class="seg" style="grid-template-columns:1fr 1fr"><label><input type="radio" name="when" value="now" checked><span>Gửi ngay</span></label><label><input type="radio" name="when" value="later"><span>Hẹn giờ</span></label></div>
+  <input type="datetime-local" name="at" id="bc-at" hidden>
   <button class="wide" style="margin-top:12px">➤ Gửi thông báo</button>
 </form>
+<section class="card"><h2>Xem trước</h2><div class="pill v" id="bc-prev-t" style="white-space:normal">Tiêu đề thông báo</div><p class="muted" id="bc-prev-b">Nội dung sẽ hiện ở đây.</p>
+  <p class="muted" th:text="'Phụ huynh: ' + ${nParent} + ' người · Gia sư: ' + ${nTutor} + ' người. Không thể thu hồi sau khi gửi.'"></p></section>
 <section class="card">
   <h2>Đã gửi gần đây</h2>
   <p class="muted" th:if="${#lists.isEmpty(history)}">Chưa gửi thông báo nào.</p>
   <div class="row-item" th:each="h : ${history}">
     <div class="grow"><b th:text="${h.title}"></b>
       <small th:text="${#temporals.format(h.createdAt, 'dd/MM')} + ' · ' + (${h.audience == 'PARENT'} ? 'Phụ huynh' : (${h.audience == 'TUTOR'} ? 'Gia sư' : 'Tất cả')) + ' · ' + ${h.recipients} + ' người · ' + ${h.kind}"></small></div>
-    <span class="pill g">Đã gửi</span></div>
+    <span class="pill g" th:if="${h.sentOut}">Đã gửi</span><span class="pill y" th:unless="${h.sentOut}" th:text="'Hẹn ' + ${#temporals.format(h.scheduledAt, 'dd/MM HH:mm')}"></span></div>
 </section>
 </div>
+<script>(()=>{const f=document.querySelector('form[action$="thong-bao"]');if(!f)return;const t=f.querySelector('[name=title]'),b=f.querySelector('[name=body]'),at=document.getElementById('bc-at');
+const pt=document.getElementById('bc-prev-t'),pb=document.getElementById('bc-prev-b');const up=()=>{pt.textContent=t.value||'Tiêu đề thông báo';pb.textContent=b.value||'Nội dung sẽ hiện ở đây.'};t.oninput=up;b.oninput=up;
+f.querySelectorAll('[name=when]').forEach(r=>r.onchange=()=>{at.hidden=f.querySelector('[name=when]:checked').value!=='later';at.required=!at.hidden})})();</script>
 </main></body></html>
