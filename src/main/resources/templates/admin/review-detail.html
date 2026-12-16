@@ -1,80 +1,124 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
-<head><title>Thẩm định hồ sơ - CoreLink Admin</title></head>
-<body><main>
-<div class="card tint">
-  <div class="who">
-    <img th:if="${x.avatar}" class="avatar" th:src="@{/anh/{f}(f=${x.avatar})}" alt="">
-    <div th:unless="${x.avatar}" class="avatar">🎓</div>
-    <h3><span th:text="${x.account.fullName}"></span><br><small class="meta" th:text="'SĐT: ' + ${phone} + (${x.area != null and x.area != ''} ? ' · ' + ${x.area} : '')"></small></h3>
-    <span class="tag" th:classappend="${state == 'wait'} ? 'warn' : (${state == 'ok'} ? 'ok-tag' : 'danger')"
-          th:text="${state == 'wait'} ? 'Chờ phê duyệt' : (${state == 'ok'} ? 'Đã xác minh' : (${state == 'more'} ? 'Cần bổ sung' : ${x.profileStatus.label}))"></span>
+<head><title>Duyệt hồ sơ - CoreLink Admin</title></head>
+<body><main class="rd">
+<div class="rd-cols">
+<div class="rd-main">
+  <div class="card rd-head">
+    <div class="who">
+      <img th:if="${x.avatar}" class="avatar" th:src="@{/anh/{f}(f=${x.avatar})}" alt="">
+      <span th:unless="${x.avatar}" class="avatar av1" th:text="${@fmt.initials(x.account.fullName)}"></span>
+      <div><h3 th:text="${x.account.fullName}"></h3>
+        <p class="meta" th:text="${(x.subjects ?: 'Chưa khai môn') + (x.grades != null ? ' · ' + x.grades : '')}"></p>
+        <p class="meta" th:text="${code} + ' · Nộp ' + ${#temporals.format(x.submittedAt ?: x.account.createdAt, 'dd/MM')} + ' · SĐT ' + ${phone} + (${x.area != null and x.area != ''} ? ' · ' + ${x.area} : '')"></p></div>
+      <span class="pill" th:if="${stage != null}" th:classappend="${stage.name() == 'SUPPLEMENT'} ? 'y' : (${stage.name() == 'INVITED'} ? 'v' : (${stage.name() == 'PASSED'} ? 'g' : (${stage.name() == 'FAILED'} ? 'r' : 'b')))" th:text="${stage.label}"></span>
+    </div>
+    <ol class="steps" th:if="${stage != null}">
+      <li th:classappend="'done'"><i>✓</i>Đã nộp</li>
+      <li th:classappend="${stage.ordinal() >= 1 or stage.name() == 'PASSED'} ? 'done' : ''"><i th:text="${stage.name() == 'SUBMITTED'} ? '2' : '✓'">2</i>Đang xét</li>
+      <li th:classappend="${stage.name() == 'INVITED' or stage.name() == 'PASSED' or meeting != null} ? 'done' : ''"><i th:text="${stage.name() == 'INVITED' or stage.name() == 'PASSED' or meeting != null} ? '✓' : '3'">3</i>Mời gặp</li>
+      <li th:classappend="${stage.name() == 'PASSED' or stage.name() == 'FAILED'} ? 'done' : ''"><i th:text="${stage.name() == 'PASSED' or stage.name() == 'FAILED'} ? '✓' : '4'">4</i>Kết luận</li>
+    </ol>
+    <p class="meta"><a th:href="@{/gia-su/{id}(id=${x.id})}">Xem hồ sơ giảng dạy đầy đủ →</a></p>
   </div>
-  <div class="checks-row">
-    <span class="tag" th:if="${x.subjects}" th:text="${x.subjects} + (${x.grades != null} ? ' (' + ${x.grades} + ')' : '')"></span>
-    <span class="tag" th:if="${x.school != null and x.school != ''}" th:text="${x.school}"></span>
+
+  <div class="alert err" th:if="${x.supplement != null and stage != null and stage.name() == 'SUPPLEMENT'}">
+    <b>Đã yêu cầu bổ sung:</b>
+    <span th:each="l : ${#strings.listSplit(x.supplement, '&#10;')}" th:text="'• ' + ${l}" style="display:block"></span>
   </div>
-  <p class="meta"><a th:href="@{/gia-su/{id}(id=${x.id})}">Xem hồ sơ giảng dạy đầy đủ →</a></p>
+
+  <div class="card">
+    <h2>1. Xác minh CCCD</h2>
+    <div class="tiles">
+      <a class="tile" th:if="${x.idFront}" th:href="@{/tep/{f}(f=${x.idFront})}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/></svg>Mặt trước</a>
+      <span class="tile off" th:unless="${x.idFront}"><svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/></svg>Chưa gửi</span>
+      <a class="tile" th:if="${x.idBack}" th:href="@{/tep/{f}(f=${x.idBack})}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/></svg>Mặt sau</a>
+      <span class="tile off" th:unless="${x.idBack}"><svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/></svg>Chưa gửi</span>
+      <a class="tile" th:if="${x.portrait}" th:href="@{/tep/{f}(f=${x.portrait})}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M5 21c0-4 3-6 7-6s7 2 7 6"/></svg>Chân dung</a>
+      <span class="tile off" th:unless="${x.portrait}"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/></svg>Chưa gửi</span>
+    </div>
+    <p class="meta">Số CCCD ****** · Đối chiếu ảnh CCCD với ảnh chân dung. Trạng thái: <b th:text="${x.identityStatus.label}"></b></p>
+    <form class="idcheck" th:if="${x.idFront != null and stage != null and stage.open}" th:action="@{/admin/duyet/gia-su/{id}/cccd(id=${x.id})}" method="post">
+      <button name="match" value="true" class="ok" th:classappend="${x.idMatch == true} ? 'sel'">✓ Khớp</button>
+      <button name="match" value="false" class="no" th:classappend="${x.idMatch == false} ? 'sel'">✕ Không khớp</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>2. Bằng cấp, chứng chỉ, thành tích</h2>
+    <p class="muted" th:if="${#lists.isEmpty(certs)}">Gia sư chưa tải bằng cấp nào.</p>
+    <div class="row-item" th:each="c : ${certs}">
+      <span class="dot" th:classappend="${c.status.name() == 'APPROVED'} ? 'g' : (${c.status.name() == 'PENDING'} ? 'y' : 'r')" th:text="${c.status.name() == 'APPROVED'} ? '✓' : (${c.status.name() == 'PENDING'} ? '◷' : '✕')"></span>
+      <div class="grow"><b th:text="${c.title}"></b><small th:text="${c.status.label} + (${c.note != null} ? ' · ' + ${c.note} : '')"></small></div>
+      <a class="btn ghost sm" th:href="@{/tep/{f}(f=${c.file})}" target="_blank" rel="noopener">Xem</a>
+      <form th:if="${c.status.name() == 'PENDING' and stage != null and stage.open}" th:action="@{/admin/duyet/bang-cap/{id}(id=${c.id})}" method="post" class="mini">
+        <input name="reason" placeholder="Lý do (khi từ chối)">
+        <button name="approve" value="true" class="sm">Hợp lệ</button><button name="approve" value="false" class="danger sm">Từ chối</button></form>
+    </div>
+    <div class="row-item" th:if="${x.achievements != null and !#strings.isEmpty(x.achievements)}">
+      <span class="dot g">✓</span><div class="grow"><b>Thành tích</b><small th:text="${x.achievements}"></small></div></div>
+    <div class="row-item">
+      <span class="dot" th:classappend="${x.committedAt != null} ? 'g' : 'y'" th:text="${x.committedAt != null} ? '✓' : '◷'"></span>
+      <div class="grow"><b>Cam kết Thông tư 29/2024 &amp; 19/2026</b><small th:text="${x.committedAt != null} ? 'Đã ký ngày ' + ${#temporals.format(x.committedAt, 'dd/MM/yyyy')} : 'Chưa xác nhận'"></small></div></div>
+    <div class="row-item" th:each="k : ${results}">
+      <span class="dot g">✓</span><div class="grow"><b th:text="'Bài kiểm tra đầu vào · ' + ${k.subject}"></b><small th:text="${k.correct} + '/' + ${k.total} + ' · ' + ${#temporals.format(k.createdAt, 'dd/MM/yyyy')}"></small></div></div>
+    <div class="row-item">
+      <span class="dot" th:classappend="${x.contractSignedAt != null} ? 'g' : 'y'" th:text="${x.contractSignedAt != null} ? '✓' : '◷'"></span>
+      <div class="grow"><b>Hợp đồng ký tại văn phòng</b><small th:text="${x.contractSignedAt != null} ? 'Đã ký ' + ${#temporals.format(x.contractSignedAt, 'dd/MM/yyyy')} : 'Chưa ký'"></small>
+        <details><summary>Ghi nhận ngày ký</summary>
+          <form class="row" th:action="@{/admin/duyet/gia-su/{id}/hop-dong(id=${x.id})}" method="post">
+            <input type="date" name="date" th:value="${x.contractSignedAt}" th:max="${#temporals.format(#temporals.createToday(), 'yyyy-MM-dd')}" aria-label="Ngày ký hợp đồng"><button>Lưu</button></form></details></div></div>
+    <div class="row-item">
+      <span class="dot" th:classappend="${x.interviewScore != null or (meeting != null and meeting.status.name() == 'ATTENDED')} ? 'g' : 'y'" th:text="${x.interviewScore != null or (meeting != null and meeting.status.name() == 'ATTENDED')} ? '✓' : '◷'"></span>
+      <div class="grow"><b>Phỏng vấn chuyên môn</b>
+        <small th:text="${x.interviewScore != null} ? 'Điểm ' + ${#numbers.formatDecimal(x.interviewScore, 1, 1)} + '/10' : (${meeting != null and meeting.status.name() == 'ATTENDED'} ? 'Đã gặp tại văn phòng' : 'Chưa chấm')"></small>
+        <details><summary>Nhập điểm (tùy chọn)</summary>
+          <form class="row" th:action="@{/admin/duyet/gia-su/{id}/phong-van(id=${x.id})}" method="post">
+            <input type="number" name="score" min="0" max="10" step="0.1" th:value="${x.interviewScore}" required aria-label="Điểm phỏng vấn"><button>Lưu</button></form></details></div></div>
+  </div>
 </div>
-<div class="card">
-  <h2>Hồ sơ pháp lý &amp; chuyên môn</h2>
-  <div class="line">
-    <div>CCCD (2 mặt) và ảnh chân dung
-      <details th:if="${x.idFront}"><summary>🖼 Xem ảnh</summary>
-        <img class="photo" th:src="@{/tep/{f}(f=${x.idFront})}" alt="Mặt trước CCCD">
-        <img class="photo" th:src="@{/tep/{f}(f=${x.idBack})}" alt="Mặt sau CCCD">
-        <img class="photo" th:src="@{/tep/{f}(f=${x.portrait})}" alt="Ảnh chân dung"></details></div>
-    <div><span class="tag" th:classappend="${x.identityStatus.name() == 'APPROVED'} ? 'ok-tag' : (${x.identityStatus.name() == 'PENDING'} ? 'warn')" th:text="${x.identityStatus.name() == 'APPROVED'} ? '✓ Hợp lệ' : ${x.identityStatus.label}"></span></div>
+
+<aside class="rd-side">
+  <div class="card">
+    <h2>Tiến trình</h2>
+    <ul class="prog">
+      <li class="done"><i>✓</i><span><b>Đã nộp</b><small th:text="${#temporals.format(x.submittedAt ?: x.account.createdAt, 'dd/MM')}"></small></span></li>
+      <li th:classappend="${stage != null and (stage.name() != 'SUBMITTED')} ? 'done'"><i th:text="${stage != null and stage.name() != 'SUBMITTED'} ? '✓' : ''"></i><span><b>Đang xét duyệt</b><small th:text="${x.reviewer != null} ? ${x.reviewer.fullName} : 'Chưa gán người duyệt'"></small></span></li>
+      <li th:classappend="${meeting != null} ? 'done'"><i th:text="${meeting != null} ? '✓' : ''"></i><span><b>Mời gặp tại văn phòng</b>
+        <small th:if="${meeting != null}" th:text="${#temporals.format(meeting.startAt, 'HH:mm dd/MM')} + ' · ' + ${meeting.status.label}"></small>
+        <small th:unless="${meeting != null}"><a th:href="@{/admin/lich-moi-gap}">Chưa đặt lịch · Mở lịch →</a></small></span></li>
+      <li th:classappend="${stage != null and !stage.open} ? 'done'"><i th:text="${stage != null and !stage.open} ? '✓' : ''"></i><span><b>Kết luận</b><small th:text="${stage != null and !stage.open} ? ${stage.label} : 'Chưa chốt'"></small></span></li>
+    </ul>
+    <form class="rv-form" th:if="${stage != null and stage.open}" th:action="@{/admin/duyet/gia-su/{id}/nguoi-duyet(id=${x.id})}" method="post">
+      <label>Người duyệt</label>
+      <select name="reviewerId" data-autosubmit><option value="0" th:selected="${x.reviewer == null}">Chưa gán</option>
+        <option th:each="r : ${reviewers}" th:value="${r.id}" th:text="${r.fullName}" th:selected="${x.reviewer != null and x.reviewer.id == r.id}"></option></select></form>
   </div>
-  <p class="muted" th:if="${#lists.isEmpty(certs)}">Gia sư chưa tải bằng cấp nào.</p>
-  <div class="line" th:each="c : ${certs}">
-    <div><span th:text="${c.title}"></span>
-      <details><summary>🖼 Xem ảnh</summary><img class="photo" th:src="@{/tep/{f}(f=${c.file})}" alt="Bằng cấp">
-        <form th:if="${c.status.name() == 'PENDING'}" th:action="@{/admin/duyet/bang-cap/{id}(id=${c.id})}" method="post">
-          <input name="reason" placeholder="Lý do (khi từ chối)">
-          <div class="actions"><button name="approve" value="true">Bằng hợp lệ</button><button name="approve" value="false" class="danger">Từ chối</button></div></form></details></div>
-    <div><span class="tag" th:classappend="${c.status.name() == 'APPROVED'} ? 'ok-tag' : (${c.status.name() == 'PENDING'} ? 'warn' : 'danger')" th:text="${c.status.name() == 'APPROVED'} ? '✓ Hợp lệ' : ${c.status.label}"></span></div>
+
+  <div class="card rd-conclude" th:if="${stage != null and stage.open}">
+    <h2>Kết luận</h2>
+    <form th:action="@{/admin/duyet/gia-su/{id}/ket-luan(id=${x.id})}" method="post" data-confirm="Chốt kết luận? Gia sư sẽ được thông báo ngay.">
+      <div class="opt"><label class="opt-line"><input type="radio" name="result" value="pass" required><span><b>Đạt</b><small>Hiển thị công khai, gắn tích xanh Đã xác minh &amp; Ký HĐ</small></span></label>
+        <label class="opt-line"><input type="radio" name="result" value="fail" required><span><b>Không đạt</b><small>Bắt buộc chọn lý do</small></span></label></div>
+      <label>Lý do không đạt</label>
+      <select name="reason"><option value="">— Chọn lý do —</option><option th:each="f : ${failReasons}" th:value="${f}" th:text="${f}"></option></select>
+      <label>Ghi chú cho gia sư</label>
+      <textarea name="note" maxlength="500" placeholder="Bạn có thể nộp lại hồ sơ sau 30 ngày."></textarea>
+      <a class="btn ghost wide" th:href="@{/admin/duyet/gia-su/{id}/bo-sung(id=${x.id})}" style="margin-bottom:8px">Yêu cầu bổ sung</a>
+      <button class="danger wide">Chốt kết luận</button>
+    </form>
   </div>
-  <div class="line">
-    <div>Cam kết dạy thêm (Thông tư 29/2024 &amp; 19/2026)</div>
-    <div><span class="tag" th:classappend="${x.committedAt != null} ? 'ok-tag'" th:text="${x.committedAt != null} ? '✓ Đã xác nhận ' + ${#temporals.format(x.committedAt, 'dd/MM/yyyy')} : 'Chưa xác nhận'"></span></div>
+  <div class="card" th:if="${stage != null and !stage.open}">
+    <h2>Kết luận</h2>
+    <p><span class="pill" th:classappend="${stage.name() == 'PASSED'} ? 'g' : 'r'" th:text="${stage.label}"></span></p>
+    <p class="muted" th:if="${x.failReason}" th:text="${x.failReason} + (${x.failNote != null and !#strings.isEmpty(x.failNote)} ? ': ' + ${x.failNote} : '')"></p>
+    <p class="muted" th:if="${x.resubmitAfter}" th:text="'Được nộp lại từ ' + ${#temporals.format(x.resubmitAfter, 'dd/MM/yyyy')}"></p>
   </div>
-  <div class="line">
-    <div>Hợp đồng ký tại văn phòng
-      <details><summary>Ghi nhận ngày ký</summary>
-        <form th:action="@{/admin/duyet/gia-su/{id}/hop-dong(id=${x.id})}" method="post">
-          <input type="date" name="date" th:value="${x.contractSignedAt}" th:max="${#temporals.format(#temporals.createToday(), 'yyyy-MM-dd')}" aria-label="Ngày ký hợp đồng"><button>Lưu</button></form></details></div>
-    <div><span class="tag" th:classappend="${x.contractSignedAt != null} ? 'ok-tag' : 'warn'" th:text="${x.contractSignedAt != null} ? '✓ Đã ký ' + ${#temporals.format(x.contractSignedAt, 'dd/MM/yyyy')} : 'Chưa ký'"></span></div>
-  </div>
-  <div class="line" th:each="k : ${results}">
-    <div th:text="'Kiểm tra ' + ${k.subject} + ' · ' + ${#temporals.format(k.createdAt, 'dd/MM/yyyy')}"></div>
-    <div><span class="tag blue" th:text="${k.correct} + '/' + ${k.total}"></span></div>
-  </div>
-  <div class="line">
-    <div>Phỏng vấn chuyên môn
-      <details><summary>Nhập điểm</summary>
-        <form class="row" th:action="@{/admin/duyet/gia-su/{id}/phong-van(id=${x.id})}" method="post">
-          <input type="number" name="score" min="0" max="10" step="0.1" th:value="${x.interviewScore}" required aria-label="Điểm phỏng vấn"><button>Lưu</button></form></details></div>
-    <div><span class="tag blue" th:text="${x.interviewScore != null} ? ${#numbers.formatDecimal(x.interviewScore, 1, 1)} + '/10' : 'Chưa chấm'"></span></div>
-  </div>
+</aside>
 </div>
-<th:block th:with="idOk=${x.identityStatus.name() == 'PENDING' or x.identityStatus.name() == 'APPROVED'},
-                    teaching=${x.profileStatus.name() == 'PENDING'},
-                    missing=${ {(x.identityStatus.name() == 'PENDING' or x.identityStatus.name() == 'APPROVED') ? null : 'CCCD của gia sư',
-                        x.interviewScore == null ? 'điểm phỏng vấn' : null,
-                        x.profileStatus.name() == 'PENDING' and x.committedAt == null ? 'cam kết của gia sư' : null,
-                        x.profileStatus.name() == 'PENDING' and x.contractSignedAt == null ? 'ngày ký hợp đồng' : null} }">
-  <div class="card tint" th:if="${state == 'wait' and #strings.arrayJoin(missing, '') == ''}">📄 Khi phê duyệt: hồ sơ được công khai, gia sư có thể nhận lớp và được gắn tích xanh đã xác minh.</div>
-  <p class="muted" th:if="${state == 'wait' and #strings.arrayJoin(missing, '') != ''}"
-     th:text="'Chưa thể phê duyệt, còn thiếu: ' + ${#strings.arrayJoin(#arrays.toArray(missing.?[#this != null]), ', ')}"></p>
-</th:block>
-<p class="alert err" th:if="${x.rejectReason}" th:text="'Đã yêu cầu bổ sung: ' + ${x.rejectReason}"></p>
-<th:block th:if="${x.profileStatus.name() == 'PENDING' or x.identityStatus.name() == 'PENDING'}">
-  <details class="card"><summary>Yêu cầu bổ sung</summary>
-    <form th:action="@{/admin/duyet/gia-su/{id}/bo-sung(id=${x.id})}" method="post">
-      <label>Gia sư cần bổ sung gì?</label><textarea name="reason" required maxlength="250"></textarea>
-      <button class="danger wide">Gửi yêu cầu bổ sung</button></form></details>
-  <div class="savebar low"><form th:action="@{/admin/duyet/gia-su/{id}/phe-duyet(id=${x.id})}" method="post" data-confirm="Phê duyệt hồ sơ này? Hãy chắc chắn đã xem ảnh giấy tờ.">
-    <button class="wide" style="margin:0" th:disabled="${x.interviewScore == null or (x.identityStatus.name() != 'PENDING' and x.identityStatus.name() != 'APPROVED') or (x.profileStatus.name() == 'PENDING' and (x.committedAt == null or x.contractSignedAt == null))}" th:text="${x.identityStatus.name() == 'PENDING' or x.identityStatus.name() == 'APPROVED'} ? '✓ Phê duyệt &amp; Gắn tích xanh' : '✓ Phê duyệt hồ sơ'"></button></form></div>
-</th:block>
+
+<div class="rd-bar noprint" th:if="${stage != null and stage.open}">
+  <a class="btn ghost" th:href="@{/admin/duyet/gia-su/{id}/bo-sung(id=${x.id})}">Cần bổ sung</a>
+  <a class="btn" th:href="@{/admin/duyet/gia-su/{id}/ket-luan(id=${x.id})}">Kết luận</a>
+</div>
 </main></body></html>

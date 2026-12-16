@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Lịch mời gặp - CoreLink Admin</title></head>
+<body><main>
+<div class="mt-grid">
+<div class="mt-main">
+  <div class="card mt-office"><div class="row between"><div><b>Văn phòng CoreLink</b><p class="meta" th:text="'📍 ' + ${office}"></p></div>
+    <span class="pill v" th:text="'Gặp ' + ${host}"></span></div></div>
+  <div class="mt-week">
+    <a class="wk" th:href="@{/admin/lich-moi-gap(week=${week - 1})}" aria-label="Tuần trước">‹</a>
+    <a th:each="d : ${days}" class="day" th:classappend="${d.selected} ? 'on'" th:href="@{/admin/lich-moi-gap(week=${week},day=${d.date})}">
+      <small th:text="${d.label}"></small><b th:text="${d.date.dayOfMonth}"></b><i th:if="${d.count > 0}" th:text="${d.count}"></i></a>
+    <a class="wk" th:href="@{/admin/lich-moi-gap(week=${week + 1})}" aria-label="Tuần sau">›</a>
+  </div>
+  <p class="muted" th:text="'Tuần ' + ${#temporals.format(monday, 'dd/MM')} + ' – ' + ${#temporals.format(monday.plusDays(4), 'dd/MM')}"></p>
+
+  <p class="muted" th:if="${#lists.isEmpty(daySlots)}">Chưa có khung giờ nào trong ngày này. Hãy mở khung giờ trống.</p>
+  <div class="mt-slot" th:each="s : ${daySlots}">
+    <time th:text="${#temporals.format(s.startAt, 'HH:mm')}"></time>
+    <div class="card" th:if="${s.tutor != null}">
+      <div class="top"><div class="who"><span class="avatar av2" th:text="${@fmt.initials(s.tutor.account.fullName)}"></span>
+        <div><b th:text="${s.tutor.account.fullName}"></b><p class="meta" th:text="${s.tutor.subjects ?: 'Chưa khai môn'}"></p></div></div>
+        <span class="pill" th:classappend="${s.status.name() == 'CONFIRMED'} ? 'g' : (${s.status.name() == 'INVITED'} ? 'y' : (${s.status.name() == 'ATTENDED'} ? 'g' : 'r'))" th:text="${s.status.label}"></span></div>
+      <div class="mt-act" th:if="${s.status.name() == 'CONFIRMED' or s.status.name() == 'INVITED'}">
+        <form th:action="@{/admin/lich-moi-gap/{id}/co-mat(id=${s.id})}" method="post"><button class="okb">✓ Có mặt</button></form>
+        <form th:action="@{/admin/lich-moi-gap/{id}/vang(id=${s.id})}" method="post" data-confirm="Ghi nhận ứng viên vắng mặt?"><button class="nob">✕ Vắng mặt</button></form>
+        <form th:action="@{/admin/lich-moi-gap/{id}/huy(id=${s.id})}" method="post" data-confirm="Hủy lịch này và mời lại vào khung giờ khác?"><button class="ghost">Hủy lịch</button></form>
+      </div>
+      <p class="warn-line" th:if="${s.tutor.noShows > 0}" th:text="'⚠ Vắng ' + ${s.tutor.noShows} + '/' + ${maxNoShow} + ' lần'"></p>
+      <p class="meta" th:if="${s.status.name() == 'ATTENDED'}"><a th:href="@{/admin/duyet/gia-su/{id}(id=${s.tutor.id})}">Mở hồ sơ để ghi nhận hợp đồng và kết luận →</a></p>
+    </div>
+    <div class="card open" th:unless="${s.tutor != null}">
+      <span class="muted">Khung giờ trống</span>
+      <form th:action="@{/admin/lich-moi-gap/{id}/huy(id=${s.id})}" method="post"><button class="ghost sm">Xóa khung</button></form></div>
+  </div>
+
+  <form class="card mt-open" th:action="@{/admin/lich-moi-gap/mo-khung}" method="post">
+    <b>＋ Mở khung giờ trống</b>
+    <div class="row"><input type="datetime-local" name="startAt" required aria-label="Giờ gặp" th:value="${defaultSlot}"><button>Mở khung</button></div>
+  </form>
+  <p class="warn-box">⚠ Vắng quá <b th:text="${maxNoShow}"></b> lần sẽ tự chuyển hồ sơ sang <b>Không đạt</b>.</p>
+</div>
+
+<aside class="mt-side">
+  <div class="card"><h2>Chưa có lịch</h2>
+    <p class="muted" th:if="${#lists.isEmpty(waiting)}">Mọi hồ sơ đang xét đều đã có lịch gặp.</p>
+    <div class="mt-wait" th:each="w : ${waiting}">
+      <div class="who"><span class="avatar av4" th:text="${@fmt.initials(w.t.account.fullName)}"></span>
+        <div><b th:text="${w.t.account.fullName}"></b><p class="meta" th:text="${w.subjects ?: 'Chưa khai môn'}"></p></div></div>
+      <form th:action="@{/admin/lich-moi-gap/moi}" method="post" class="mt-inv">
+        <input type="hidden" name="tutorId" th:value="${w.t.id}">
+        <select name="slotId" required aria-label="Chọn khung giờ"><option value="">Chọn khung giờ…</option>
+          <option th:each="s : ${openSlots}" th:value="${s.id}" th:text="${#temporals.format(s.startAt, 'EEE dd/MM HH:mm')}"></option></select>
+        <button class="soft btn" th:disabled="${#lists.isEmpty(openSlots)}">Mời</button></form>
+      <p class="meta" th:if="${#lists.isEmpty(openSlots)}">Hãy mở khung giờ trống trước.</p>
+    </div>
+  </div>
+</aside>
+</div>
+</main></body></html>

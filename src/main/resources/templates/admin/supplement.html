@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Yêu cầu bổ sung - CoreLink Admin</title></head>
+<body><main class="sup">
+<form th:action="@{/admin/duyet/gia-su/{id}/bo-sung(id=${x.id})}" method="post">
+  <p class="q-banner ok" style="background:#fff7d6;border-color:#f1e0a0;color:#8a5a00">⚑ Chọn các mục thiếu hoặc sai của <b th:text="${x.account.fullName}"></b>, kèm ghi chú cho từng mục.</p>
+  <div class="card">
+    <label class="sup-item" th:each="it : ${items}">
+      <input type="checkbox" name="items" th:value="${it[0]}">
+      <span class="sup-t"><b th:text="${it[0]}"></b><small th:text="${it[1]}"></small></span>
+      <textarea th:name="'note_' + ${it[0]}" rows="2" placeholder="Ghi chú cho gia sư (VD: ảnh bị lóa, vui lòng chụp lại)"></textarea>
+    </label>
+    <label>Yêu cầu khác (không bắt buộc)</label>
+    <textarea name="reason" maxlength="250" rows="2"></textarea>
+  </div>
+  <div class="card tint-note"><b>🔔 Gia sư sẽ nhận</b>
+    <p class="muted">Thông báo: hồ sơ chuyển sang trạng thái <b>Cần bổ sung</b>. Gia sư chỉ cần sửa đúng các mục đã đánh dấu rồi nộp lại, không cần trao đổi qua Zalo.</p></div>
+  <button class="wide">➤ Gửi yêu cầu bổ sung</button>
+</form>
+</main></body></html>

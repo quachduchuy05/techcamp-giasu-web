@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Thay đổi hồ sơ - CoreLink Admin</title></head>
+<body><main>
+<div class="q-banner ok" style="background:#ecebff;border-color:#d6d2ff;color:#4b3fd0"><span>🛡 <span th:text="${changeNote}"></span></span></div>
+<div class="chips solid">
+  <a th:href="@{/admin/thay-doi-ho-so}" th:classappend="${tab == 'wait'} ? 'on'" th:text="'Chờ duyệt ' + ${pendingCount}"></a>
+  <a th:href="@{/admin/thay-doi-ho-so(tab='ok')}" th:classappend="${tab == 'ok'} ? 'on'">Đã duyệt</a>
+  <a th:href="@{/admin/thay-doi-ho-so(tab='no')}" th:classappend="${tab == 'no'} ? 'on'">Từ chối</a>
+</div>
+<p class="muted" th:if="${#lists.isEmpty(cards)}">Không có thay đổi nào.</p>
+<div class="chg-grid">
+<div class="card chg" th:each="c, st : ${cards}">
+  <div class="top"><div class="who"><span class="avatar" th:classappend="'av' + (${st.index % 5} + 1)" th:text="${@fmt.initials(c.t.account.fullName)}"></span>
+    <div><b th:text="${c.t.account.fullName}"></b><p class="meta" th:if="${c.at != null}" th:text="'Gửi ' + ${#temporals.format(c.at, 'dd/MM · HH:mm')}"></p></div></div>
+    <span class="pill y" th:if="${c.pending}">Chờ duyệt</span></div>
+  <div class="diff" th:each="i : ${c.items}">
+    <small th:text="${i.label}"></small>
+    <p class="old" th:if="${i.oldValue != null and !#strings.isEmpty(i.oldValue)}" th:text="${i.oldValue}"></p>
+    <p class="new" th:text="${i.newValue}"></p>
+  </div>
+  <form th:if="${c.pending}" class="chg-act" th:action="@{/admin/thay-doi-ho-so/{id}(id=${c.t.id})}" method="post">
+    <input name="reason" placeholder="Lý do (bắt buộc khi từ chối)" aria-label="Lý do từ chối">
+    <div class="two"><button name="approve" value="false" class="ghost redt">Từ chối</button><button name="approve" value="true">✓ Duyệt</button></div>
+  </form>
+</div>
+</div>
+</main></body></html>

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Kết luận hồ sơ - CoreLink Admin</title></head>
+<body><main class="sup">
+<form class="concl" th:action="@{/admin/duyet/gia-su/{id}/ket-luan(id=${x.id})}" method="post" data-confirm="Chốt kết luận? Gia sư sẽ được thông báo ngay.">
+  <div class="seg"><label><input type="radio" name="result" value="fail" required checked><span>Không đạt</span></label><label><input type="radio" name="result" value="pass" required><span>Đạt</span></label></div>
+  <div class="card"><b>Kết quả mời gặp tại văn phòng</b>
+    <p class="meta" th:if="${meeting != null}" th:text="${#temporals.format(meeting.startAt, 'dd/MM · HH:mm')} + ' · ' + ${meeting.status.label}"></p>
+    <p class="meta" th:unless="${meeting != null}">Chưa có buổi mời gặp. Bạn có thể kết luận dựa trên hồ sơ và điểm phỏng vấn.</p>
+    <p class="meta" th:if="${x.contractSignedAt != null}" th:text="'Đã ký hợp đồng ' + ${#temporals.format(x.contractSignedAt, 'dd/MM/yyyy')}"></p></div>
+  <div class="card fail-only"><b>Lý do không đạt (bắt buộc)</b>
+    <label class="opt-line" th:each="f, st : ${failReasons}"><input type="radio" name="reason" th:value="${f}">
+      <span><b th:text="${f}"></b><small th:text="${st.index == 0} ? 'Bài kiểm tra hoặc phỏng vấn dưới chuẩn' : (${st.index == 1} ? 'CCCD hoặc bằng cấp không khớp' : '')"></small></span></label>
+    <label>Ghi chú cho gia sư</label>
+    <textarea name="note" maxlength="500" th:placeholder="'Cảm ơn bạn đã ứng tuyển. Bạn có thể nộp lại hồ sơ sau ' + ${resubmitDays} + ' ngày.'"></textarea></div>
+  <div class="card pass-only"><b>Nếu chọn Đạt <span class="tag vio">Tự động</span></b>
+    <label class="chk"><input type="checkbox" checked disabled> Hiển thị công khai trên nền tảng</label>
+    <label class="chk"><input type="checkbox" checked disabled> Gắn tích xanh Đã xác minh &amp; Ký HĐ</label>
+    <label class="chk"><input type="checkbox" checked disabled> Mở quyền bật sẵn sàng nhận lớp</label></div>
+  <button class="danger wide">Chốt kết luận</button>
+</form>
+</main></body></html>

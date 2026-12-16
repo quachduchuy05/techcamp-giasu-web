@@ -24,9 +24,13 @@ public class Advice {
     private final Certificates certificates;
     private final Requests requests;
     private final Tickets tickets;
+    private final ProfileChanges changes;
+    private final ErasureRequests erasures;
 
     public Advice(Accounts accounts, Notifications notifications, Messages messages, Settings settings,
-                  Tutors tutors, Certificates certificates, Requests requests, Tickets tickets) {
+                  Tutors tutors, Certificates certificates, Requests requests, Tickets tickets,
+                  ProfileChanges changes, ErasureRequests erasures) {
+        this.changes = changes; this.erasures = erasures;
         this.accounts = accounts; this.notifications = notifications; this.messages = messages; this.settings = settings;
         this.tutors = tutors; this.certificates = certificates; this.requests = requests; this.tickets = tickets;
     }
@@ -35,6 +39,9 @@ public class Advice {
     private static final java.util.LinkedHashMap<String, String[]> ADMIN_TITLES = new java.util.LinkedHashMap<>();
     static {
         ADMIN_TITLES.put("/admin/duyet", new String[]{"Hàng chờ hồ sơ ứng tuyển", "Thẩm định danh tính và chuyên môn gia sư"});
+        ADMIN_TITLES.put("/admin/lich-moi-gap", new String[]{"Lịch mời gặp", "Tuần này tại văn phòng CoreLink"});
+        ADMIN_TITLES.put("/admin/thay-doi-ho-so", new String[]{"Thay đổi hồ sơ", "Hồ sơ gia sư đã kích hoạt"});
+        ADMIN_TITLES.put("/admin/yeu-cau-xoa", new String[]{"Yêu cầu xóa dữ liệu", "Luật 91/2025/QH15"});
         ADMIN_TITLES.put("/admin/yeu-cau", new String[]{"Điều phối ghép lớp", "Yêu cầu của phụ huynh đang chờ ghép"});
         ADMIN_TITLES.put("/admin/lop", new String[]{"Lớp & buổi học", "Theo dõi các lớp đang chạy"});
         ADMIN_TITLES.put("/admin/buoi-hoc", new String[]{"Lớp & buổi học", "Theo dõi các buổi học"});
@@ -69,10 +76,18 @@ public class Advice {
     private void adminShell(Account me, org.springframework.ui.Model model, String path) {
         var pendingCert = certificates.findByStatus(techcamp.giasu.model.Types.Approval.PENDING).stream()
                 .map(c -> c.getTutor().getId()).collect(java.util.stream.Collectors.toSet());
-        long review = tutors.findAll().stream().filter(t ->
-                t.getProfileStatus() == techcamp.giasu.model.Types.Approval.PENDING
-                        || t.getIdentityStatus() == techcamp.giasu.model.Types.Approval.PENDING
-                        || pendingCert.contains(t.getId())).count();
+        // hàng chờ: hồ sơ đang chờ quản trị viên xử lý (không tính hồ sơ đang chờ gia sư bổ sung)
+        long review = tutors.findAll().stream().filter(t -> {
+            var st = techcamp.giasu.service.ReviewFlow.stage(t, pendingCert.contains(t.getId()));
+            return st != null && st.isOpen() && st != techcamp.giasu.model.Types.ReviewStage.SUPPLEMENT;
+        }).count();
+        var changeIds = new java.util.HashSet<Long>();
+        changes.findByStatusOrderByCreatedAtDesc(techcamp.giasu.model.Types.ChangeStatus.PENDING).forEach(c -> changeIds.add(c.getTutor().getId()));
+        pendingCert.forEach(id -> tutors.findById(id).filter(t -> t.getProfileStatus() == techcamp.giasu.model.Types.Approval.APPROVED).ifPresent(t -> changeIds.add(t.getId())));
+        tutors.findAll().stream().filter(t -> t.getProfileStatus() == techcamp.giasu.model.Types.Approval.APPROVED
+                && t.getIdentityStatus() == techcamp.giasu.model.Types.Approval.PENDING).forEach(t -> changeIds.add(t.getId()));
+        model.addAttribute("badgeChanges", (long) changeIds.size());
+        model.addAttribute("badgeErasure", erasures.findAllByOrderByCreatedAtDesc().stream().filter(e -> e.getStatus() == techcamp.giasu.model.Types.ErasureStatus.PENDING).count());
         long match = requests.findByStatusOrderByCreatedAtDesc(techcamp.giasu.model.Types.RequestStatus.OPEN).size();
         long support = tickets.findAll().stream().filter(x -> x.getStatus() != techcamp.giasu.model.Types.TicketStatus.DONE).count();
         model.addAttribute("badgeReview", review);

@@ -38,9 +38,13 @@ public class TutorController {
     private final techcamp.giasu.service.LessonRules rules;
     private final Questions questions;
     private final TestResults results;
+    private final ProfileChanges profileChanges;
+    private final MeetingSlots meetingSlots;
 
     public TutorController(Questions questions, TestResults results, techcamp.giasu.service.LessonRules rules, Certificates certificates, Requests requests, Invitations invitations, Lessons lessons,
-                           Students students, Receipts receipts, Parents parents, Core core, Matching matching) {
+                           Students students, Receipts receipts, Parents parents, Core core, Matching matching,
+                           ProfileChanges profileChanges, MeetingSlots meetingSlots) {
+        this.profileChanges = profileChanges; this.meetingSlots = meetingSlots;
         this.certificates = certificates; this.requests = requests; this.invitations = invitations;
         this.lessons = lessons; this.students = students; this.receipts = receipts; this.parents = parents;
         this.core = core; this.matching = matching; this.rules = rules; this.questions = questions; this.results = results;
@@ -95,9 +99,25 @@ public class TutorController {
         model.addAttribute("mySubjects", split(t.getSubjects()));
         model.addAttribute("myGrades", split(t.getGrades()));
         model.addAttribute("mySlots", split(t.getSchedule()));
+        model.addAttribute("stage", techcamp.giasu.service.ReviewFlow.stage(t, certificates.findByTutor(t).stream().anyMatch(c -> c.getStatus() == Approval.PENDING)));
+        model.addAttribute("supplementLines", t.getSupplement() == null || t.getSupplement().isBlank() ? List.<String>of() : List.of(t.getSupplement().split("\n")));
+        model.addAttribute("meeting", meetingSlots.findByTutorOrderByStartAtDesc(t).stream()
+                .filter(m -> m.getStatus() != SlotStatus.OPEN).findFirst().orElse(null));
+        model.addAttribute("pendingChanges", profileChanges.findByTutorAndStatus(t, ChangeStatus.PENDING));
         model.addAttribute("heading", "Chỉnh sửa hồ sơ");
         model.addAttribute("back", "/gs");
         return "gs/profile";
+    }
+
+    /** Tạo (hoặc thay) yêu cầu đổi thông tin chờ duyệt; không làm gì nếu giá trị không đổi. */
+    private void requestChange(TutorProfile t, String field, String label, String oldValue, String newValue) {
+        String old = oldValue == null ? "" : oldValue;
+        var pending = profileChanges.findByTutorAndStatus(t, ChangeStatus.PENDING).stream().filter(c -> c.getField().equals(field)).toList();
+        pending.forEach(profileChanges::delete);
+        if (old.equals(newValue)) return;
+        ProfileChange c = new ProfileChange();
+        c.setTutor(t); c.setField(field); c.setLabel(label); c.setOldValue(old); c.setNewValue(Core.text(newValue, 900));
+        profileChanges.save(c);
     }
 
     private static List<String> split(String csv) {
@@ -125,7 +145,13 @@ public class TutorController {
         Core.require(radiusKm >= 1 && radiusKm <= 30, "Bán kính từ 1 đến 30 km.");
         t.getAccount().setFullName(Core.text(fullName, 80));
         t.setArea(area); t.setBio(Core.text(bio, 2000)); t.setLat(lat); t.setLng(lng);
-        t.setSubjects(String.join(", ", subjects)); t.setGrades(String.join(", ", grades)); t.setFee(fee);
+        String newSubjects = String.join(", ", subjects), newGrades = String.join(", ", grades);
+        if (t.getProfileStatus() == Approval.APPROVED) {
+            // hồ sơ đã duyệt: đổi môn dạy / cấp học phải chờ quản trị viên duyệt, trong lúc chờ vẫn hiển thị thông tin cũ
+            requestChange(t, "SUBJECTS", "Môn dạy", t.getSubjects(), newSubjects);
+            requestChange(t, "GRADES", "Cấp học", t.getGrades(), newGrades);
+        } else { t.setSubjects(newSubjects); t.setGrades(newGrades); }
+        t.setFee(fee);
         t.setExperienceYears(experienceYears); t.setAchievements(Core.text(achievements, 2000));
         t.setSchool(Core.text(school, 150)); t.setRadiusKm(radiusKm); t.setAcceptTrial(acceptTrial); t.setPublicOnGoogle(publicOnGoogle);
         t.setSchedule(slots == null ? "" : String.join(", ", slots.stream().filter(Core.SLOTS::contains).toList()));
@@ -146,8 +172,24 @@ public class TutorController {
         Core.require(!split(t.getSubjects()).isEmpty() && t.getFee() > 0 && t.getArea() != null && !t.getArea().isBlank(),
                 "Hãy điền khu vực, môn dạy và học phí trước khi gửi duyệt.");
         Core.require(t.getProfileStatus() != Approval.APPROVED, "Hồ sơ đã được duyệt.");
+        Core.require(t.getResubmitAfter() == null || !java.time.LocalDate.now().isBefore(t.getResubmitAfter()),
+                "Hồ sơ chưa đạt, bạn có thể nộp lại từ ngày " + (t.getResubmitAfter() == null ? "" : t.getResubmitAfter().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))) + ".");
         t.setProfileStatus(Approval.PENDING);
+        t.setStage(ReviewStage.SUBMITTED); t.setSubmittedAt(LocalDateTime.now());
+        t.setSupplement(null); t.setFailReason(null); t.setFailNote(null); t.setResubmitAfter(null); t.setIdMatch(null);
         ra.addFlashAttribute("ok", "Đã gửi hồ sơ, chờ quản trị viên duyệt.");
+        return "redirect:/gs/ho-so";
+    }
+
+    /** Gia sư xác nhận sẽ đến buổi mời gặp tại văn phòng. */
+    @PostMapping("/ho-so/lich-gap/xac-nhan")
+    String confirmMeeting(Principal principal, RedirectAttributes ra) {
+        TutorProfile t = core.tutor(principal);
+        var slot = meetingSlots.findByTutorOrderByStartAtDesc(t).stream().filter(m -> m.getStatus() == SlotStatus.INVITED).findFirst()
+                .orElseThrow(() -> new techcamp.giasu.service.BizException("Hiện chưa có lịch mời gặp cần xác nhận."));
+        slot.setStatus(SlotStatus.CONFIRMED);
+        if (slot.getHost() != null) core.notify(slot.getHost(), t.getAccount().getFullName() + " đã xác nhận lịch gặp.", "/admin/lich-moi-gap");
+        ra.addFlashAttribute("ok", "Đã xác nhận lịch gặp.");
         return "redirect:/gs/ho-so";
     }
 
@@ -174,7 +216,8 @@ public class TutorController {
         TutorProfile t = core.tutor(principal);
         Core.require(!front.isEmpty() && !back.isEmpty() && !portrait.isEmpty(), "Cần đủ 3 ảnh.");
         t.setIdFront(core.saveImage(front, true)); t.setIdBack(core.saveImage(back, true));
-        t.setPortrait(core.saveImage(portrait, true)); t.setIdentityStatus(Approval.PENDING);
+        t.setPortrait(core.saveImage(portrait, true)); t.setIdentityStatus(Approval.PENDING); t.setIdMatch(null);
+        if (t.getProfileStatus() != Approval.APPROVED && t.getStage() == ReviewStage.SUPPLEMENT) { t.setStage(ReviewStage.SUBMITTED); t.setSubmittedAt(LocalDateTime.now()); }
         ra.addFlashAttribute("ok", "Đã gửi CCCD, chờ xác minh.");
         return "redirect:/gs/ho-so";
     }
