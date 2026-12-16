@@ -10,6 +10,7 @@
     <p>Người gửi: <a th:href="@{/admin/nguoi-dung/{id}(id=${x.author.id})}" th:text="${x.author.fullName}"></a></p>
     <p th:if="${x.target}">Bị báo cáo: <a th:href="@{/admin/nguoi-dung/{id}(id=${x.target.id})}" th:text="${x.target.fullName}"></a></p>
     <p class="pre" th:text="${x.content}"></p>
+    <p th:if="${x.explanation}"><b>Giải trình của gia sư:</b><br><span class="pre" th:text="${x.explanation}"></span></p>
     <p class="muted" th:text="'Người phụ trách: ' + (${x.handler != null} ? ${x.handler.fullName} : 'Chưa giao')"></p>
     <form class="row" th:action="@{/admin/phieu/{id}/phan-cong(id=${x.id})}" method="post">
       <select name="staffId" aria-label="Người phụ trách"><option th:each="s : ${staff}" th:value="${s.id}" th:text="${s.fullName} + ' (' + ${s.adminRole.label} + ')'" th:selected="${x.handler != null and s.id == x.handler.id}"></option></select>

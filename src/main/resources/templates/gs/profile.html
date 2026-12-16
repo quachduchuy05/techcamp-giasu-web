@@ -24,6 +24,7 @@
   <p class="muted">Trong lúc chờ, phụ huynh vẫn thấy thông tin đã được duyệt trước đó.</p>
   <p th:each="c : ${pendingChanges}" th:text="${c.label} + ': ' + ${c.newValue}" style="margin:0 0 4px"></p>
 </div>
+<div class="pt-cols"><div class="pt-stack">
 <form th:action="@{/gs/ho-so}" method="post" enctype="multipart/form-data">
   <label class="avatar-edit">
     <img th:if="${t.avatar}" id="avatar-img" class="avatar" th:src="@{/anh/{f}(f=${t.avatar})}" alt="Ảnh đại diện">
@@ -62,6 +63,12 @@
   <p class="zone" th:if="${t.verified}" style="text-align:center">✔ Danh tính CCCD đã xác minh</p>
   <div class="savebar"><button class="wide" style="margin:0">Lưu thay đổi</button></div>
 </form>
+</div>
+<div class="pt-stack">
+  <section class="pt-card"><div class="pt-h"><h2>Hoàn thiện hồ sơ</h2><b th:text="${complete} + '%'"></b></div>
+    <div class="pt-bar"><i th:style="'width:' + ${complete} + '%'"></i></div>
+    <p class="chk" th:each="c : ${checks}"><span th:text="${c.ok} ? '☑' : '☐'"></span> <span th:text="${c.label}"></span></p></section>
+  
 <div class="card">
   <div class="top"><h2>Trạng thái hồ sơ</h2><span class="tag" th:text="${t.profileStatus.label}"></span></div>
   <p class="meta" th:if="${t.rejectReason}" th:text="'Lý do từ chối: ' + ${t.rejectReason}"></p>
@@ -90,7 +97,13 @@
   </form>
 </div>
 <th:block th:replace="~{push :: card}"></th:block>
+<form class="card" th:if="${t.profileStatus.name() == 'PENDING'}" th:action="@{/gs/ho-so/rut}" method="post" data-confirm="Rút hồ sơ ứng tuyển?">
+  <h2>Rút hồ sơ</h2><p class="muted">Bạn có thể rút khi chưa có kết quả.</p>
+  <label>Lý do rút</label><select name="reason"><option>Đã tìm được công việc khác</option><option>Không còn nhu cầu dạy</option><option>Muốn chỉnh sửa lại hồ sơ</option><option>Lý do khác</option></select>
+  <button class="wide ghost">Rút hồ sơ ứng tuyển</button></form>
 <div class="card menu">
+  <a th:href="@{/gs/vi-pham}">Giải trình vi phạm <span>›</span></a>
+  <a th:href="@{/gs/lich-ranh}">Lịch rảnh trong tuần <span>›</span></a>
   <a th:href="@{/gia-su/{id}(id=${t.id})}">Xem hồ sơ công khai <span>›</span></a>
   <a th:href="@{/gia-su/{id}/danh-thiep(id=${t.id})}">Danh thiếp &amp; mã QR <span>›</span></a>
   <a th:href="@{/gs/kiem-tra}">Bài kiểm tra đầu vào <span>›</span></a>
@@ -99,4 +112,5 @@
   <a th:href="@{/tai-khoan}">Đổi mật khẩu <span>›</span></a>
   <form th:action="@{/logout}" method="post"><button class="link">Đăng xuất <span>›</span></button></form>
 </div>
+</div></div>
 </main></body></html>

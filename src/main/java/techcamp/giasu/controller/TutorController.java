@@ -38,14 +38,15 @@ public class TutorController {
     private final techcamp.giasu.service.LessonRules rules;
     private final Questions questions;
     private final TestResults results;
+    private final Tickets tickets;
     private final Reviews reviews;
     private final ProfileChanges profileChanges;
     private final MeetingSlots meetingSlots;
 
     public TutorController(Questions questions, TestResults results, techcamp.giasu.service.LessonRules rules, Certificates certificates, Requests requests, Invitations invitations, Lessons lessons,
                            Students students, Receipts receipts, Parents parents, Core core, Matching matching,
-                           ProfileChanges profileChanges, MeetingSlots meetingSlots, Reviews reviews) {
-        this.reviews = reviews; this.profileChanges = profileChanges; this.meetingSlots = meetingSlots;
+                           ProfileChanges profileChanges, MeetingSlots meetingSlots, Reviews reviews, Tickets tickets) {
+        this.tickets = tickets; this.reviews = reviews; this.profileChanges = profileChanges; this.meetingSlots = meetingSlots;
         this.certificates = certificates; this.requests = requests; this.invitations = invitations;
         this.lessons = lessons; this.students = students; this.receipts = receipts; this.parents = parents;
         this.core = core; this.matching = matching; this.rules = rules; this.questions = questions; this.results = results;
@@ -128,6 +129,15 @@ public class TutorController {
         model.addAttribute("meeting", meetingSlots.findByTutorOrderByStartAtDesc(t).stream()
                 .filter(m -> m.getStatus() != SlotStatus.OPEN).findFirst().orElse(null));
         model.addAttribute("pendingChanges", profileChanges.findByTutorAndStatus(t, ChangeStatus.PENDING));
+        var certList = certificates.findByTutor(t);
+        var checks = new ArrayList<Check>();
+        checks.add(new Check("Thông tin cơ bản", t.getBio() != null && !t.getBio().isBlank() && t.getArea() != null));
+        checks.add(new Check("Chuyên môn, học phí", t.getSubjects() != null && !t.getSubjects().isBlank() && t.getFee() > 0));
+        checks.add(new Check("Bằng cấp, chứng chỉ", !certList.isEmpty()));
+        checks.add(new Check("CCCD và chân dung", t.getIdentityStatus() != Approval.NONE));
+        checks.add(new Check("Thành tích nổi bật", t.getAchievements() != null && !t.getAchievements().isBlank()));
+        model.addAttribute("checks", checks);
+        model.addAttribute("complete", checks.stream().filter(Check::ok).count() * 100 / checks.size());
         model.addAttribute("heading", "Chỉnh sửa hồ sơ");
         model.addAttribute("back", "/gs");
         return "gs/profile";
@@ -216,6 +226,41 @@ public class TutorController {
         r.setReportedAt(LocalDateTime.now());
         ra.addFlashAttribute("ok", "Đã gửi báo cáo, quản trị sẽ kiểm duyệt.");
         return "redirect:/gia-su/" + t.getId();
+    }
+
+    /** Rút hồ sơ khi chưa có kết quả. */
+    @PostMapping("/ho-so/rut")
+    String withdraw(Principal principal, @RequestParam String reason, RedirectAttributes ra) {
+        TutorProfile t = core.tutor(principal);
+        Core.require(t.getProfileStatus() == Approval.PENDING, "Chỉ rút được hồ sơ đang chờ kết quả.");
+        Core.require(!reason.isBlank(), "Hãy chọn lý do rút hồ sơ.");
+        t.setProfileStatus(Approval.NONE);
+        t.setStage(null);
+        core.audit(principal, "Gia sư rút hồ sơ: " + Core.text(reason, 100));
+        ra.addFlashAttribute("ok", "Đã rút hồ sơ ứng tuyển.");
+        return "redirect:/gs/ho-so";
+    }
+
+    /** Giải trình báo cáo vi phạm trong 48 giờ. */
+    @GetMapping("/vi-pham")
+    String violations(Principal principal, Model model) {
+        var me = core.me(principal);
+        model.addAttribute("list", tickets.findAllByOrderByCreatedAtDesc().stream()
+                .filter(x -> x.getType() == TicketType.VIOLATION && x.getTarget() != null && x.getTarget().getId().equals(me.getId())).toList());
+        return "gs/violations";
+    }
+
+    @PostMapping("/vi-pham/{id}")
+    String explain(@PathVariable Long id, @RequestParam String explanation, Principal principal, RedirectAttributes ra) {
+        var me = core.me(principal);
+        Ticket x = tickets.findById(id).filter(v -> v.getTarget() != null && v.getTarget().getId().equals(me.getId())).orElseThrow(Core::notFound);
+        Core.require(x.getExplainedAt() == null, "Bạn đã gửi giải trình.");
+        Core.require(!explanation.isBlank(), "Hãy nhập nội dung giải trình.");
+        x.setExplanation(Core.text(explanation, 2000));
+        x.setExplainedAt(LocalDateTime.now());
+        if (x.getHandler() != null) core.notify(x.getHandler(), "Gia sư đã gửi giải trình cho phiếu \"" + x.getSubject() + "\"", "/admin/phieu/" + id);
+        ra.addFlashAttribute("ok", "Đã gửi giải trình.");
+        return "redirect:/gs/vi-pham";
     }
 
     @PostMapping("/ho-so/lich-gap/xac-nhan")
@@ -490,6 +535,7 @@ public class TutorController {
 
         public record Day(java.time.LocalDate date, String name, List<Lesson> lessons) {}
 
+    public record Check(String label, boolean ok) {}
     static final String[] DAYS = {"T2", "T3", "T4", "T5", "T6", "T7", "CN"};
     static final int[] HOURS = {8, 10, 14, 16, 18, 20};
 

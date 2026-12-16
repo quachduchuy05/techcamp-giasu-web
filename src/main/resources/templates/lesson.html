@@ -35,6 +35,20 @@
   <form th:if="${l.reportedAt != null and !l.parentConfirmed}" th:action="@{/buoi-hoc/{id}/xac-nhan-bao-cao(id=${l.id})}" method="post"><button class="wide">Xác nhận buổi học</button></form>
   <p style="margin-bottom:0"><a th:href="@{/gia-su/{id}(id=${l.tutor.id})}">★ Đánh giá gia sư</a></p>
 </div>
+<form class="card" th:if="${l.type.name() == 'TRIAL' and l.status.name() == 'DONE' and l.parent != null and l.parent.id == me.id}" th:action="@{/buoi-hoc/{id}/hoc-thu(id=${l.id})}" method="post">
+  <h2>Buổi học thử thế nào?</h2>
+  <p class="muted" th:if="${l.trialDecision != null}" th:text="'Bạn đã chọn: ' + (${l.trialDecision == 'OFFICIAL'} ? 'Học chính thức' : (${l.trialDecision == 'CHANGE'} ? 'Đổi gia sư khác' : 'Dừng'))"></p>
+  <th:block th:if="${l.trialDecision == null}">
+  <div class="trial-row" th:each="c : ${ {{'expertise','Chuyên môn'},{'method','Cách truyền đạt'},{'punctual','Đúng giờ'},{'attitude','Thái độ với học sinh'}} }">
+    <span th:text="${c[1]}"></span>
+    <div class="stars-in"><th:block th:each="n : ${ {5,4,3,2,1} }"><input type="radio" th:name="${c[0]}" th:value="${n}" th:id="${c[0]} + ${n}" th:required="${n == 5}"><label th:for="${c[0]} + ${n}">★</label></th:block></div></div>
+  <label>Nhận xét</label><textarea name="comment" maxlength="1000"></textarea>
+  <label class="opt2"><input type="radio" name="decision" value="OFFICIAL" required><span><b>Học chính thức</b><small>Tiếp tục lộ trình với gia sư này</small></span></label>
+  <label class="opt2"><input type="radio" name="decision" value="CHANGE"><span><b>Đổi gia sư khác</b><small>Yêu cầu tự mở lại để ghép người mới</small></span></label>
+  <label class="opt2"><input type="radio" name="decision" value="STOP"><span><b>Dừng</b></span></label>
+  <button class="wide">Gửi kết quả</button>
+  <p class="muted">Chỉ gia sư và trung tâm xem được, không hiện công khai.</p></th:block>
+</form>
 <details class="card" th:if="${l.status.name() == 'UPCOMING' or l.status.name() == 'REQUESTED'}"><summary>Hủy buổi học</summary>
   <form th:action="@{/buoi-hoc/{id}/huy(id=${l.id})}" method="post" data-confirm="Hủy buổi học này?">
     <input name="reason" placeholder="Lý do hủy" required maxlength="200"><button class="wide ghost">Xác nhận hủy</button></form></details>

@@ -25,5 +25,7 @@ public class Ticket {
     @Column(length = 2000) private String content;
     @Column(length = 2000) private String reply;
     @ManyToOne private Account handler;
+    @Column(length = 2000) private String explanation;
+    private LocalDateTime explainedAt;
     private LocalDateTime createdAt = LocalDateTime.now();
 }
