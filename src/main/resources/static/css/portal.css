@@ -129,3 +129,44 @@ body.tutor-app .msg.mine{background:#6c5ce7;color:#fff}body.tutor-app .msg{backg
 .opt2 input{width:auto;margin-top:3px}.opt2:has(input:checked){border-color:#6c5ce7;background:#f3f1ff}
 .opt2 small{display:block;color:#7a7f9c}
 body.tutor-app .pick input:checked+span{background:#6c5ce7!important;border-color:#6c5ce7!important;color:#fff!important}
+
+/* Radar vẽ tay: gấu ở giữa, các chấm gia sư/lớp theo hướng và khoảng cách */
+.view-tog{display:inline-flex;background:#ebedf7;border-radius:10px;padding:3px;margin-bottom:10px}
+.view-tog button{border:0;background:transparent;border-radius:8px;padding:6px 14px;font-weight:700;font-size:13px;color:#5f6485;width:auto;margin:0;box-shadow:none}
+.view-tog button.on{background:#fff!important;color:#14162b!important}
+.rd2{position:relative;width:100%;max-width:460px;aspect-ratio:1;margin:0 auto;border-radius:50%;background:radial-gradient(circle,#ece9ff 0,#f6f5ff 70%);border:1px solid #e1e4f2;overflow:visible}
+.rd2 .ring{position:absolute;left:50%;top:50%;border:1.5px solid #c9c3f5;border-radius:50%;transform:translate(-50%,-50%)}
+.rd2 .r1{width:50%;height:50%}.rd2 .r2{width:80%;height:80%}
+.rd2 .ring em{position:absolute;top:-9px;left:50%;transform:translateX(-50%);background:#fff;border:1px solid #d9dcef;border-radius:99px;font-style:normal;font-size:11px;font-weight:700;color:#5b4bd6;padding:0 7px}
+.rd2 .bear{position:absolute;left:50%;top:50%;width:22%;transform:translate(-50%,-50%);filter:drop-shadow(0 6px 14px #6c5ce766)}
+.rdot{position:absolute;transform:translate(-50%,-50%);width:38px;height:38px;border-radius:50%;background:#fff;color:#3b3f8f;border:2px solid #fff;box-shadow:0 2px 10px #6c5ce744;display:grid;place-items:center;font-size:12px;font-weight:800;text-decoration:none}
+.rdot:nth-child(3n){background:#ffe9d6;color:#7a3a0b}.rdot:nth-child(3n+1){background:#dff5e8;color:#0b6b3a}.rdot:nth-child(3n+2){background:#e7e9ff}
+.rdot:hover{border-color:#6c5ce7;z-index:3}
+.pt-tabs{margin-bottom:14px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:8px 0}
+.tile{border:1px dashed #cfd3ea;border-radius:12px;padding:14px 8px;text-align:center}.tile b{display:block;font-size:13px}.tile small{color:#7a7f9c}
+.tile.ok{background:#e9f8ef;border:1px solid #b9e6c9}.tile.ok b{color:#067647}
+.pt-card.warn{background:#fff8e1;border-color:#f3dc9a}
+.steps2{list-style:none;margin:6px 0 0;padding:0;position:relative}
+.steps2 li{position:relative;padding:0 0 22px 34px}.steps2 li::before{content:'';position:absolute;left:0;top:1px;width:20px;height:20px;border-radius:50%;background:#d9dcef}
+.steps2 li::after{content:'';position:absolute;left:9px;top:22px;bottom:0;width:2px;background:#e1e4f2}.steps2 li:last-child::after{display:none}
+.steps2 li.done::before{background:#6c5ce7}.steps2 li.now::before{background:#6c5ce7;box-shadow:0 0 0 5px #e0dcff}.steps2 li.bad::before{background:#d92d20}
+.steps2 small{display:block;color:#7a7f9c}
+.btn.danger,button.danger{background:#fde8e6!important;color:#b42318!important}
+body .view-tog button{background:transparent!important;color:#5f6485!important;box-shadow:none!important;padding:6px 14px!important}body .view-tog button.on{background:#fff!important;color:#14162b!important;box-shadow:0 1px 3px #14162b22!important}
+
+/* Chỉnh chung cho màn hình rộng: nút, tab phân đoạn */
+@media(min-width:900px){
+  body.tutor-app .actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  body.tutor-app .actions .btn,body.tutor-app .actions>form,body.tutor-app .actions button{width:auto;flex:0 0 auto;margin:0}
+  body.tutor-app .actions .btn,body.tutor-app .actions button{padding:10px 22px}
+  body.tutor-app .seg{display:inline-flex;background:#ebedf7;border-radius:12px;padding:4px;gap:2px;margin-bottom:12px}
+  body.tutor-app .seg a,body.tutor-app .seg button{flex:none;padding:8px 18px;border-radius:9px;font-weight:700;font-size:14px;color:#5f6485;text-decoration:none;background:transparent}
+  body.tutor-app .seg a.on,body.tutor-app .seg button.on{background:#14162b!important;color:#fff!important;box-shadow:none}
+  body.tutor-app .chips.solid button.on,body.tutor-app .chips.solid a.on{background:#14162b;border-color:#14162b;color:#fff}
+  body.tutor-app .card.menu a{text-decoration:none}
+}
+@media(min-width:900px){
+  body.tutor-app main>form:not(.pt-cols):not(.cols2),body.tutor-app main>.card:not(.menu){max-width:860px}
+  body.tutor-app .card.tint,body.tutor-app .push,body.tutor-app .card.active{background:#f1efff!important;border-color:#dcd7ff!important}
+}

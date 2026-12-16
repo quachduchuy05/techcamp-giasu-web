@@ -264,6 +264,7 @@ class GiasuApplicationTests {
 		ok(post("/gs/lich-ranh").param("slot", "T2-8").param("slot", "T3-10").param("slot", "XX-1"), tutor);
 		assertEquals(true, html("/gs/lich-ranh", tutor).contains("2 khung"));
 		assertEquals("T2 08:00 · T3 10:00", tutors.findById(t.getId()).orElseThrow().getSchedule());
+		for (String sub : new String[]{"xac-minh", "nop", "trang-thai", "lich-gap", "bo-sung", "ket-qua"}) page("/gs/ho-so/" + sub, tutor);
 		// Học thử: phụ huynh đánh giá và chọn bước tiếp theo
 		var trial = new techcamp.giasu.model.Lesson();
 		trial.setTutor(t); trial.setParent(accounts.findByUsername("0900000001").orElseThrow()); trial.setStudentName("Bé Thử");
