@@ -3,7 +3,13 @@
 <body>
 <th:block th:fragment="map">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <div class="radar-box">
+  <div class="view-tog" th:if="${mode != 'waiting'}"><button type="button" class="on" data-view="radar">Radar</button><button type="button" data-view="map">Bản đồ</button></div>
+  <div class="rd2" id="rd2" th:if="${mode != 'waiting'}">
+    <i class="ring r1"><em id="rd2-l1"></em></i><i class="ring r2"><em id="rd2-l2"></em></i>
+    <img class="bear" th:src="@{/css/mascot-base.png}" alt="">
+    <div id="rd2-dots"></div>
+  </div>
+  <div class="radar-box" id="mapbox" th:style="${mode != 'waiting'} ? 'display:none'">
     <div id="radar-map" style="height:380px"></div>
     <div class="radar-status" id="radar-status" aria-live="polite">Đang xác định vị trí…</div>
     <th:block th:if="${mode != 'waiting'}">

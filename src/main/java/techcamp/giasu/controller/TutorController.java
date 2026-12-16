@@ -198,6 +198,30 @@ public class TutorController {
         return saved(ra);
     }
 
+    /** Các trang con của hồ sơ ứng tuyển: xác minh, nộp, trạng thái, lịch gặp, bổ sung, kết quả. */
+    @GetMapping("/ho-so/{page:xac-minh|nop|trang-thai|lich-gap|bo-sung|ket-qua}")
+    String profilePage(@PathVariable String page, Principal principal, Model model) {
+        TutorProfile t = core.tutor(principal);
+        var certList = certificates.findByTutor(t);
+        model.addAttribute("t", t);
+        model.addAttribute("certs", certList);
+        model.addAttribute("stage", techcamp.giasu.service.ReviewFlow.stage(t, certList.stream().anyMatch(c -> c.getStatus() == Approval.PENDING)));
+        model.addAttribute("supplementLines", t.getSupplement() == null || t.getSupplement().isBlank() ? List.<String>of() : List.of(t.getSupplement().split("\n")));
+        model.addAttribute("meetings", meetingSlots.findByTutorOrderByStartAtDesc(t).stream().filter(m -> m.getStatus() != SlotStatus.OPEN).toList());
+        model.addAttribute("meeting", meetingSlots.findByTutorOrderByStartAtDesc(t).stream().filter(m -> m.getStatus() != SlotStatus.OPEN).findFirst().orElse(null));
+        model.addAttribute("office", core.setting("OFFICE_ADDRESS", "Văn phòng CoreLink"));
+        var checks = new ArrayList<Check>();
+        checks.add(new Check("CCCD và ảnh chân dung", t.getIdentityStatus() != Approval.NONE));
+        checks.add(new Check("Bằng cấp, chứng chỉ", !certList.isEmpty()));
+        checks.add(new Check("Môn và cấp lớp dạy", t.getSubjects() != null && !t.getSubjects().isBlank()));
+        checks.add(new Check("Học phí và khu vực", t.getFee() > 0 && t.getArea() != null && !t.getArea().isBlank()));
+        checks.add(new Check("Cam kết Thông tư 29/2024 & 19/2026", t.getCommittedAt() != null));
+        model.addAttribute("checks", checks);
+        model.addAttribute("ready", checks.stream().limit(4).allMatch(Check::ok));
+        model.addAttribute("page", page);
+        return "gs/sub";
+    }
+
     @PostMapping("/ho-so/gui-duyet")
     String submit(Principal principal, @RequestParam(defaultValue = "false") boolean commit, RedirectAttributes ra) {
         TutorProfile t = core.tutor(principal);
@@ -261,6 +285,20 @@ public class TutorController {
         if (x.getHandler() != null) core.notify(x.getHandler(), "Gia sư đã gửi giải trình cho phiếu \"" + x.getSubject() + "\"", "/admin/phieu/" + id);
         ra.addFlashAttribute("ok", "Đã gửi giải trình.");
         return "redirect:/gs/vi-pham";
+    }
+
+    /** Xin đổi lịch gặp: trả khung giờ về danh sách trống để quản trị mời lại. */
+    @PostMapping("/ho-so/lich-gap/doi")
+    String rescheduleMeeting(Principal principal, RedirectAttributes ra) {
+        TutorProfile t = core.tutor(principal);
+        var slot = meetingSlots.findByTutorOrderByStartAtDesc(t).stream()
+                .filter(m -> m.getStatus() == SlotStatus.INVITED || m.getStatus() == SlotStatus.CONFIRMED).findFirst()
+                .orElseThrow(() -> new techcamp.giasu.service.BizException("Hiện chưa có lịch mời gặp."));
+        slot.setStatus(SlotStatus.OPEN);
+        slot.setTutor(null);
+        if (slot.getHost() != null) core.notify(slot.getHost(), t.getAccount().getFullName() + " xin đổi lịch gặp.", "/admin/lich-moi-gap");
+        ra.addFlashAttribute("ok", "Đã gửi đề nghị đổi lịch, quản trị viên sẽ mời lại.");
+        return "redirect:/gs/ho-so/lich-gap";
     }
 
     @PostMapping("/ho-so/lich-gap/xac-nhan")

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Hồ sơ ứng tuyển - CoreLink Tutor</title></head>
+<body><main>
+<div class="tabs2 pt-tabs">
+  <a th:href="@{/gs/ho-so}">Hồ sơ</a>
+  <a th:href="@{/gs/ho-so/xac-minh}" th:classappend="${page == 'xac-minh'} ? 'on'">Xác minh &amp; bằng cấp</a>
+  <a th:href="@{/gs/ho-so/nop}" th:classappend="${page == 'nop'} ? 'on'">Nộp hồ sơ</a>
+  <a th:href="@{/gs/ho-so/trang-thai}" th:classappend="${page == 'trang-thai'} ? 'on'">Trạng thái</a>
+  <a th:href="@{/gs/ho-so/lich-gap}" th:classappend="${page == 'lich-gap'} ? 'on'">Lịch mời gặp</a>
+  <a th:href="@{/gs/ho-so/bo-sung}" th:classappend="${page == 'bo-sung'} ? 'on'">Bổ sung</a>
+  <a th:href="@{/gs/ho-so/ket-qua}" th:classappend="${page == 'ket-qua'} ? 'on'">Kết quả</a>
+  <a th:href="@{/gs/kiem-tra}">Bài kiểm tra</a>
+  <a th:href="@{/gs/lich-ranh}">Lịch rảnh</a>
+  <a th:href="@{/gia-su/{id}/danh-thiep(id=${t.id})}">Chia sẻ hồ sơ</a>
+</div>
+
+<!-- Xác minh và bằng cấp -->
+<th:block th:if="${page == 'xac-minh'}">
+<h1>Xác minh và bằng cấp</h1><p class="sub">Chỉ hiển thị nhãn đã duyệt sau khi Admin đối chiếu</p>
+<div class="pt-cols">
+  <div class="pt-stack">
+    <section class="pt-card"><div class="pt-h"><h2>Xác minh danh tính (CCCD)</h2><span class="pt-chip" th:text="${t.identityStatus.label}"></span></div>
+      <div class="tiles"><div class="tile" th:classappend="${t.idFront != null} ? 'ok'"><b>CCCD mặt trước</b><small th:text="${t.idFront != null} ? 'Đã tải' : 'Chưa tải'"></small></div>
+        <div class="tile" th:classappend="${t.idBack != null} ? 'ok'"><b>CCCD mặt sau</b><small th:text="${t.idBack != null} ? 'Đã tải' : 'Chưa tải'"></small></div>
+        <div class="tile" th:classappend="${t.portrait != null} ? 'ok'"><b>Ảnh chân dung</b><small th:text="${t.portrait != null} ? 'Đã tải' : 'Chưa tải'"></small></div></div>
+      <p class="pt-note">🛡 Thông tin CCCD ẩn hoàn toàn với phụ huynh. Chỉ dùng để đối chiếu tại văn phòng.</p>
+      <form th:if="${t.identityStatus.name() == 'NONE' or t.identityStatus.name() == 'REJECTED'}" th:action="@{/gs/ho-so/cccd}" method="post" enctype="multipart/form-data">
+        <label>Mặt trước CCCD</label><input type="file" name="front" accept="image/png,image/jpeg" required>
+        <label>Mặt sau CCCD</label><input type="file" name="back" accept="image/png,image/jpeg" required>
+        <label>Ảnh chân dung</label><input type="file" name="portrait" accept="image/png,image/jpeg" required>
+        <button class="btn">Gửi xác minh</button></form></section>
+    <section class="pt-card"><div class="pt-h"><h2>Bằng cấp và chứng chỉ</h2></div>
+      <p class="muted" th:if="${#lists.isEmpty(certs)}">Chưa có bằng cấp nào.</p>
+      <div class="pt-row" th:each="c : ${certs}"><span><a th:href="@{/tep/{f}(f=${c.file})}" target="_blank"><b th:text="${c.title}"></b></a><small th:text="${c.note}"></small></span>
+        <em class="pt-chip" th:classappend="${c.status.name() == 'APPROVED'} ? 'g' : (${c.status.name() == 'REJECTED'} ? 'r' : 'y')" th:text="${c.status.label}"></em>
+        <form th:action="@{/gs/ho-so/bang-cap/{id}/xoa(id=${c.id})}" method="post" data-confirm="Xóa bằng cấp này?"><button class="link">Xóa</button></form></div>
+      <form th:action="@{/gs/ho-so/bang-cap}" method="post" enctype="multipart/form-data">
+        <label>Tên bằng cấp</label><input name="title" required maxlength="200">
+        <label>Ảnh</label><input type="file" name="file" accept="image/png,image/jpeg" required>
+        <button class="btn ghost">Thêm bằng cấp</button></form></section>
+  </div>
+  <div class="pt-stack"><section class="pt-card"><div class="pt-h"><h2>Trạng thái nhãn</h2></div>
+    <div class="pt-row"><span>Đã xác minh &amp; ký HĐ</span><em class="pt-chip" th:classappend="${t.verified} ? 'g'" th:text="${t.verified} ? 'Đã có' : 'Chưa'"></em></div>
+    <div class="pt-row"><span>Bằng cấp</span><em class="pt-chip y" th:text="${#lists.size(certs.?[status.name() == 'APPROVED'])} + '/' + ${#lists.size(certs)} + ' đã duyệt'"></em></div>
+    <p class="muted">Nhãn hiển thị sau khi Admin đối chiếu và bạn ký hợp đồng tại văn phòng.</p></section>
+    <section class="pt-card warn" th:if="${stage != null and stage.name() == 'SUPPLEMENT'}"><b>Cần bổ sung hồ sơ</b> · <a th:href="@{/gs/ho-so/bo-sung}">Xem chi tiết</a></section></div>
+</div></th:block>
+
+<!-- Nộp hồ sơ -->
+<th:block th:if="${page == 'nop'}">
+<h1>Nộp hồ sơ ứng tuyển</h1><p class="sub">Chỉ gửi được khi đủ các mục bắt buộc</p>
+<div class="pt-cols">
+  <section class="pt-card"><div class="pt-h"><h2>Kiểm tra trước khi gửi duyệt</h2></div>
+    <p class="chk" th:each="c : ${checks}" th:text="(${c.ok} ? '✅ ' : '❌ ') + ${c.label}"></p></section>
+  <form class="pt-card" th:action="@{/gs/ho-so/gui-duyet}" method="post">
+    <div class="pt-h"><h2>Gửi duyệt</h2><span class="pt-chip" th:text="${t.profileStatus.label}"></span></div>
+    <label class="opt2"><input type="checkbox" name="commit" value="true" required><span>Tôi cam kết thông tin đúng sự thật và không dạy thêm thu tiền học sinh chính khóa của mình</span></label>
+    <p class="pt-note">🔒 Sau khi gửi, các mục đang duyệt sẽ bị khóa sửa.</p>
+    <button class="btn" th:disabled="${!ready or t.profileStatus.name() == 'PENDING' or t.profileStatus.name() == 'APPROVED'}">Gửi duyệt</button>
+    <p class="muted">Nút sáng lên khi mọi mục bắt buộc đủ.</p></form>
+</div></th:block>
+
+<!-- Trạng thái -->
+<th:block th:if="${page == 'trang-thai'}">
+<h1>Trạng thái hồ sơ ứng tuyển</h1><p class="sub">Cập nhật mỗi khi trạng thái thay đổi</p>
+<div class="pt-cols">
+  <section class="pt-card"><div class="pt-h"><h2 th:text="'Hồ sơ HS-' + ${#numbers.formatInteger(t.id, 4)}"></h2><span class="pt-chip" th:if="${stage}" th:text="${stage.label}"></span></div>
+    <ol class="steps2">
+      <li th:class="${stage != null} ? 'done'"><b>Đã nộp</b><small th:text="${t.submittedAt != null} ? ${#temporals.format(t.submittedAt, 'dd/MM')} : '—'"></small></li>
+      <li th:class="${stage != null and stage.name() != 'SUBMITTED'} ? 'done'"><b>Đang xét duyệt</b></li>
+      <li th:class="${stage != null and (stage.name() == 'SUPPLEMENT')} ? 'now' : ''"><b>Cần bổ sung</b></li>
+      <li th:class="${stage != null and (stage.name() == 'INVITED')} ? 'now' : ''"><b>Mời gặp</b></li>
+      <li th:class="${stage != null and stage.name() == 'PASSED'} ? 'done' : (${stage != null and stage.name() == 'FAILED'} ? 'bad' : '')"><b>Đạt / Không đạt</b></li>
+    </ol></section>
+  <div class="pt-stack">
+    <section class="pt-card"><div class="pt-h"><h2>Bước tiếp theo</h2></div>
+      <p class="muted" th:if="${stage == null}">Hãy hoàn thiện và <a th:href="@{/gs/ho-so/nop}">nộp hồ sơ</a>.</p>
+      <p th:if="${stage != null and stage.name() == 'SUPPLEMENT'}">Admin yêu cầu bổ sung. <a th:href="@{/gs/ho-so/bo-sung}">Xem chi tiết</a></p>
+      <p th:if="${stage != null and stage.name() == 'INVITED'}">Bạn có lịch gặp văn phòng. <a th:href="@{/gs/ho-so/lich-gap}">Xác nhận lịch</a></p>
+      <p th:if="${stage != null and (stage.name() == 'SUBMITTED' or stage.name() == 'REVIEWING')}">Hồ sơ đang được xét, vui lòng chờ.</p>
+      <p th:if="${stage != null and (stage.name() == 'PASSED' or stage.name() == 'FAILED')}"><a th:href="@{/gs/ho-so/ket-qua}">Xem kết quả</a></p></section>
+    <form class="pt-card" th:if="${t.profileStatus.name() == 'PENDING'}" th:action="@{/gs/ho-so/rut}" method="post" data-confirm="Rút hồ sơ ứng tuyển?">
+      <div class="pt-h"><h2>Rút hồ sơ</h2></div><p class="muted">Bạn có thể rút khi chưa có kết quả.</p>
+      <label>Lý do rút</label><select name="reason"><option>Đã tìm được công việc khác</option><option>Không còn nhu cầu dạy</option><option>Muốn chỉnh sửa lại hồ sơ</option><option>Lý do khác</option></select>
+      <button class="btn danger">Rút hồ sơ ứng tuyển</button></form>
+  </div>
+</div></th:block>
+
+<!-- Lịch mời gặp -->
+<th:block th:if="${page == 'lich-gap'}">
+<h1>Lịch mời gặp văn phòng</h1><p class="sub">Đối chiếu CCCD, trao đổi chuyên môn, ký hợp đồng</p>
+<div class="pt-cols">
+  <section class="pt-card"><div class="pt-h"><h2>Khung giờ gặp</h2></div>
+    <p class="muted" th:if="${#lists.isEmpty(meetings)}">Hiện chưa có lịch mời gặp.</p>
+    <div class="pt-row" th:each="m : ${meetings}"><span><b th:text="${#temporals.format(m.startAt, 'EEEE dd/MM · HH:mm')}"></b></span><em class="pt-chip" th:text="${m.status.label}"></em></div>
+    <div class="actions" th:if="${meeting != null and meeting.status.name() == 'INVITED'}">
+      <form th:action="@{/gs/ho-so/lich-gap/xac-nhan}" method="post"><button class="btn">✓ Xác nhận lịch</button></form>
+      <form th:action="@{/gs/ho-so/lich-gap/doi}" method="post"><button class="btn ghost">Xin đổi lịch</button></form></div>
+    <div class="actions" th:if="${meeting != null and meeting.status.name() == 'CONFIRMED'}">
+      <form th:action="@{/gs/ho-so/lich-gap/doi}" method="post" data-confirm="Xin đổi lịch gặp?"><button class="btn ghost">Xin đổi lịch</button></form></div></section>
+  <section class="pt-card"><div class="pt-h"><h2>Văn phòng CoreLink</h2></div>
+    <p th:text="'📍 ' + ${office}"></p>
+    <div class="pt-h"><h2>Giấy tờ cần mang</h2></div>
+    <p class="chk">☑ CCCD bản gốc</p><p class="chk">☑ Bằng cấp bản gốc</p><p class="chk">☑ Chứng chỉ, thành tích</p>
+    <p class="muted">Buổi gặp gồm đối chiếu CCCD, trao đổi chuyên môn và ký hợp đồng.</p></section>
+</div></th:block>
+
+<!-- Bổ sung -->
+<th:block th:if="${page == 'bo-sung'}">
+<h1>Bổ sung hồ sơ</h1><p class="sub" th:text="'Admin đã đánh dấu ' + ${#lists.size(supplementLines)} + ' mục thiếu hoặc sai'"></p>
+<div class="pt-cols">
+  <div class="pt-stack">
+    <p class="muted" th:if="${#lists.isEmpty(supplementLines)}">Hiện không có mục nào cần bổ sung.</p>
+    <section class="pt-card warn" th:each="l : ${supplementLines}"><div class="pt-h"><h2 th:text="${l}"></h2><span class="pt-chip y">Cần bổ sung</span></div></section>
+  </div>
+  <section class="pt-card"><div class="pt-h"><h2>Cách bổ sung</h2></div>
+    <p class="muted">Chỉ cần sửa đúng các mục đã đánh dấu: tải lại tệp ở <a th:href="@{/gs/ho-so/xac-minh}">Xác minh &amp; bằng cấp</a> hoặc sửa thông tin ở <a th:href="@{/gs/ho-so}">Hồ sơ</a>, rồi gửi lại.</p>
+    <form th:action="@{/gs/ho-so/gui-duyet}" method="post" th:if="${stage != null and stage.name() == 'SUPPLEMENT'}">
+      <label class="opt2"><input type="checkbox" name="commit" value="true" required><span>Tôi cam kết thông tin đúng sự thật</span></label>
+      <button class="btn">Gửi lại hồ sơ</button></form></section>
+</div></th:block>
+
+<!-- Kết quả -->
+<th:block th:if="${page == 'ket-qua'}">
+<h1>Kết quả ứng tuyển</h1><p class="sub" th:text="'HS-' + ${#numbers.formatInteger(t.id, 4)}"></p>
+<p class="muted" th:if="${stage == null or stage.isOpen()}">Hồ sơ chưa có kết quả.</p>
+<div class="pt-note" th:if="${stage != null and stage.name() == 'PASSED'}">🎉 Hồ sơ đạt. Hồ sơ của bạn đã hiển thị công khai.</div>
+<div class="pt-cols" th:if="${stage != null and stage.name() == 'FAILED'}">
+  <div class="stack"><div class="pt-note" th:if="${t.resubmitAfter != null}" th:text="'Hồ sơ chưa đạt. Bạn có thể nộp lại từ ' + ${#temporals.format(t.resubmitAfter, 'dd/MM/yyyy')} + '.'"></div>
+    <section class="pt-card"><div class="pt-h"><h2>Lý do không đạt</h2></div><b th:text="${t.failReason}"></b><p class="muted" th:text="${t.failNote}"></p></section></div>
+  <section class="pt-card"><div class="pt-h"><h2>Nộp lại hồ sơ</h2></div>
+    <p class="muted" th:text="${t.resubmitAfter != null} ? 'Mở lại sau: ' + ${#temporals.format(t.resubmitAfter, 'dd/MM/yyyy')} : ''"></p>
+    <a class="btn" th:href="@{/gs/ho-so}">Chỉnh sửa và nộp lại</a></section>
+</div></th:block>
+</main></body></html>
