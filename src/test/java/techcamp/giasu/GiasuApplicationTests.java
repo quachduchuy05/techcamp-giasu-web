@@ -549,7 +549,7 @@ class GiasuApplicationTests {
 		page("/admin/phieu/" + ticket.getId(), support);
 
 		// Tra cứu: danh sách lọc theo khu vực, hiện thông tin gia sư và lịch sử yêu cầu của phụ huynh
-		assertEquals(true, html("/admin/nguoi-dung?role=TUTOR&area=Cầu Giấy", admin).contains("Lớp đang dạy:"));
+		assertEquals(true, html("/admin/nguoi-dung?role=TUTOR&area=Cầu Giấy", admin).contains("Xác minh"));
 		assertEquals(false, html("/admin/nguoi-dung?role=PARENT&area=Hà Đông", admin).contains("0900000001"));
 		assertEquals(true, html("/admin/nguoi-dung/" + parentId, admin).contains("/admin/yeu-cau/" + request.getId()));
 

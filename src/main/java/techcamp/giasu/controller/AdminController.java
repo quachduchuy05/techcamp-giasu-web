@@ -286,6 +286,13 @@ public class AdminController {
         model.addAttribute("role", role);
         model.addAttribute("q", q);
         model.addAttribute("locked", locked);
+        var parentsAll = accounts.findByRoleOrderByCreatedAtDesc(Role.PARENT);
+        var tutorsAll = accounts.findByRoleOrderByCreatedAtDesc(Role.TUTOR);
+        model.addAttribute("cParent", parentsAll.size());
+        model.addAttribute("cTutor", tutorsAll.size());
+        model.addAttribute("kActive", tutorsAll.stream().filter(a -> !a.isLocked()).count());
+        model.addAttribute("kLocked", tutorsAll.stream().filter(Account::isLocked).count());
+        model.addAttribute("kPending", tutors.findAll().stream().filter(t -> !t.isVerified()).count());
         return "admin/users";
     }
 
