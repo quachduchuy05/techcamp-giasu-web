@@ -60,6 +60,29 @@ public class TutorController {
         model.addAttribute("invites", invites.stream().filter(i -> i.getStatus() == InviteStatus.PENDING).toList());
         model.addAttribute("items", classes(t).stream().filter(i -> !asked.contains(i.id())).toList());
         model.addAttribute("subjects", split(t.getSubjects()));
+        var all = lessons.findByTutorOrderByStartAtDesc(t);
+        var now = LocalDateTime.now();
+        var weekStart = now.toLocalDate().with(java.time.DayOfWeek.MONDAY).atStartOfDay();
+        model.addAttribute("today", all.stream().filter(l -> l.getStartAt().toLocalDate().equals(now.toLocalDate()) && l.getStatus() != LessonStatus.CANCELLED)
+                .sorted(Comparator.comparing(Lesson::getStartAt)).toList());
+        model.addAttribute("kUpcoming", all.stream().filter(l -> l.getStatus() == LessonStatus.UPCOMING && l.getStartAt().isAfter(now)).count());
+        model.addAttribute("kClasses", all.stream().filter(l -> l.getStatus() == LessonStatus.UPCOMING || l.getStatus() == LessonStatus.ONGOING)
+                .map(l -> l.getStudentName() + "|" + l.getSubject()).distinct().count());
+        model.addAttribute("kWeek", all.stream().filter(l -> !l.getStartAt().isBefore(weekStart) && l.getStartAt().isBefore(weekStart.plusDays(7)) && l.getStatus() != LessonStatus.CANCELLED).count());
+        var rv = reviews.findByTutorAndHiddenFalseOrderByCreatedAtDesc(t);
+        model.addAttribute("kRating", rv.stream().mapToInt(Review::getStars).average().orElse(0));
+        model.addAttribute("kReviews", rv.size());
+        var reportLimit = core.number("REPORT_DEADLINE_HOURS", 24);
+        model.addAttribute("kReports", all.stream().filter(l -> l.getStatus() == LessonStatus.DONE && l.getReportedAt() == null).count());
+        int done = 0, total = 6;
+        if (t.getBio() != null && !t.getBio().isBlank()) done++;
+        if (t.getSubjects() != null && !t.getSubjects().isBlank() && t.getFee() > 0) done++;
+        if (t.getArea() != null && !t.getArea().isBlank()) done++;
+        if (t.getIdentityStatus() == Approval.APPROVED || t.getIdFront() != null) done++;
+        if (certificates.findByTutor(t).size() > 0) done++;
+        if (t.getAchievements() != null && !t.getAchievements().isBlank()) done++;
+        model.addAttribute("complete", done * 100 / total);
+        model.addAttribute("notes", core.notes(core.me(principal)).stream().limit(3).toList());
         return "gs/home";
     }
 
