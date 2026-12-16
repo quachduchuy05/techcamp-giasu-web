@@ -21,6 +21,7 @@ public class TutorProfile {
     private int experienceYears;
     @Column(length = 2000) private String achievements;
     private String schedule;
+    @Column(length = 400) private String freeSlots;
     private String avatar;
     private String idFront;
     private String idBack;

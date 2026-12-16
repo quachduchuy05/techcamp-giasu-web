@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Lịch rảnh - CoreLink Tutor</title></head>
+<body><main>
+<form th:action="@{/gs/lich-ranh}" method="post">
+<div class="pt-top"><div><h1>Lịch rảnh trong tuần</h1><p class="sub">Bấm vào ô để bật hoặc tắt khung giờ rảnh</p></div>
+  <button class="btn">Lưu lịch rảnh</button></div>
+<div class="pt-cols">
+  <section class="pt-card"><div class="free-grid">
+    <span></span><b th:each="d : ${days}" th:text="${d}"></b>
+    <th:block th:each="h : ${hours}">
+      <span class="hr" th:text="${#numbers.formatInteger(h, 2)} + ':00'"></span>
+      <label th:each="d : ${days}" class="slot"><input type="checkbox" name="slot" th:value="${d} + '-' + ${h}" th:checked="${on.contains(d + '-' + h)}"><span>Rảnh</span></label>
+    </th:block>
+  </div></section>
+  <div class="pt-stack"><section class="pt-card"><div class="pt-h"><h2>Tóm tắt tuần</h2></div>
+    <div class="pt-row"><span>Khung giờ rảnh</span><b th:text="${count} + ' khung'"></b></div>
+    <div class="pt-row"><span>Đã có lớp</span><b th:text="${booked} + ' buổi'"></b></div>
+    <p class="muted">Phụ huynh nhìn thấy lịch rảnh này trên hồ sơ của bạn.</p></section></div>
+</div>
+</form>
+</main></body></html>

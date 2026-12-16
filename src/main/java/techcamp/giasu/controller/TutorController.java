@@ -490,9 +490,43 @@ public class TutorController {
 
         public record Day(java.time.LocalDate date, String name, List<Lesson> lessons) {}
 
+    static final String[] DAYS = {"T2", "T3", "T4", "T5", "T6", "T7", "CN"};
+    static final int[] HOURS = {8, 10, 14, 16, 18, 20};
+
+    @GetMapping("/lich-ranh")
+    String freeSlots(Principal principal, Model model) {
+        TutorProfile t = core.tutor(principal);
+        var set = new java.util.HashSet<>(java.util.Arrays.asList((t.getFreeSlots() == null ? "" : t.getFreeSlots()).split(",")));
+        model.addAttribute("t", t);
+        model.addAttribute("days", DAYS);
+        model.addAttribute("hours", HOURS);
+        model.addAttribute("on", set);
+        model.addAttribute("count", set.stream().filter(s -> !s.isBlank()).count());
+        var monday = java.time.LocalDate.now().with(java.time.DayOfWeek.MONDAY).atStartOfDay();
+        model.addAttribute("booked", lessons.findByTutorOrderByStartAtDesc(t).stream()
+                .filter(l -> l.getStatus() != LessonStatus.CANCELLED && !l.getStartAt().isBefore(monday) && l.getStartAt().isBefore(monday.plusDays(7))).count());
+        return "gs/free";
+    }
+
+    @PostMapping("/lich-ranh")
+    String saveFreeSlots(Principal principal, @RequestParam(required = false) List<String> slot, RedirectAttributes ra) {
+        TutorProfile t = core.tutor(principal);
+        var valid = new ArrayList<String>();
+        for (String s : slot == null ? List.<String>of() : slot) {
+            String[] p = s.split("-");
+            if (p.length == 2 && java.util.Arrays.asList(DAYS).contains(p[0]) && java.util.Arrays.stream(HOURS).anyMatch(h -> String.valueOf(h).equals(p[1]))) valid.add(s);
+        }
+        t.setFreeSlots(String.join(",", valid));
+        var byDay = new LinkedHashMap<String, List<String>>();
+        for (String d : DAYS) for (int h : HOURS) if (valid.contains(d + "-" + h)) byDay.computeIfAbsent(d, k -> new ArrayList<>()).add(String.format("%02d:00", h));
+        t.setSchedule(byDay.entrySet().stream().map(e -> e.getKey() + " " + String.join(", ", e.getValue())).collect(Collectors.joining(" · ")));
+        ra.addFlashAttribute("ok", "Đã lưu lịch rảnh.");
+        return "redirect:/gs/lich-ranh";
+    }
+
     @GetMapping("/lich-day")
     String schedule(Principal principal, @RequestParam(required = false) LessonType type,
-                    @RequestParam(defaultValue = "next") String tab, @RequestParam(defaultValue = "0") int week, Model model) {
+                    @RequestParam(defaultValue = "week") String tab, @RequestParam(defaultValue = "0") int week, Model model) {
         rules.autoConfirm();
         TutorProfile t = core.tutor(principal);
         if ("week".equals(tab)) {

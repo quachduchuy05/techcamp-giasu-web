@@ -261,6 +261,9 @@ class GiasuApplicationTests {
 		page("/buoi-hoc", parent);
 		assertEquals(true, lessons.findById(offered.getId()).orElseThrow().isSelfConfirmed());
 		page("/gs/lich-day?tab=week", tutor);
+		ok(post("/gs/lich-ranh").param("slot", "T2-8").param("slot", "T3-10").param("slot", "XX-1"), tutor);
+		assertEquals(true, html("/gs/lich-ranh", tutor).contains("2 khung"));
+		assertEquals("T2 08:00 · T3 10:00", tutors.findById(t.getId()).orElseThrow().getSchedule());
 
 				// Hủy yêu cầu phải chọn nhóm lý do
 		String cancelUrl = ok(post("/ph/yeu-cau").param("type", "ROUTE").param("subject", "Toán").param("grade", "THCS").param("area", "Cầu Giấy").param("address", "Số 3"), parent);
