@@ -38,13 +38,14 @@ public class TutorController {
     private final techcamp.giasu.service.LessonRules rules;
     private final Questions questions;
     private final TestResults results;
+    private final Reviews reviews;
     private final ProfileChanges profileChanges;
     private final MeetingSlots meetingSlots;
 
     public TutorController(Questions questions, TestResults results, techcamp.giasu.service.LessonRules rules, Certificates certificates, Requests requests, Invitations invitations, Lessons lessons,
                            Students students, Receipts receipts, Parents parents, Core core, Matching matching,
-                           ProfileChanges profileChanges, MeetingSlots meetingSlots) {
-        this.profileChanges = profileChanges; this.meetingSlots = meetingSlots;
+                           ProfileChanges profileChanges, MeetingSlots meetingSlots, Reviews reviews) {
+        this.reviews = reviews; this.profileChanges = profileChanges; this.meetingSlots = meetingSlots;
         this.certificates = certificates; this.requests = requests; this.invitations = invitations;
         this.lessons = lessons; this.students = students; this.receipts = receipts; this.parents = parents;
         this.core = core; this.matching = matching; this.rules = rules; this.questions = questions; this.results = results;
@@ -182,6 +183,18 @@ public class TutorController {
     }
 
     /** Gia sư xác nhận sẽ đến buổi mời gặp tại văn phòng. */
+    /** Gia sư báo cáo một đánh giá sai sự thật để quản trị kiểm duyệt. */
+    @PostMapping("/danh-gia/{id}/bao-cao")
+    String reportReview(@PathVariable Long id, @RequestParam String reason, Principal principal, RedirectAttributes ra) {
+        TutorProfile t = core.tutor(principal);
+        Review r = reviews.findById(id).filter(x -> x.getTutor().getId().equals(t.getId())).orElseThrow(Core::notFound);
+        Core.require(!reason.isBlank(), "Hãy nêu lý do báo cáo.");
+        r.setReportReason(Core.text(reason, 200));
+        r.setReportedAt(LocalDateTime.now());
+        ra.addFlashAttribute("ok", "Đã gửi báo cáo, quản trị sẽ kiểm duyệt.");
+        return "redirect:/gia-su/" + t.getId();
+    }
+
     @PostMapping("/ho-so/lich-gap/xac-nhan")
     String confirmMeeting(Principal principal, RedirectAttributes ra) {
         TutorProfile t = core.tutor(principal);

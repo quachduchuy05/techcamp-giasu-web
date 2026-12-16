@@ -2,6 +2,12 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title>Chi tiết người dùng - CoreLink</title></head>
 <body><main>
+<div class="kpis" th:if="${tutorProfile != null and row != null}">
+  <div class="kpi"><small>Lớp đang dạy</small><b th:text="${row.classes}"></b><span class="flat" th:text="${row.done} + ' buổi đã dạy'"></span></div>
+  <div class="kpi"><small>Đánh giá</small><b th:text="${row.rating > 0} ? ${#numbers.formatDecimal(row.rating, 1, 1)} + ' ★' : '—'"></b></div>
+  <div class="kpi"><small>Buổi bị hủy</small><b th:text="${#lists.size(lessons.?[status.name() == 'CANCELLED'])}"></b></div>
+  <div class="kpi"><small>Cảnh cáo / vi phạm</small><b th:text="${u.warnings} + ' / ' + ${#lists.size(violations)}"></b></div>
+</div>
 <div class="card">
   <h1 th:text="${u.fullName}"></h1>
   <p th:text="${u.role.label} + ' · ' + ${u.username} + ' · Số lần cảnh cáo: ' + ${u.warnings}"></p>

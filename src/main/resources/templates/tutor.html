@@ -58,7 +58,8 @@
 <div class="card">
   <h2>Đánh giá của phụ huynh</h2>
   <p class="muted" th:if="${#lists.isEmpty(reviews)}">Chưa có đánh giá.</p>
-  <p th:each="r : ${reviews}"><b th:text="${r.parent.fullName}"></b> <span class="stars" th:text="${'★'.repeat(r.stars)}"></span><br><span class="pre" th:text="${r.comment}"></span></p>
+  <p th:each="r : ${reviews}"><b th:text="${r.parent.fullName}"></b> <span class="stars" th:text="${'★'.repeat(r.stars)}"></span><br><span class="pre" th:text="${r.comment}"></span>
+    <form th:if="${me != null and me.role.name() == 'TUTOR' and me.id == t.account.id}" th:action="@{/gs/danh-gia/{id}/bao-cao(id=${r.id})}" method="post" class="row"><input name="reason" placeholder="Lý do báo cáo" required maxlength="200"><button class="ghost">Báo cáo</button></form></p>
   <form th:if="${me != null and me.role.name() == 'PARENT'}" th:action="@{/ph/danh-gia}" method="post">
     <input type="hidden" name="tutorId" th:value="${t.id}">
     <label>Đánh giá của bạn</label>

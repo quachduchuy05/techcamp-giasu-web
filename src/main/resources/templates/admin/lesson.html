@@ -2,18 +2,25 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title>Chi tiết buổi học - CoreLink</title></head>
 <body><main>
-<div class="card">
-  <h1 th:text="${l.subject} + ' #' + ${l.id}"></h1>
-  <p th:text="${l.studentName} + ' / ' + ${l.tutor.account.fullName} + ' · ' + ${#temporals.format(l.startAt, 'dd/MM/yyyy HH:mm')} + ' · ' + ${l.status.label}"></p>
-  <p th:if="${l.adminNote}" th:text="${l.adminNote}"></p>
-  <h2>Điểm danh GPS</h2>
-  <p class="muted" th:unless="${l.checkInAt}">Chưa điểm danh.</p>
-  <div th:replace="~{parts :: gps(${l})}"></div>
-  <h2>Báo cáo</h2>
-  <div th:replace="~{parts :: report(${l})}"></div>
-  <form th:if="${l.status.name() == 'DONE' and l.reportedAt == null}" th:action="@{/admin/buoi-hoc/{id}/nhac(id=${l.id})}" method="post"><button class="ghost">Nhắc gia sư nộp báo cáo</button></form>
+<div class="grid2">
+ <div class="stack">
+  <div class="panel">
+    <div class="ph"><b th:text="'B-' + ${#numbers.formatInteger(l.id, 4)} + ' · ' + ${l.subject}"></b>
+      <span class="pill v" th:text="${l.status.label}"></span></div>
+    <p th:text="${l.studentName} + ' / ' + ${l.tutor.account.fullName} + ' · ' + ${#temporals.format(l.startAt, 'dd/MM/yyyy HH:mm')}"></p>
+    <p class="muted" th:if="${l.adminNote}" th:text="${l.adminNote}"></p>
+  </div>
+  <div class="panel"><div class="ph"><b>Điểm danh GPS</b></div>
+    <p class="muted" th:unless="${l.checkInAt}">Chưa điểm danh.</p>
+    <div th:replace="~{parts :: gps(${l})}"></div></div>
+  <div class="panel"><div class="ph"><b>Báo cáo buổi học</b></div>
+    <div th:replace="~{parts :: report(${l})}"></div>
+    <form th:if="${l.status.name() == 'DONE' and l.reportedAt == null}" th:action="@{/admin/buoi-hoc/{id}/nhac(id=${l.id})}" method="post"><button class="btn sm ghost">Nhắc gia sư nộp báo cáo</button></form></div>
+ </div>
+ <form class="panel" th:action="@{/admin/buoi-hoc/{id}/trang-thai(id=${l.id})}" method="post">
+  <div class="ph"><b>Điều chỉnh trạng thái</b></div>
+  <label>Trạng thái<select name="status"><option th:each="x : ${statuses}" th:value="${x}" th:text="${x.label}" th:selected="${x == l.status}"></option></select></label>
+  <label>Lý do (bắt buộc)<textarea name="reason" required maxlength="200" rows="3"></textarea></label>
+  <button class="btn">Lưu và ghi nhật ký</button></form>
 </div>
-<form class="card row" th:action="@{/admin/buoi-hoc/{id}/trang-thai(id=${l.id})}" method="post">
-  <b>Điều chỉnh:</b><select name="status"><option th:each="x : ${statuses}" th:value="${x}" th:text="${x.label}" th:selected="${x == l.status}"></option></select>
-  <input name="reason" placeholder="Lý do (bắt buộc)" required maxlength="200"><button>Lưu</button></form>
 </main></body></html>
