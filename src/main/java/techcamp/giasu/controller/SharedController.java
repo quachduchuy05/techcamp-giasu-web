@@ -43,12 +43,13 @@ public class SharedController {
     private final techcamp.giasu.config.LoginGuard guard;
     private final PushService push;
     private final PasswordEncoder encoder;
+    private final ErasureRequests erasures;
 
     public SharedController(Matching matching, PushService push, Requests requests, Parents parents, Lessons lessons, Messages messages, Accounts accounts, Tutors tutors, Invitations invitations,
                             Tickets tickets, Notifications notifications, Certificates certificates, Core core,
                             PasswordEncoder encoder, techcamp.giasu.service.LessonRules rules,
-                            techcamp.giasu.config.LoginGuard guard) {
-        this.guard = guard;
+                            techcamp.giasu.config.LoginGuard guard, ErasureRequests erasures) {
+        this.guard = guard; this.erasures = erasures;
         this.rules = rules; this.matching = matching; this.push = push; this.requests = requests; this.parents = parents; this.lessons = lessons; this.messages = messages; this.accounts = accounts; this.tutors = tutors;
         this.invitations = invitations; this.tickets = tickets; this.notifications = notifications;
         this.certificates = certificates; this.core = core; this.encoder = encoder;
@@ -401,7 +402,26 @@ public class SharedController {
             if (secret == null) session.setAttribute("otp.setup", secret = techcamp.giasu.service.Totp.newSecret());
             model.addAttribute("secret", secret);
         }
+        model.addAttribute("erasurePending", !erasures.findByAccountAndStatus(me, ErasureStatus.PENDING).isEmpty());
         return "account";
+    }
+
+    /** Chủ tài khoản yêu cầu xóa dữ liệu cá nhân (Luật 91/2025/QH15): xác thực bằng mật khẩu, quản trị viên xử lý trong 72 giờ. */
+    @PostMapping("/tai-khoan/xoa-du-lieu")
+    String eraseRequest(Principal principal, @RequestParam String password, RedirectAttributes ra) {
+        Account me = core.me(principal);
+        Core.require(me.getRole() != Role.ADMIN, "Tài khoản quản trị không dùng chức năng này.");
+        Core.require(encoder.matches(password, me.getPassword()), "Mật khẩu không đúng.");
+        Core.require(erasures.findByAccountAndStatus(me, ErasureStatus.PENDING).isEmpty(),
+                "Bạn đã gửi yêu cầu, quản trị viên sẽ xử lý trong vòng 72 giờ.");
+        ErasureRequest e = new ErasureRequest();
+        e.setAccount(me); e.setVerified(true);
+        erasures.save(e);
+        accounts.findByRoleOrderByCreatedAtDesc(Role.ADMIN).stream()
+                .filter(a -> a.getAdminRole() == AdminRole.SUPER || a.getAdminRole() == AdminRole.SUPPORT)
+                .forEach(a -> core.notify(a, me.getFullName() + " gửi yêu cầu xóa dữ liệu cá nhân.", "/admin/yeu-cau-xoa"));
+        ra.addFlashAttribute("ok", "Đã gửi yêu cầu xóa dữ liệu. Chúng tôi sẽ xử lý trong vòng 72 giờ.");
+        return "redirect:/tai-khoan";
     }
 
     /** Mã QR để thêm vào ứng dụng xác thực. */

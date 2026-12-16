@@ -39,6 +39,9 @@ class GiasuApplicationTests {
 	@Autowired Questions questions;
 	@Autowired TestResults results;
 	@Autowired Settings settings;
+	@Autowired MeetingSlots meetingSlots;
+	@Autowired ProfileChanges profileChanges;
+	@Autowired ErasureRequests erasures;
 
 	final RequestPostProcessor parent = user("0900000001").roles("PARENT");
 	final RequestPostProcessor tutor = user("0900000002").roles("TUTOR");
@@ -279,7 +282,7 @@ class GiasuApplicationTests {
 		String dash = html("/admin", admin);
 		for (String part : new String[]{"adm-side", "adm-tabs", "Cần xử lý ngay", "Tuyển gia sư", "Hàng chờ hồ sơ"})
 			assertEquals(true, dash.contains(part), part);
-		assertEquals(true, html("/admin/duyet", admin).contains("Chờ duyệt"));
+		assertEquals(true, html("/admin/duyet", admin).contains("Cần bổ sung"));
 		assertEquals(true, html("/admin/thong-ke", admin).contains("Điểm trung bình"));
 		assertEquals(true, html("/admin/them", admin).contains("Đăng xuất"));
 		page("/ho-tro", parent);
@@ -414,6 +417,92 @@ class GiasuApplicationTests {
 		ok(post("/admin/duyet/gia-su/" + t5.getId() + "/phong-van").param("score", "8"), admin);
 		ok(post("/admin/duyet/gia-su/" + t5.getId() + "/phe-duyet"), admin);
 		assertEquals(true, tutors.findById(t5.getId()).orElseThrow().isVerified());
+
+		// ===== Quy trình duyệt hồ sơ mới =====
+		ok(post("/dang-ky").param("fullName", "Gia Sư Thử").param("username", "0933333333").param("password", "12345678")
+				.param("role", "TUTOR").param("agree", "true"), null);
+		var gt = user("0933333333").roles("TUTOR");
+		ok(multipart("/gs/ho-so").file(png("avatar")).param("fullName", "Gia Sư Thử").param("area", "Cầu Giấy").param("bio", "x")
+				.param("lat", "").param("lng", "").param("subjects", "Toán").param("grades", "THCS").param("fee", "150000")
+				.param("experienceYears", "2").param("slots", "T2 Tối"), gt);
+		ok(multipart("/gs/ho-so/cccd").file(png("front")).file(png("back")).file(png("portrait")), gt);
+		ok(post("/gs/ho-so/gui-duyet").param("commit", "true"), gt);
+		var t6 = tutors.findByAccount(accounts.findByUsername("0933333333").orElseThrow()).orElseThrow();
+		assertEquals(ReviewStage.SUBMITTED, t6.getStage());
+		// mở hồ sơ thì chuyển sang "Đang xét" và gán cho người mở
+		page("/admin/duyet/gia-su/" + t6.getId(), admin);
+		assertEquals(ReviewStage.REVIEWING, tutors.findById(t6.getId()).orElseThrow().getStage());
+		for (String url : new String[]{"/admin/duyet?tab=REVIEWING", "/admin/duyet?tab=done&q=Thử", "/admin/duyet?late=true",
+				"/admin/duyet/gia-su/" + t6.getId() + "/bo-sung", "/admin/duyet/gia-su/" + t6.getId() + "/ket-luan",
+				"/admin/lich-moi-gap", "/admin/lich-moi-gap?week=1", "/admin/thay-doi-ho-so", "/admin/thay-doi-ho-so?tab=ok",
+				"/admin/yeu-cau-xoa", "/admin/thong-ke", "/admin/them", "/admin/nhat-ky"})
+			page(url, admin);
+		ok(post("/admin/duyet/gia-su/" + t6.getId() + "/cccd").param("match", "true"), admin);
+		assertEquals(true, tutors.findById(t6.getId()).orElseThrow().getIdMatch());
+		// yêu cầu bổ sung: gia sư thấy đúng mục được đánh dấu
+		ok(post("/admin/duyet/gia-su/" + t6.getId() + "/bo-sung").param("items", "CCCD mặt sau").param("note_CCCD mặt sau", "Ảnh bị lóa"), admin);
+		assertEquals(ReviewStage.SUPPLEMENT, tutors.findById(t6.getId()).orElseThrow().getStage());
+		assertEquals(true, html("/gs/ho-so", gt).contains("Ảnh bị lóa"));
+		ok(multipart("/gs/ho-so/cccd").file(png("front")).file(png("back")).file(png("portrait")), gt);
+		assertEquals(ReviewStage.SUBMITTED, tutors.findById(t6.getId()).orElseThrow().getStage());
+		// lịch mời gặp: mở khung giờ, mời, gia sư xác nhận
+		var later = LocalDateTime.now().plusDays(2).withHour(10).withMinute(0);
+		ok(post("/admin/lich-moi-gap/mo-khung").param("startAt", at(later)), admin);
+		var slot = meetingSlots.findAll().getFirst();
+		ok(post("/admin/lich-moi-gap/moi").param("tutorId", t6.getId().toString()).param("slotId", slot.getId().toString()), admin);
+		assertEquals(ReviewStage.INVITED, tutors.findById(t6.getId()).orElseThrow().getStage());
+		assertEquals(true, html("/gs/ho-so", gt).contains("Xác nhận sẽ đến"));
+		ok(post("/gs/ho-so/lich-gap/xac-nhan"), gt);
+		assertEquals(SlotStatus.CONFIRMED, meetingSlots.findById(slot.getId()).orElseThrow().getStatus());
+		// chưa tới ngày gặp thì chưa điểm danh được
+		assertEquals(true, call(post("/admin/lich-moi-gap/" + slot.getId() + "/vang"), admin).getFlashMap().get("error") != null);
+		ok(post("/admin/lich-moi-gap/" + slot.getId() + "/huy"), admin);
+		assertEquals(SlotStatus.OPEN, meetingSlots.findById(slot.getId()).orElseThrow().getStatus());
+		// vắng 2 lần thì tự chuyển Không đạt, và không nộp lại ngay được
+		for (int i = 1; i <= 2; i++) {
+			ok(post("/admin/lich-moi-gap/mo-khung").param("startAt", at(LocalDateTime.now().plusMinutes(i + 1))), admin);
+			var today = meetingSlots.findAll().getLast();
+			ok(post("/admin/lich-moi-gap/moi").param("tutorId", t6.getId().toString()).param("slotId", today.getId().toString()), admin);
+			ok(post("/admin/lich-moi-gap/" + today.getId() + "/vang"), admin);
+		}
+		var failed = tutors.findById(t6.getId()).orElseThrow();
+		assertEquals(ReviewStage.FAILED, failed.getStage());
+		assertEquals(2, failed.getNoShows());
+		assertEquals(true, failed.getResubmitAfter().isAfter(java.time.LocalDate.now()));
+		assertEquals(true, call(post("/gs/ho-so/gui-duyet").param("commit", "true"), gt).getFlashMap().get("error") != null);
+		// kết luận Không đạt bắt buộc chọn lý do
+		ok(post("/dang-ky").param("fullName", "Gia Sư Hai").param("username", "0944444444").param("password", "12345678")
+				.param("role", "TUTOR").param("agree", "true"), null);
+		var g2 = user("0944444444").roles("TUTOR");
+		ok(multipart("/gs/ho-so").file(png("avatar")).param("fullName", "Gia Sư Hai").param("area", "Cầu Giấy").param("bio", "x")
+				.param("lat", "").param("lng", "").param("subjects", "Lý").param("grades", "THPT").param("fee", "150000")
+				.param("experienceYears", "2").param("slots", "T2 Tối"), g2);
+		ok(post("/gs/ho-so/gui-duyet").param("commit", "true"), g2);
+		var t7 = tutors.findByAccount(accounts.findByUsername("0944444444").orElseThrow()).orElseThrow();
+		assertEquals(true, call(post("/admin/duyet/gia-su/" + t7.getId() + "/ket-luan").param("result", "fail"), admin).getFlashMap().get("error") != null);
+		ok(post("/admin/duyet/gia-su/" + t7.getId() + "/ket-luan").param("result", "fail").param("reason", "Chuyên môn chưa đạt").param("note", "Cảm ơn bạn"), admin);
+		assertEquals(ReviewStage.FAILED, tutors.findById(t7.getId()).orElseThrow().getStage());
+		// hồ sơ đã duyệt: đổi môn dạy phải chờ duyệt, phụ huynh vẫn thấy môn cũ
+		String oldSubjects = tutors.findById(t4.getId()).orElseThrow().getSubjects();
+		ok(multipart("/gs/ho-so").file(png("avatar")).param("fullName", "Phạm Quốc Bảo").param("area", "Thanh Xuân")
+				.param("bio", "x").param("lat", "").param("lng", "").param("subjects", "Hóa học").param("subjects", "Sinh học").param("grades", "THPT")
+				.param("fee", "180000").param("experienceYears", "1").param("slots", "T2 Tối"), bao);
+		assertEquals(oldSubjects, tutors.findById(t4.getId()).orElseThrow().getSubjects());
+		assertEquals(1, profileChanges.findByTutorAndStatus(t4, ChangeStatus.PENDING).size());
+		assertEquals(true, html("/admin/thay-doi-ho-so", admin).contains("Sinh học"));
+		assertEquals(true, call(post("/admin/thay-doi-ho-so/" + t4.getId()).param("approve", "false"), admin).getFlashMap().get("error") != null);
+		ok(post("/admin/thay-doi-ho-so/" + t4.getId()).param("approve", "true"), admin);
+		assertEquals(true, tutors.findById(t4.getId()).orElseThrow().getSubjects().contains("Sinh học"));
+		// yêu cầu xóa dữ liệu: xác thực mật khẩu, từ chối cần lý do, thực hiện thì ẩn danh tài khoản
+		var erasureParent = user("0944444444").roles("TUTOR");
+		assertEquals(true, call(post("/tai-khoan/xoa-du-lieu").param("password", "sai"), erasureParent).getFlashMap().get("error") != null);
+		ok(post("/tai-khoan/xoa-du-lieu").param("password", "12345678"), erasureParent);
+		var er = erasures.findAll().getFirst();
+		assertEquals(true, html("/admin/yeu-cau-xoa", admin).contains("Gia Sư Hai"));
+		assertEquals(true, call(post("/admin/yeu-cau-xoa/" + er.getId() + "/tu-choi").param("reason", ""), admin).getFlashMap().get("error") != null);
+		ok(post("/admin/yeu-cau-xoa/" + er.getId() + "/thuc-hien"), admin);
+		assertEquals(ErasureStatus.DONE, erasures.findById(er.getId()).orElseThrow().getStatus());
+		assertEquals(true, accounts.findById(er.getAccount().getId()).orElseThrow().getUsername().startsWith("deleted-"));
 
 		// Mọi trang còn lại
 		for (String url : new String[]{"/ph", "/ph/ho-so", "/ph/yeu-cau", "/ph/yeu-cau/moi", "/ph/yeu-cau/moi?type=INSTANT",

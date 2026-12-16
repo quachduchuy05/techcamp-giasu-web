@@ -43,6 +43,20 @@ public class TutorProfile {
     /** Ngày ký hợp đồng tại văn phòng, do quản trị viên ghi nhận. */
     private java.time.LocalDate contractSignedAt;
     private Double interviewScore;
+    /** Ngày gửi duyệt (để tính hạn xử lý). */
+    private LocalDateTime submittedAt;
+    @ManyToOne private Account reviewer;
+    @Enumerated(EnumType.STRING) private ReviewStage stage;
+    /** Các mục yêu cầu bổ sung, mỗi dòng một mục. */
+    @Column(length = 1500) private String supplement;
+    /** CCCD có khớp ảnh chân dung không (do người duyệt đối chiếu). */
+    private Boolean idMatch;
+    private Integer noShowCount;
+    /** Sau ngày này gia sư mới được nộp lại hồ sơ (khi bị Không đạt). */
+    private java.time.LocalDate resubmitAfter;
+    private String failReason;
+    @Column(length = 500) private String failNote;
+    public int getNoShows() { return noShowCount == null ? 0 : noShowCount; }
 
     public boolean isTrialAccepted() { return acceptTrial == null || acceptTrial; }
     public int getRadius() { return radiusKm == null ? 2 : radiusKm; }

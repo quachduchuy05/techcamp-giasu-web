@@ -208,3 +208,6 @@ document.querySelectorAll('[data-card-image]').forEach(b => b.addEventListener('
     a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
   }, 'image/png');
 }));
+
+// Ô chọn tự gửi biểu mẫu (ví dụ đổi người duyệt hồ sơ)
+document.querySelectorAll('select[data-autosubmit]').forEach(x => x.addEventListener('change', () => x.form.requestSubmit()));

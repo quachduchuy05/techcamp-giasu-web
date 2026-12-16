@@ -8,6 +8,14 @@
   <label>Mật khẩu mới</label><input type="password" name="next" required minlength="8" maxlength="60" autocomplete="new-password">
   <button>Đổi mật khẩu</button>
 </form>
+<div class="card narrow" th:if="${me.role.name() != 'ADMIN'}">
+  <h2>Xóa dữ liệu cá nhân</h2>
+  <p class="muted">Theo Luật 91/2025/QH15, bạn có quyền yêu cầu xóa dữ liệu cá nhân. Chúng tôi sẽ xóa hồ sơ, ảnh và tin nhắn trong vòng 72 giờ, chỉ giữ tối thiểu mã giao dịch và lịch sử buổi học để đối chiếu theo quy định.</p>
+  <p class="alert ok" th:if="${erasurePending}">Yêu cầu của bạn đang được xử lý.</p>
+  <form th:unless="${erasurePending}" th:action="@{/tai-khoan/xoa-du-lieu}" method="post" data-confirm="Gửi yêu cầu xóa dữ liệu cá nhân? Sau khi xóa bạn sẽ không đăng nhập lại được.">
+    <label>Nhập mật khẩu để xác nhận</label><input type="password" name="password" required autocomplete="current-password">
+    <button class="danger wide">Yêu cầu xóa dữ liệu</button></form>
+</div>
 <div class="card narrow" th:if="${me.role.name() == 'ADMIN'}">
   <h2>Xác thực 2 lớp</h2>
   <th:block th:if="${me.totpSecret == null}">

@@ -2,6 +2,28 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title>Hồ sơ - CoreLink Tutor</title></head>
 <body><main>
+<div class="card" th:if="${stage != null}">
+  <h2>Trạng thái duyệt hồ sơ</h2>
+  <p><span class="tag" th:classappend="${stage.name() == 'PASSED'} ? 'ok-tag' : (${stage.name() == 'FAILED'} ? 'danger' : 'warn')" th:text="${stage.label}"></span></p>
+  <th:block th:if="${stage.name() == 'SUPPLEMENT' and !#lists.isEmpty(supplementLines)}">
+    <p class="muted">Quản trị viên yêu cầu bạn bổ sung:</p>
+    <p th:each="l : ${supplementLines}" th:text="'• ' + ${l}" style="margin:0 0 4px"></p>
+    <p class="muted">Sửa các mục trên rồi bấm Gửi duyệt lại ở cuối trang.</p>
+  </th:block>
+  <th:block th:if="${stage.name() == 'FAILED'}">
+    <p th:text="${t.failReason} + (${t.failNote != null and !#strings.isEmpty(t.failNote)} ? ': ' + ${t.failNote} : '')"></p>
+    <p class="muted" th:if="${t.resubmitAfter != null}" th:text="'Bạn có thể nộp lại hồ sơ từ ngày ' + ${#temporals.format(t.resubmitAfter, 'dd/MM/yyyy')} + '.'"></p>
+  </th:block>
+  <th:block th:if="${meeting != null and (meeting.status.name() == 'INVITED' or meeting.status.name() == 'CONFIRMED')}">
+    <p><b>📅 Mời gặp tại văn phòng CoreLink</b><br><span th:text="${#temporals.format(meeting.startAt, 'HH:mm · dd/MM/yyyy')}"></span> · <span th:text="${meeting.status.label}"></span></p>
+    <form th:if="${meeting.status.name() == 'INVITED'}" th:action="@{/gs/ho-so/lich-gap/xac-nhan}" method="post"><button class="wide">Xác nhận sẽ đến</button></form>
+  </th:block>
+</div>
+<div class="card tint" th:if="${!#lists.isEmpty(pendingChanges)}">
+  <b>Thay đổi đang chờ duyệt</b>
+  <p class="muted">Trong lúc chờ, phụ huynh vẫn thấy thông tin đã được duyệt trước đó.</p>
+  <p th:each="c : ${pendingChanges}" th:text="${c.label} + ': ' + ${c.newValue}" style="margin:0 0 4px"></p>
+</div>
 <form th:action="@{/gs/ho-so}" method="post" enctype="multipart/form-data">
   <label class="avatar-edit">
     <img th:if="${t.avatar}" id="avatar-img" class="avatar" th:src="@{/anh/{f}(f=${t.avatar})}" alt="Ảnh đại diện">

@@ -12,5 +12,8 @@ public class AuditLog {
     private Long id;
     @ManyToOne(optional = false) private Account admin;
     @Column(length = 1000) private String action;
+    /** Mã chức năng (FR-AD-xx) và nhóm, dùng để lọc nhật ký. */
+    private String code;
+    private String category;
     private LocalDateTime createdAt = LocalDateTime.now();
 }
