@@ -419,3 +419,5 @@ body.adm-app .chg-act .redt{color:var(--bad);border-color:#f6bcbc;background:#ff
 .msg{background:#f4f5fb;border-radius:12px;padding:8px 12px;margin-bottom:8px;max-width:90%}
 .msg.me{background:var(--vio-bg);margin-left:auto}.msg small{color:var(--muted)}.msg p{margin:2px 0 0}
 .pill.b{background:#e0efff;color:#175cd3}
+.tabs2 a,.tog a,.sug a:not(.btn){text-decoration:none}
+.tabs2 a:not(.on){color:#3a3f60}
