@@ -6,7 +6,7 @@
   <meta name="robots" th:content="${indexable} ? 'index,follow' : 'noindex'">
   <title th:replace="${title}">CoreLink</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
-  <link rel="stylesheet" th:if="${me != null and me.role.name() != 'ADMIN'}" th:href="@{/css/portal.css}">
+  <link rel="stylesheet" th:if="${me == null or me.role.name() != 'ADMIN'}" th:href="@{/css/portal.css}">
   <link rel="stylesheet" th:if="${me != null and me.role.name() == 'ADMIN'}" th:href="@{/css/admin.css}">
   <link rel="manifest" th:href="@{/manifest.webmanifest}">
   <link rel="icon" type="image/png" th:href="@{/css/favicon.png}">
