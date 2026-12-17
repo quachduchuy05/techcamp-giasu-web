@@ -17,6 +17,7 @@
   <a th:href="@{/admin/phieu(tab='change')}" th:classappend="${tab == 'change'} ? 'on'">Đổi gia sư</a>
   <a th:href="@{/admin/phieu(tab='done')}" th:classappend="${tab == 'done'} ? 'on'">Đã đóng</a>
 </div>
+<form method="get" th:action="@{/admin/phieu}" class="card row"><input type="hidden" name="tab" th:value="${tab}"><input name="q" th:value="${q}" placeholder="Tìm nội dung, người gửi, mã phiếu" aria-label="Tìm phiếu"><select name="type" aria-label="Loại phiếu" data-autosubmit><option value="">Mọi loại phiếu</option><option th:each="t : ${types}" th:value="${t}" th:text="${t.label}" th:selected="${t == type}"></option></select><button>Lọc</button></form>
 <p class="muted" th:if="${#lists.isEmpty(cases)}">Không có phiếu nào.</p>
 <div class="stack">
   <div class="panel" th:each="c : ${cases}" th:with="x=${c.x}">

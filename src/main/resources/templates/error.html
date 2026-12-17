@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CoreLink — Không mở được trang</title><link rel="stylesheet" th:href="@{/css/app.css}"></head>
+<body><main><section class="card narrow center" style="margin:12vh auto;max-width:520px">
+<img th:src="@{/css/logo.png}" width="80" height="80" alt="CoreLink">
+<h1 th:text="${status == 403} ? 'Bạn chưa có quyền mở trang này' : (${status == 404} ? 'Không tìm thấy trang' : 'Chưa thể xử lý yêu cầu')"></h1>
+<p th:text="${status == 403} ? 'Hãy đăng nhập đúng tài khoản hoặc trở về trang chính của bạn.' : 'Bạn có thể quay về trang chính và thử lại.'"></p>
+<p><a class="btn" th:href="@{/}">Về trang chính</a> <a class="btn ghost" th:href="@{/login}">Đăng nhập</a></p>
+</section></main></body></html>

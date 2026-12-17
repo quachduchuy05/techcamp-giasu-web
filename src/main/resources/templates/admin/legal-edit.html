@@ -6,9 +6,13 @@
   <p><span class="pill g" th:text="'Phiên bản hiện tại v' + ${s.versionNumber}"></span></p>
   <label>Nội dung</label>
   <textarea name="content" maxlength="4000" rows="14" th:text="${s.content}" required></textarea>
+  <label>Số phiên bản (tùy chọn)</label><input name="versionLabel" placeholder="Ví dụ: 2.2" maxlength="30">
   <label>Ngày hiệu lực</label>
   <input type="date" name="effectiveDate" th:value="${s.effectiveDate}">
-  <p class="muted">Bấm đăng sẽ tạo phiên bản <b th:text="'v' + (${s.versionNumber} + 1)"></b> nếu bạn đã đổi nội dung hoặc ngày hiệu lực.</p>
+  <p class="muted">Phiên bản mới xuất hiện công khai từ ngày hiệu lực. Các phiên bản cũ được giữ trong lịch sử.</p>
   <button class="wide">Đăng phiên bản</button>
 </form>
+<section class="card"><h2>Lịch sử phiên bản</h2><p class="muted" th:if="${#lists.isEmpty(history)}">Chưa có bản lưu trước đó.</p>
+  <details th:each="r : ${history}"><summary th:text="'v' + ${r.versionLabel} + ' · ' + ${#temporals.format(r.effectiveDate, 'dd/MM/yyyy')}"></summary><p class="meta" th:text="${r.publishedBy}"></p><div class="pre" th:text="${r.content}"></div></details>
+</section>
 </main></body></html>

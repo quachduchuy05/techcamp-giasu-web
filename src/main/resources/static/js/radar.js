@@ -1,16 +1,16 @@
 // Bản đồ radar kiểu gọi xe: chấm vị trí trực tiếp, tia quét xoay, kết quả hiện dần
 (() => {
   const root = document.getElementById('radar');
-  if (!root || !window.L) return;
+  if (!root) return;
   const mode = root.dataset.mode;                  // tutor | parent | waiting
   const status = document.getElementById('radar-status');
   const list = document.getElementById('radar-list');
   const fixed = mode === 'waiting';                // tâm là địa chỉ học, không theo thiết bị
-  let radius = +root.dataset.radius || 0, here = null, accuracy = null, picked = false, busy = false, first = true;
+  let radius = +root.dataset.radius || 0, here = null, accuracy = null, picked = false, busy = false, first = true, pending = false, generation = 0;
   if (root.dataset.lat) here = [+root.dataset.lat, +root.dataset.lng];
 
-  const map = L.map('radar-map', { zoomControl: false }).setView(here || [21.0285, 105.8542], 14);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(map);
+  const map = window.L ? L.map('radar-map', { zoomControl: false }).setView(here || [21.0285, 105.8542], 14) : null;
+  if (map) L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(map);
   const el = (tag, className, text) => {
     const e = document.createElement(tag);
     if (className) e.className = className;
@@ -18,20 +18,21 @@
     return e;
   };
   const icon = (className, size, html) => L.divIcon({ className, iconSize: size, html });
-  const sweep = L.marker(here || [0, 0], { icon: icon('radar-icon', [300, 300], '<i class="sweep"></i><i class="ring"></i><i class="ring"></i><i class="ring"></i>'), interactive: false, zIndexOffset: -500 });
-  const me = L.marker(here || [0, 0], { icon: icon('me-icon', [22, 22], '<i></i>'), zIndexOffset: 500 });
-  const halo = L.circle(here || [0, 0], { radius: 0, weight: 0, fillColor: '#4f7cf3', fillOpacity: .1 });
-  const range = L.circle(here || [0, 0], { radius: 0, color: '#4f7cf3', weight: 1.5, fillOpacity: .04 });
-  const pins = L.layerGroup().addTo(map);
+  const sweep = map && L.marker(here || [0, 0], { icon: icon('radar-icon', [300, 300], '<i class="sweep"></i><i class="ring"></i><i class="ring"></i><i class="ring"></i>'), interactive: false, zIndexOffset: -500 });
+  const me = map && L.marker(here || [0, 0], { icon: icon('me-icon', [22, 22], '<i></i>'), zIndexOffset: 500 });
+  const halo = map && L.circle(here || [0, 0], { radius: 0, weight: 0, fillColor: '#4f7cf3', fillOpacity: .1 });
+  const range = map && L.circle(here || [0, 0], { radius: 0, color: '#4f7cf3', weight: 1.5, fillOpacity: .04 });
+  const pins = map ? L.layerGroup().addTo(map) : { clearLayers() {} };
+  const filters = document.getElementById('radar-filters');
 
   function place() {
-    if (!here) return;
+    if (!here || !map) return;
     [sweep, me].forEach(m => m.setLatLng(here).addTo(map));
     halo.setLatLng(here).setRadius(accuracy || 0).addTo(map);
     if (radius) range.setLatLng(here).setRadius(radius).addTo(map); else range.remove();
   }
   function frame() {
-    if (!here) return;
+    if (!here || !map) return;
     if (radius) map.flyToBounds(L.latLng(here).toBounds(radius * 2.2), { duration: .8 });
     else map.flyTo(here, 13, { duration: .8 });
   }
@@ -48,7 +49,8 @@
     };
     return {
       title: item.name + (item.verified ? ' ✔' : ''),
-      meta: [item.subjects, distance(item.distance) && 'Cách khoảng ' + distance(item.distance)].filter(Boolean).join(' · '),
+      meta: [item.subjects, item.grades, item.programs, distance(item.distance) && 'Cách khoảng ' + distance(item.distance),
+        item.reviewCount > 0 && `★ ${item.rating.toFixed(1)} (${item.reviewCount} đánh giá)`].filter(Boolean).join(' · '),
       pin: '🎓 ' + item.name, url: root.dataset.detail + item.id, action: 'Xem hồ sơ'
     };
   }
@@ -77,12 +79,14 @@
   }
 
   function draw(items) {
+    const current = ++generation;
     drawRadar(items);
     pins.clearLayers();
     if (list) list.replaceChildren();
     items.forEach((item, i) => {
       const d = describe(item);
-      if (item.lat != null) setTimeout(() => {
+      if (map && item.lat != null && item.lng != null) setTimeout(() => {
+        if (current !== generation) return;
         const label = el('div', null, d.pin);
         const marker = L.marker([item.lat, item.lng], { icon: icon('pin drop', null, label) }).addTo(pins);
         if (mode !== 'waiting') marker.on('click', () => location.href = d.url);
@@ -111,29 +115,40 @@
       if (here) { form.set('lat', here[0]); form.set('lng', here[1]); }
       form.set('r', radius);
       form.set('save', !!here && (picked || (accuracy != null && accuracy <= 500)));
-      return (await fetch(root.dataset.url, { method: 'POST', body: form })).json();
+      const response = await fetch(root.dataset.url, { method: 'POST', body: form });
+      if (!response.ok || response.redirected) throw new Error('Không tải được dữ liệu');
+      return response.json();
     }
-    const q = here && mode === 'parent' ? `?lat=${here[0]}&lng=${here[1]}&r=${radius}` : '';
-    return (await fetch(root.dataset.url + q)).json();
+    const query = new URLSearchParams(filters ? new FormData(filters) : undefined);
+    query.set('r', radius);
+    if (here) { query.set('lat', here[0]); query.set('lng', here[1]); }
+    const response = await fetch(root.dataset.url + '?' + query);
+    if (!response.ok || response.redirected) throw new Error('Không tải được dữ liệu');
+    return response.json();
   }
 
   async function scan() {
-    if (busy) return;
+    if (busy) { pending = true; return; }
+    if (mode === 'parent' && radius > 0 && !here) {
+      draw([]); status.textContent = 'Cần vị trí để tìm theo bán kính. Cho phép GPS, chọn điểm trên bản đồ hoặc chọn Tất cả.'; return;
+    }
     busy = true;
     root.classList.add('scanning');
     status.textContent = mode === 'tutor' ? 'Đang quét lớp quanh bạn…' : 'Đang tìm gia sư quanh bạn…';
+    generation++;
     pins.clearLayers();
     first = true;
     place(); frame();
     try {
-      const [items] = await Promise.all([load(), new Promise(r => setTimeout(r, 3200))]);
+      const items = await load();
       draw(items);
       status.textContent = items.length
         ? `✨ Tìm thấy ${items.length} ${mode === 'tutor' ? 'lớp' : 'gia sư'}`
         : 'Chưa thấy ai trong phạm vi này, thử mở rộng bán kính';
-    } catch { status.textContent = 'Không tải được dữ liệu, bấm Quét lại.'; }
+    } catch { draw([]); status.textContent = 'Không tải được dữ liệu. Kiểm tra kết nối hoặc đăng nhập lại, rồi bấm Quét lại.'; }
     root.classList.remove('scanning');
     busy = false;
+    if (pending) { pending = false; scan(); }
   }
 
   // Phụ huynh chờ gia sư nhận yêu cầu học ngay
@@ -173,7 +188,7 @@
     navigator.geolocation.watchPosition(p => {
       if (picked) return;
       const next = [p.coords.latitude, p.coords.longitude];
-      const moved = here ? map.distance(here, next) : Infinity;
+      const moved = here ? Math.hypot(next[0] - here[0], (next[1] - here[1]) * Math.cos(next[0] * Math.PI / 180)) * 111320 : Infinity;
       accuracy = Math.round(p.coords.accuracy);
       // vị trí quá thô (đoán theo mạng) thì không đè lên vị trí đã lưu
       if (accuracy > 2000 && here) { status.textContent = 'Định vị chưa chính xác, hãy chọn vị trí trên bản đồ.'; return begin(); }
@@ -190,10 +205,28 @@
     const showMap = b.dataset.view === 'map';
     document.getElementById('rd2').style.display = showMap ? 'none' : '';
     document.getElementById('mapbox').style.display = showMap ? '' : 'none';
-    if (showMap) { map.invalidateSize(); frame(); }
+    if (showMap && map) { map.invalidateSize(); frame(); }
+    if (showMap && !map) document.getElementById('radar-map').textContent = 'Bản đồ chưa tải được. Bạn vẫn có thể dùng GPS và radar để tìm kiếm.';
   }));
   document.getElementById('rescan').addEventListener('click', scan);
-  document.getElementById('locate').addEventListener('click', () => { picked = false; frame(); });
+  document.querySelectorAll('[data-rescan]').forEach(b => b.addEventListener('click', scan));
+  if (filters) {
+    filters.addEventListener('submit', e => { e.preventDefault(); scan(); });
+    filters.querySelectorAll('select').forEach(s => s.addEventListener('change', scan));
+  }
+  const locate = () => {
+    if (!navigator.geolocation || !window.isSecureContext) {
+      status.textContent = 'Trình duyệt cần HTTPS hoặc localhost để lấy GPS. Bạn có thể chọn vị trí trên bản đồ.'; return;
+    }
+    status.textContent = 'Đang lấy vị trí GPS…';
+    navigator.geolocation.getCurrentPosition(p => {
+      picked = false; here = [p.coords.latitude, p.coords.longitude]; accuracy = Math.round(p.coords.accuracy);
+      scan();
+    }, () => { status.textContent = 'Chưa lấy được GPS. Hãy cấp quyền vị trí hoặc chọn điểm trên bản đồ.'; },
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
+  };
+  document.getElementById('locate').addEventListener('click', locate);
+  document.querySelectorAll('[data-locate]').forEach(b => b.addEventListener('click', locate));
   document.querySelectorAll('[data-radius-chip]').forEach(b => b.addEventListener('click', () => {
     radius = +b.dataset.radiusChip;
     document.querySelectorAll('[data-radius-chip]').forEach(x => x.classList.toggle('on', x === b));
@@ -201,6 +234,7 @@
   }));
   const pick = document.getElementById('pick');
   pick.addEventListener('click', () => {
+    if (!map) { status.textContent = 'Chưa tải được bản đồ để chọn vị trí. Hãy dùng GPS hoặc thử lại khi có mạng.'; return; }
     pick.classList.add('on');
     status.textContent = 'Bấm vào chỗ của bạn trên bản đồ…';
     map.getContainer().style.cursor = 'crosshair';

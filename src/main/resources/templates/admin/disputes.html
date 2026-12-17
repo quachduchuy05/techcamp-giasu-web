@@ -12,6 +12,8 @@
       <span th:if="${x != null and x.id == p.id}" class="pill g">✓ Đã chọn</span>
       <a th:unless="${x != null and x.id == p.id}" th:href="@{/admin/tranh-chap(ticket=${p.id})}">Chọn</a></div></section>
   <section class="panel" th:if="${x != null}"><div class="ph"><b>Bước 2. Đọc đoạn chat liên quan</b><span class="pill">Chỉ xem</span></div>
+    <form method="get" th:action="@{/admin/tranh-chap}" class="row"><input type="hidden" name="ticket" th:value="${x.id}"><label>Từ ngày<input type="date" name="from" th:value="${from}" required></label><label>Đến ngày<input type="date" name="to" th:value="${to}" required></label><button>Xem phạm vi</button></form>
+    <p class="meta" th:text="'Phạm vi: ' + ${from} + ' — ' + ${to} + ' · 2 người · ' + ${#lists.size(history)} + ' tin nhắn'"></p>
     <p class="muted" th:if="${#lists.isEmpty(history)}">Không có tin nhắn.</p>
     <div class="msg" th:each="m : ${history}" th:classappend="${m.sender.id == x.author.id} ? 'me'"><small th:text="${m.sender.fullName} + ' · ' + ${#temporals.format(m.sentAt, 'dd/MM HH:mm')}"></small><p class="pre" th:text="${m.body}"></p></div></section>
  </div>

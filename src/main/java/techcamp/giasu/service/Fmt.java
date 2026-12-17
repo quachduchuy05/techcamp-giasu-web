@@ -34,4 +34,30 @@ public class Fmt {
 
     /** Phần trăm làm tròn, an toàn khi chia cho 0. */
     public int pct(long part, long total) { return total <= 0 ? 0 : (int) (part * 100 / total); }
+
+    public record GpsPoint(String label, java.time.LocalDateTime time, Double lat, Double lng,
+                           Long meters, boolean valid, double x, double y) {}
+    public record GpsView(boolean located, int radius, double circleRadius, java.util.List<GpsPoint> points) {}
+
+    public GpsView gps(techcamp.giasu.model.Lesson l, int radius) {
+        radius = Math.max(1, radius);
+        boolean located = l.getLat() != null && l.getLng() != null;
+        Double checkIn = Matching.km(l.getLat(), l.getLng(), l.getCheckInLat(), l.getCheckInLng());
+        Double checkOut = Matching.km(l.getLat(), l.getLng(), l.getCheckOutLat(), l.getCheckOutLng());
+        double extent = Math.max(radius, Math.max(checkIn == null ? 0 : checkIn * 1000, checkOut == null ? 0 : checkOut * 1000)) * 1.3;
+        var points = new java.util.ArrayList<GpsPoint>();
+        if (l.getCheckInAt() != null) points.add(point("Check-in", l.getCheckInAt(), l.getCheckInLat(), l.getCheckInLng(), l, checkIn, radius, extent));
+        if (l.getCheckOutAt() != null) points.add(point("Check-out", l.getCheckOutAt(), l.getCheckOutLat(), l.getCheckOutLng(), l, checkOut, radius, extent));
+        return new GpsView(located, radius, radius * 75.0 / extent, points);
+    }
+
+    private GpsPoint point(String label, java.time.LocalDateTime time, Double lat, Double lng,
+                           techcamp.giasu.model.Lesson l, Double km, int radius, double extent) {
+        double x = 150, y = 90;
+        if (km != null) {
+            x += (lng - l.getLng()) * 111320 * Math.cos(Math.toRadians(l.getLat())) * 75 / extent;
+            y -= (lat - l.getLat()) * 111320 * 75 / extent;
+        }
+        return new GpsPoint(label, time, lat, lng, km == null ? null : Math.round(km * 1000), km != null && km * 1000 <= radius, x, y);
+    }
 }

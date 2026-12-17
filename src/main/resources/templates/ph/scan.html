@@ -2,13 +2,25 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title>Quét gia sư quanh đây - CoreLink</title></head>
 <body><main>
-<h1>Gia sư quanh bạn</h1>
+<h1 class="headline">Tìm gia sư phù hợp <span>ngay quanh nhà bạn.</span></h1>
+<p class="sub" th:text="'Chào ' + ${me.fullName} + (${p.area != null} ? ' · ' + ${p.area} : '')"></p>
+<form id="radar-filters" class="pt-card">
+  <div class="search"><input name="q" placeholder="Nhập môn học, lớp, trường hoặc tên gia sư…" aria-label="Từ khóa"><button type="button" class="ghost" data-locate>◎ Quét GPS</button><button>Tìm kiếm</button></div>
+  <div class="search-filters">
+    <select name="subject" aria-label="Môn học"><option value="">Môn: Tất cả</option><option th:each="s : ${subjects}" th:value="${s}" th:text="${s}"></option></select>
+    <select name="grade" aria-label="Cấp học"><option value="">Mọi cấp học</option><option th:each="s : ${grades}" th:value="${s}" th:text="${s}"></option></select>
+    <select name="program" aria-label="Chương trình"><option value="">Mọi chương trình</option><option th:each="s : ${programs}" th:value="${s}" th:text="${s}"></option></select>
+    <select name="maxFee" aria-label="Học phí"><option value="0">Mọi mức học phí</option><option value="150000">Đến 150.000đ</option><option value="200000">Đến 200.000đ</option><option value="300000">Đến 300.000đ</option></select>
+    <select name="trial" aria-label="Học thử"><option value="false">Học thử: Tất cả</option><option value="true">Có nhận học thử</option></select>
+    <select name="sort" aria-label="Sắp xếp"><option value="distance">Gần nhất</option><option value="fee">Học phí thấp nhất</option><option value="rating">Đánh giá cao nhất</option></select>
+  </div>
+</form>
 <div class="chips solid">
-  <button type="button" th:each="m : ${ {500, 1000, 2000} }" th:attr="data-radius-chip=${m}" th:classappend="${km * 1000 == m} ? 'on'" th:text="${m < 1000} ? ${m} + ' m' : ${m / 1000} + ' km'"></button>
-  <button type="button" th:if="${km > 2}" class="on" th:attr="data-radius-chip=${km * 1000}" th:text="${km} + ' km'"></button>
+  <button type="button" th:each="m : ${ {500, 1000, 2000, 3000} }" th:attr="data-radius-chip=${m}" th:classappend="${km * 1000 == m} ? 'on'" th:text="${m < 1000} ? ${m} + ' m' : ${m / 1000} + ' km'"></button>
+  <button type="button" th:if="${km > 3}" class="on" th:attr="data-radius-chip=${km * 1000}" th:text="${km} + ' km'"></button>
   <button type="button" data-radius-chip="0" th:classappend="${km == 0} ? 'on'">Tất cả</button>
 </div>
-<div class="find" id="radar" data-mode="parent" th:attr="data-radius=${km * 1000},data-url=@{/ph/quet/gia-su},data-detail=@{/gia-su/}">
+<div class="find" id="radar" data-mode="parent" th:attr="data-radius=${km * 1000},data-url=@{/ph/quet/gia-su},data-detail=@{/gia-su/},data-lat=${p.lat},data-lng=${p.lng}">
   <div class="find-map"><th:block th:replace="~{radar :: map}"></th:block></div>
   <div class="sheet">
     <div class="head"><h2>Đang sẵn sàng</h2><a th:href="@{/gia-su}">Tất cả gia sư →</a></div>

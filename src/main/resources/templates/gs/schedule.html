@@ -53,6 +53,7 @@
   <summary>＋ Thêm buổi dạy hoặc học sinh</summary>
   <form th:action="@{/gs/buoi-hoc}" method="post">
     <label>Học sinh</label><select name="who" required>
+      <option th:each="l : ${linkedLearners}" th:value="'l:' + ${l.id}" th:text="${l.name} + ' · PH ' + ${l.parent.fullName}"></option>
       <option th:each="p : ${parents}" th:value="'p:' + ${p.id}" th:text="'PH ' + ${p.fullName}"></option>
       <option th:each="s : ${students}" th:value="'s:' + ${s.id}" th:text="${s.name} + ' (tự thêm)'"></option></select>
     <label>Môn</label><input name="subject" required maxlength="100">

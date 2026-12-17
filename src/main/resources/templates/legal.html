@@ -2,6 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title>Pháp lý - CoreLink</title></head>
 <body><main>
+<div class="chips solid"><a th:href="@{/phap-ly/dieu-khoan}">Điều khoản sử dụng</a><a th:href="@{/phap-ly/bao-mat}">Chính sách bảo mật</a><a th:href="@{/phap-ly/thong-tin}">Thông tin pháp lý</a></div>
 <div class="card"><h1 th:text="${legalTitle}"></h1><p class="muted" th:if="${legal != null}" th:text="'Phiên bản ' + ${legal.versionNumber} + (${legal.effectiveDate != null} ? ' · Hiệu lực từ ' + ${#temporals.format(legal.effectiveDate, 'dd/MM/yyyy')} : '')"></p>
 <div class="pre" th:text="${legalText}"></div></div>
 </main></body></html>

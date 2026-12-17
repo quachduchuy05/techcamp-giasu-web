@@ -32,11 +32,12 @@ git push origin develop sua-loi/ten-loi
 
 ## Đưa lên main
 
-Chỉ gộp khi **đủ cả ba** điều kiện:
+Chỉ gộp khi **đủ cả bốn** điều kiện:
 
 1. `.\mvnw.cmd test` chạy qua trên nhánh `develop`.
 2. Mục "Kiểm tra" trên GitHub Actions của `develop` có dấu xanh.
 3. Đã chạy app, bấm thử các chức năng vừa sửa và không thấy lỗi.
+4. Người dùng đã cho phép rõ ràng việc gộp vào `main`. Yêu cầu commit hoặc đẩy lên `develop` không phải là sự cho phép gộp vào `main`.
 
 ```
 git checkout main

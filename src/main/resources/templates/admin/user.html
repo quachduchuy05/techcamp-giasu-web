@@ -8,6 +8,7 @@
   <div class="kpi"><small>Buổi bị hủy</small><b th:text="${#lists.size(lessons.?[status.name() == 'CANCELLED'])}"></b></div>
   <div class="kpi"><small>Cảnh cáo / vi phạm</small><b th:text="${u.warnings} + ' / ' + ${#lists.size(violations)}"></b></div>
 </div>
+<div class="card" th:if="${!#lists.isEmpty(learners)}"><h2>Người học</h2><p th:each="l : ${learners}" th:text="${l.name} + ' · ' + ${l.grade} + ' · ' + ${l.school ?: ''}"></p></div>
 <div class="card">
   <h1 th:text="${u.fullName}"></h1>
   <p th:text="${u.role.label} + ' · ' + ${u.username} + ' · Số lần cảnh cáo: ' + ${u.warnings}"></p>

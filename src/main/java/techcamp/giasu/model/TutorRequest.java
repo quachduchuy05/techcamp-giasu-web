@@ -12,6 +12,10 @@ public class TutorRequest {
     private Long id;
     @Version private int version;
     @ManyToOne(optional = false) private Account parent;
+    @ManyToOne private Learner learner;
+    private Integer minutes;
+
+    public int getDuration() { return minutes == null ? (trial ? 60 : 90) : minutes; }
     @Enumerated(EnumType.STRING) private RequestType type;
     private String subject;
     private String grade;
