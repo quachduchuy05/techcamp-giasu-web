@@ -111,6 +111,7 @@ public class AdminFlowController {
     @PostMapping("/lich-moi-gap/{id}/co-mat")
     String attended(@PathVariable Long id, Principal principal, RedirectAttributes ra) {
         MeetingSlot s = slots.findById(id).orElseThrow(Core::notFound);
+        Core.require(s.getStatus() == SlotStatus.INVITED || s.getStatus() == SlotStatus.CONFIRMED, "Buổi gặp đã được điểm danh hoặc chưa có lịch mời.");
         Core.require(s.getTutor() != null, "Khung giờ này chưa có ứng viên.");
         Core.require(!s.getStartAt().toLocalDate().isAfter(LocalDate.now()), "Chưa tới ngày gặp nên chưa thể điểm danh.");
         s.setStatus(SlotStatus.ATTENDED);
@@ -124,6 +125,7 @@ public class AdminFlowController {
     @PostMapping("/lich-moi-gap/{id}/vang")
     String absent(@PathVariable Long id, Principal principal, RedirectAttributes ra) {
         MeetingSlot s = slots.findById(id).orElseThrow(Core::notFound);
+        Core.require(s.getStatus() != SlotStatus.ABSENT && s.getStatus() != SlotStatus.ATTENDED, "Buổi gặp đã được điểm danh.");
         Core.require(s.getTutor() != null, "Khung giờ này chưa có ứng viên.");
         Core.require(!s.getStartAt().toLocalDate().isAfter(LocalDate.now()), "Chưa tới ngày gặp nên chưa thể điểm danh.");
         s.setStatus(SlotStatus.ABSENT);
@@ -133,6 +135,7 @@ public class AdminFlowController {
         if (t.getNoShows() >= max) {
             int wait = core.number("RESUBMIT_DAYS", 30);
             t.setStage(ReviewStage.FAILED); t.setProfileStatus(Approval.REJECTED);
+            t.setReviewedAt(LocalDateTime.now());
             if (t.getIdentityStatus() == Approval.PENDING) t.setIdentityStatus(Approval.REJECTED);
             t.setFailReason("Khác"); t.setFailNote("Vắng buổi mời gặp quá " + max + " lần.");
             t.setResubmitAfter(LocalDate.now().plusDays(wait));

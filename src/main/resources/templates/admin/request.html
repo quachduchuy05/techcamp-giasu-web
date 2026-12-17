@@ -36,7 +36,7 @@
       <div><a th:href="@{/gia-su/{id}(id=${c.tutor.id})}" th:text="${c.tutor.account.fullName}"></a>
         <small th:text="${c.meters == null} ? ${c.tutor.area} : (${c.meters < 1000} ? ${c.meters} + ' m' : ${#numbers.formatDecimal(c.meters / 1000.0, 1, 1)} + ' km')"></small></div>
       <input type="hidden" name="tutorId" th:value="${c.tutor.id}">
-      <a class="btn sm ghost" th:href="@{/gia-su/{id}(id=${c.tutor.id})}">Xem hồ sơ</a><button class="btn sm">Ghép nhanh</button></form>
+      <a class="btn sm ghost" th:href="@{/gia-su/{id}(id=${c.tutor.id})}">Xem hồ sơ</a><button class="btn sm">Gửi lời mời ghép lớp</button></form>
   </div>
  </div>
 </div>

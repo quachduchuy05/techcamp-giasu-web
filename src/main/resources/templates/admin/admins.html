@@ -25,7 +25,7 @@
 </div>
 <form class="panel" th:action="@{/admin/quan-tri-vien}" method="post">
   <div class="ph"><b>Thêm quản trị viên</b></div>
-  <label>Tên đăng nhập<input name="username" required pattern="[a-zA-Z0-9_.]{4,40}" autocomplete="off"></label>
+  <label>Email, số điện thoại hoặc tên đăng nhập<input name="username" required maxlength="100" autocomplete="off"></label>
   <label>Họ tên<input name="fullName" required maxlength="80"></label>
   <label>Mật khẩu (từ 8 ký tự)<input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
   <label>Vai trò<select name="adminRole"><option th:each="x : ${roles}" th:value="${x}" th:text="${x.label}"></option></select></label>

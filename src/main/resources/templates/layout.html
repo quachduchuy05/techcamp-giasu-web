@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" th:content="${indexable} ? 'index,follow' : 'noindex'">
   <title th:replace="${title}">CoreLink</title>
-  <link rel="stylesheet" th:href="@{/css/app.css}">
-  <link rel="stylesheet" th:if="${me == null or me.role.name() != 'ADMIN'}" th:href="@{/css/portal.css}">
-  <link rel="stylesheet" th:if="${me != null and me.role.name() == 'ADMIN'}" th:href="@{/css/admin.css}">
+  <link rel="stylesheet" th:href="@{/css/app.css(v='20261217')}">
+  <link rel="stylesheet" th:if="${me == null or me.role.name() != 'ADMIN'}" th:href="@{/css/portal.css(v='20261217-verification')}">
+  <link rel="stylesheet" th:if="${me != null and me.role.name() == 'ADMIN'}" th:href="@{/css/admin.css(v='20261217')}">
   <link rel="manifest" th:href="@{/manifest.webmanifest}">
   <link rel="icon" type="image/png" th:href="@{/css/favicon.png}">
   <link rel="apple-touch-icon" th:href="@{/css/icon-192.png}">
@@ -121,7 +121,7 @@
   <form class="adm-search" th:if="${me.adminRole.name() != 'REVIEWER'}" th:action="@{/admin/nguoi-dung}" method="get" role="search">
     <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/></svg><input name="q" placeholder="Tìm hồ sơ, gia sư, mã lớp…" aria-label="Tìm kiếm">
   </form>
-  <a class="adm-bell" th:href="@{/admin/phieu}" aria-label="Hỗ trợ"><svg viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.500 2h-15zM10 21h4"/></svg><i th:if="${badgeSupport > 0}"></i></a>
+  <a class="adm-bell" th:href="@{/thong-bao}" aria-label="Thông báo"><svg viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.500 2h-15zM10 21h4"/></svg><i th:if="${newNotes > 0}"></i></a>
 </header>
 <nav class="adm-tabs noprint" th:if="${admin and hideTabs != true}" th:with="r=${me.adminRole.name()}">
   <a th:href="@{/admin}" th:classappend="${path == '/admin'} ? 'on'"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Tổng quan</span></a>

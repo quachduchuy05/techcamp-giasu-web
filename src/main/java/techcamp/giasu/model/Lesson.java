@@ -13,6 +13,7 @@ public class Lesson {
     @Version private int version;
     @ManyToOne(optional = false) private TutorProfile tutor;
     @ManyToOne private Account parent;
+    @ManyToOne private Learner learner;
     private String studentName;
     private String subject;
     @Enumerated(EnumType.STRING) private LessonType type;

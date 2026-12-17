@@ -26,6 +26,9 @@ public class TutorProfile {
     private String idFront;
     private String idBack;
     private String portrait;
+    private LocalDateTime idFrontUploadedAt;
+    private LocalDateTime idBackUploadedAt;
+    private LocalDateTime portraitUploadedAt;
     @Enumerated(EnumType.STRING) private Approval identityStatus = Approval.NONE;
     @Enumerated(EnumType.STRING) private Approval profileStatus = Approval.NONE;
     private String rejectReason;
@@ -46,6 +49,7 @@ public class TutorProfile {
     private Double interviewScore;
     /** Ngày gửi duyệt (để tính hạn xử lý). */
     private LocalDateTime submittedAt;
+    private LocalDateTime reviewedAt;
     @ManyToOne private Account reviewer;
     @Enumerated(EnumType.STRING) private ReviewStage stage;
     /** Các mục yêu cầu bổ sung, mỗi dòng một mục. */

@@ -68,6 +68,7 @@
   </div>
   <form class="card tint" th:if="${t.trialAccepted}" th:action="@{/ph/hoc-thu}" method="post">
     <h2>Đặt lịch học thử (60 phút, có phí)</h2>
+    <label>Người học</label><select name="learnerId" required><option th:each="l : ${learners}" th:value="${l.id}" th:text="${l.name} + ' · ' + ${l.grade}"></option></select>
     <input type="hidden" name="tutorId" th:value="${t.id}">
     <label>Môn học</label><input name="subject" required maxlength="100">
     <label>Thời gian</label><input type="datetime-local" name="startAt" required>

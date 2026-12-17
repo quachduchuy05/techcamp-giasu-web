@@ -25,6 +25,7 @@
   <div class="panel" th:if="${x.lesson == null and x.target != null and (x.type.name() == 'DISPUTE' or x.type.name() == 'VIOLATION')}">
     <a class="btn sm ghost" th:href="@{/admin/phieu/{id}(id=${x.id}, chat=true)}">Mở tin nhắn theo phiếu (ghi nhật ký FR-AD-21)</a></div>
   <div class="panel" th:if="${history != null}"><div class="ph"><b>Tin nhắn tranh chấp</b><span class="pill y">Đã ghi nhật ký truy cập</span></div>
+    <p class="meta" th:text="'Phạm vi: ' + ${from} + ' — ' + ${to} + ' · 2 người · ' + ${#lists.size(history)} + ' tin nhắn'"></p><a th:href="@{/admin/tranh-chap(ticket=${x.id})}">Chọn khoảng ngày</a>
     <p class="muted" th:if="${#lists.isEmpty(history)}">Không có tin nhắn.</p>
     <div class="msg" th:each="m : ${history}" th:classappend="${m.sender.id == x.author.id} ? 'me'"><small th:text="${m.sender.fullName} + ' · ' + ${#temporals.format(m.sentAt, 'dd/MM HH:mm')}"></small><p class="pre" th:text="${m.body}"></p></div></div>
  </div>

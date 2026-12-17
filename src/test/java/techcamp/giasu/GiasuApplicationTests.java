@@ -624,8 +624,10 @@ class GiasuApplicationTests {
 
 		// Văn bản pháp lý: sửa thì lên phiên bản và có ngày hiệu lực
 		var terms = settings.findByCode("LEGAL_TERMS").orElseThrow();
-		ok(post("/admin/cau-hinh/" + terms.getId()).param("content", terms.getContent() + " Bổ sung.").param("effectiveDate", "2027-01-05"), admin);
-		assertEquals(true, html("/phap-ly/dieu-khoan", parent).contains("Phiên bản 2 · Hiệu lực từ 05/01/2027"));
+		ok(post("/admin/cau-hinh/" + terms.getId()).param("content", terms.getContent() + " Bổ sung.")
+				.param("effectiveDate", java.time.LocalDate.now().plusDays(10).toString()), admin);
+		assertEquals(false, html("/phap-ly/dieu-khoan", parent).contains("Bổ sung."));
+		assertEquals(true, html("/admin/phap-ly/" + terms.getId(), admin).contains("Bổ sung."));
 		page("/admin/cau-hinh", admin);
 
 		// Xóa dữ liệu chỉ làm được sau khi đã xác minh chủ tài khoản

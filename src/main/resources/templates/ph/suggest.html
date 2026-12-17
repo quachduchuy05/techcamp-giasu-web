@@ -5,7 +5,7 @@
 <h1>Linko gợi ý gia sư cho con</h1><p class="sub">Kèm lý do cho từng gia sư (chấm điểm theo quy tắc, chưa dùng mô hình AI)</p>
 <div class="pt-cols">
   <div class="pt-stack">
-    <section class="pt-card tipc"><img th:src="@{/css/mascot-base.png}" alt="" width="72"><div><b>Linko gợi ý</b>
+    <section class="pt-card tipc"><span th:replace="~{parts :: linko('tip-linko')}"></span><div><b>Linko gợi ý</b>
       <p class="muted" th:text="${#strings.isEmpty(subject)} ? 'Chọn môn để Linko chọn gia sư phù hợp nhất.' : 'Dựa trên môn ' + ${subject} + (${p.grade != null} ? ', cấp ' + ${p.grade} : '') + ', đây là các gia sư phù hợp nhất.'"></p></div></section>
     <form class="pt-card" method="get" th:action="@{/ph/goi-y}"><div class="row">
       <select name="subject"><option value="">Chọn môn</option><option th:each="s : ${subjects}" th:value="${s}" th:text="${s}" th:selected="${s == subject}"></option></select>

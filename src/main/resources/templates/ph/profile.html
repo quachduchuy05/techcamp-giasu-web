@@ -2,8 +2,45 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title>Hồ sơ - CoreLink</title></head>
 <body><main>
-<h1>Hoàn tất hồ sơ để bắt đầu</h1><p class="sub">Chỉ mất khoảng 2 phút</p>
-<form th:action="@{/ph/ho-so}" method="post" data-wizard>
+<h1 th:text="${p.consented and !edit} ? 'Hồ sơ của tôi' : 'Hoàn tất hồ sơ để bắt đầu'"></h1><p class="sub">Quản lý thông tin phụ huynh, người học và nơi học</p>
+<div class="pt-cols" th:if="${p.consented and !edit}">
+<div class="pt-stack">
+  <section class="pt-card"><div class="pt-h"><h2>Thông tin của bạn</h2><a th:href="@{/ph/ho-so(edit=true)}">Sửa thông tin</a></div><h3 th:text="${me.fullName}"></h3><p th:text="${me.username}"></p></section>
+  <section class="pt-card"><h2>Người học</h2>
+    <article class="learner-row" th:each="l : ${learners}">
+      <div class="row between"><b th:text="${l.name}"></b><span class="tag" th:if="${p.primaryLearner != null and p.primaryLearner.id == l.id}">Mặc định</span></div>
+      <p class="meta" th:text="${l.grade} + ' · ' + ${l.school ?: ''}"></p><p th:text="${l.goal}"></p>
+      <details><summary>Sửa người học</summary><form th:action="@{/ph/nguoi-hoc}" method="post">
+        <input type="hidden" name="id" th:value="${l.id}"><label>Họ tên</label><input name="name" th:value="${l.name}" required maxlength="80">
+        <label>Ngày sinh</label><input type="date" name="birthDate" th:value="${l.birthDate}">
+        <label>Lớp</label><select name="grade"><option th:each="g : ${grades}" th:value="${g}" th:text="${g}" th:selected="${g == l.grade}"></option></select>
+        <label>Trường / chương trình</label><input name="school" th:value="${l.school}" maxlength="200">
+        <label>Mục tiêu</label><textarea name="goal" th:text="${l.goal}" maxlength="1000"></textarea><button>Lưu người học</button>
+      </form></details>
+      <form th:unless="${p.primaryLearner != null and p.primaryLearner.id == l.id}" th:action="@{/ph/nguoi-hoc/{id}/mac-dinh(id=${l.id})}" method="post"><button class="ghost">Chọn làm người học mặc định</button></form>
+    </article>
+    <details><summary>+ Thêm người học</summary><form th:action="@{/ph/nguoi-hoc}" method="post">
+      <label>Họ tên người học</label><input name="name" required maxlength="80">
+      <label>Ngày sinh</label><input type="date" name="birthDate">
+      <label>Lớp</label><select name="grade"><option th:each="g : ${grades}" th:value="${g}" th:text="${g}"></option></select>
+      <label>Trường / chương trình</label><input name="school" maxlength="200"><label>Mục tiêu học tập</label><textarea name="goal" maxlength="1000"></textarea>
+      <label class="opt2"><input type="checkbox" name="consent" value="true" required><span>Tôi là phụ huynh hoặc người giám hộ và đồng ý xử lý dữ liệu của người học để tìm gia sư, quản lý buổi học. <a th:href="@{/phap-ly/bao-mat}">Chính sách bảo mật</a></span></label><button>Thêm người học</button>
+    </form></details>
+  </section>
+  <section class="pt-card"><h2>Nơi học</h2><p th:text="${p.address}"></p><p class="meta" th:text="${p.area}"></p>
+    <details><summary>Đổi nơi học</summary><form th:action="@{/ph/noi-hoc}" method="post">
+      <label>Khu vực</label><select name="area"><option th:each="a : ${areas}" th:value="${a}" th:text="${a}" th:selected="${a == p.area}"></option></select>
+      <label>Địa chỉ</label><input name="address" th:value="${p.address}" required maxlength="250">
+      <input type="hidden" name="lat" th:value="${p.lat}"><input type="hidden" name="lng" th:value="${p.lng}">
+      <button type="button" class="ghost" data-geo>◎ Gắn vị trí hiện tại</button><button>Lưu nơi học</button>
+    </form></details>
+  </section>
+</div>
+<aside class="pt-stack"><section class="pt-card"><h2>Tài khoản</h2>
+  <form th:action="@{/ph/nhan-loi-moi}" method="post"><p th:text="${p.acceptingInvites} ? 'Đang nhận đề nghị từ gia sư' : 'Đã có gia sư — đang tạm dừng nhận đề nghị'"></p><button class="ghost wide" th:text="${p.acceptingInvites} ? 'Đã có gia sư: tạm dừng' : 'Bật nhận đề nghị'"></button></form>
+  <form th:action="@{/logout}" method="post"><button class="danger wide">Đăng xuất</button></form>
+</section></aside></div>
+<form th:if="${!p.consented or edit}" th:action="@{/ph/ho-so}" method="post" data-wizard novalidate>
   <div class="step-tabs"><span data-tab="1" class="on"><b>1</b>Thông tin phụ huynh</span><span data-tab="2"><b>2</b>Thông tin học sinh</span><span data-tab="3"><b>3</b>Nơi học và đồng ý</span></div>
   <div class="pt-cols"><div class="pt-card">
     <fieldset data-step="1"><h2>Thông tin phụ huynh</h2>
@@ -11,6 +48,7 @@
       <label>Số điện thoại</label><input th:value="${me.username}" disabled></fieldset>
     <fieldset data-step="2" hidden><h2>Thông tin học sinh</h2>
       <label>Tên học sinh</label><input name="studentName" th:value="${p.studentName}" required maxlength="80">
+      <label>Ngày sinh</label><input type="date" name="birthDate" th:value="${p.primaryLearner != null ? p.primaryLearner.birthDate : null}">
       <label>Đối tượng học</label><select name="grade"><option th:each="s : ${grades}" th:value="${s}" th:text="${s}" th:selected="${s == p.grade}"></option></select>
       <label>Nơi học (trường)</label><input name="school" th:value="${p.school}" maxlength="200">
       <label>Mục tiêu học tập</label><textarea name="goal" th:text="${p.goal}" maxlength="1000"></textarea></fieldset>
@@ -30,7 +68,8 @@
 const prev=f.querySelector('[data-prev]'),next=f.querySelector('[data-next]'),save=f.querySelector('[data-save]');
 function show(n){i=n;steps.forEach(s=>s.hidden=+s.dataset.step!==n);tabs.forEach(t=>{t.classList.toggle('on',+t.dataset.tab===n);t.classList.toggle('done',+t.dataset.tab<n)});prev.hidden=n===1;next.hidden=n===3;save.hidden=n!==3}
 next.onclick=()=>{const cur=steps[i-1];for(const el of cur.querySelectorAll('input,select,textarea')){if(!el.checkValidity()){el.reportValidity();return}}show(i+1)};
-prev.onclick=()=>show(i-1);tabs.forEach(t=>t.onclick=()=>show(+t.dataset.tab));show(1)})();
+prev.onclick=()=>show(i-1);tabs.forEach(t=>t.onclick=()=>show(+t.dataset.tab));
+f.addEventListener('submit',e=>{for(const step of steps){const bad=[...step.querySelectorAll('input,select,textarea')].find(el=>!el.checkValidity());if(bad){e.preventDefault();show(+step.dataset.step);bad.reportValidity();return}}});show(1)})();
 </script>
 <th:block th:replace="~{push :: card}"></th:block>
 <div class="card menu">

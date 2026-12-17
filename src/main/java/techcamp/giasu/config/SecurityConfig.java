@@ -95,6 +95,17 @@ public class SecurityConfig implements WebMvcConfigurer {
 
                             }
 
+                            Object saved = ses.getAttribute("SPRING_SECURITY_SAVED_REQUEST");
+                            if (saved instanceof org.springframework.security.web.savedrequest.SavedRequest request) {
+                                String path = java.net.URI.create(request.getRedirectUrl()).getPath().substring(req.getContextPath().length());
+                                boolean parent = auth.getAuthorities().stream().anyMatch(x -> "ROLE_PARENT".equals(x.getAuthority()));
+                                boolean tutor = auth.getAuthorities().stream().anyMatch(x -> "ROLE_TUTOR".equals(x.getAuthority()));
+                                if ((path.startsWith("/ph/") && !parent) || (path.startsWith("/gs/") && !tutor)
+                                        || (path.startsWith("/admin") && !isAdmin)) {
+                                    ses.removeAttribute("SPRING_SECURITY_SAVED_REQUEST");
+                                    res.sendRedirect(req.getContextPath() + "/"); return;
+                                }
+                            }
                             success.onAuthenticationSuccess(req, res, auth);
                         })
                         .failureHandler((req, res, ex) -> {

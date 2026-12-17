@@ -6,12 +6,11 @@
   <div class="view-tog" th:if="${mode != 'waiting'}"><button type="button" class="on" data-view="radar">Radar</button><button type="button" data-view="map">Bản đồ</button></div>
   <div class="rd2" id="rd2" th:if="${mode != 'waiting'}">
     <i class="ring r1"><em id="rd2-l1"></em></i><i class="ring r2"><em id="rd2-l2"></em></i>
-    <img class="bear" th:src="@{/css/mascot-base.png}" alt="">
+    <span th:replace="~{parts :: linko('bear')}"></span>
     <div id="rd2-dots"></div>
   </div>
   <div class="radar-box" id="mapbox" th:style="${mode != 'waiting'} ? 'display:none'">
     <div id="radar-map" style="height:380px"></div>
-    <div class="radar-status" id="radar-status" aria-live="polite">Đang xác định vị trí…</div>
     <th:block th:if="${mode != 'waiting'}">
       <div class="radar-tools">
         <button type="button" id="rescan" title="Quét lại" aria-label="Quét lại">⟳</button>
@@ -20,10 +19,12 @@
       </div>
     </th:block>
   </div>
+  <div class="radar-status" id="radar-status" aria-live="polite">Đang xác định vị trí…</div>
+  <button type="button" class="ghost wide" data-rescan th:if="${mode != 'waiting'}">⟳ Quét lại</button>
 </th:block>
 <th:block th:fragment="scripts">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script th:src="@{/js/radar.js}"></script>
+  <script th:src="@{/js/radar.js(v='20261217')}"></script>
 </th:block>
 </body>
 </html>

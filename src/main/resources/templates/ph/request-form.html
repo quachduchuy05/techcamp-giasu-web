@@ -11,8 +11,9 @@
   <label>Khu vực</label><select name="area"><option th:each="s : ${areas}" th:value="${s}" th:text="${s}" th:selected="${s == p.area}"></option></select>
   <th:block th:if="${!#lists.isEmpty(buildings)}"><label>Tòa nhà / phân khu (nếu có)</label><select name="building"><option value="">Không chọn</option><option th:each="s : ${buildings}" th:value="${s}" th:text="${s}"></option></select></th:block>
   <th:block th:if="${!#lists.isEmpty(programs)}"><label>Chương trình học (nếu có)</label><select name="program"><option value="">Không chọn</option><option th:each="s : ${programs}" th:value="${s}" th:text="${s}"></option></select></th:block>
+  <label>Người học</label><select name="learnerId" required><option th:each="l : ${learners}" th:value="${l.id}" th:text="${l.name} + ' · ' + ${l.grade}" th:selected="${p.primaryLearner != null and p.primaryLearner.id == l.id}"></option></select>
   <label>Địa chỉ học</label><input name="address" th:value="${p.address}" maxlength="250">
-  <input type="hidden" name="lat"><input type="hidden" name="lng">
+  <input type="hidden" name="lat" th:value="${p.lat}"><input type="hidden" name="lng" th:value="${p.lng}">
   <button type="button" class="ghost" data-geo th:attr="data-geo-auto=${type.name() == 'INSTANT'} ? '1'">📍 Gắn vị trí hiện tại (để gia sư gần bạn tìm thấy)</button>
   <th:block th:if="${type.name() == 'ROUTE'}">
     <label>Lịch mong muốn</label><input name="schedule" placeholder="VD: Tối thứ 3, thứ 5" maxlength="200">
@@ -46,5 +47,5 @@
 <div class="pt-stack"><section class="pt-card"><div class="pt-h"><h2>Tóm tắt</h2></div>
   <p class="muted" th:text="${type.label} + ' · gia sư phù hợp sẽ nhận lời mời trong ít phút'"></p>
   <p class="muted">Gắn vị trí để gia sư gần bạn tìm thấy yêu cầu. Học thử 60 phút giúp bạn thấy năng lực thật trước khi cam kết.</p></section>
-  <section class="pt-card tipc"><img th:src="@{/css/mascot-base.png}" alt="" width="64"><div><b>Linko gợi ý</b><p class="muted">Chọn điểm yếu và mục tiêu giúp Linko gợi ý đúng gia sư hơn.</p></div></section></div></div>
+  <section class="pt-card tipc"><span th:replace="~{parts :: linko('tip-linko')}"></span><div><b>Linko gợi ý</b><p class="muted">Chọn điểm yếu và mục tiêu giúp Linko gợi ý đúng gia sư hơn.</p></div></section></div></div>
 </main></body></html>
