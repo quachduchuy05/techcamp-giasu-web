@@ -422,6 +422,7 @@ body.adm-app .chg-act .redt{color:var(--bad);border-color:#f6bcbc;background:#ff
 .tabs2 a,.tog a,.sug a:not(.btn){text-decoration:none}
 .tabs2 a:not(.on){color:#3a3f60}
 .kpis.quick{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}.kpis.quick a{color:inherit;text-decoration:none}.kpis.quick b{font-size:22px;color:var(--vio)}
+@media(max-width:899px){.kpis.quick{display:none}}
 .adm-out{margin:8px 12px 12px}.adm-out button{width:100%;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;font-weight:700;color:#b42318;cursor:pointer}
 .adm-out button:hover{background:#fde8e6}
 .adm-out button{background:#fff!important;color:#b42318!important;border:1px solid #f1c4bf!important;box-shadow:none!important}.adm-out button:hover{background:#fde8e6!important}

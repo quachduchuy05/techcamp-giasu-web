@@ -10,24 +10,23 @@
       <details class="faq"><summary>Gia sư có được xác minh không?</summary><p>Gia sư có nhãn "Đã xác minh &amp; Ký HĐ" đã được đối chiếu CCCD và bằng cấp tại văn phòng CoreLink.</p></details>
       <details class="faq"><summary>Tôi muốn đổi gia sư thì làm thế nào?</summary><p>Mở buổi học, chọn "Khiếu nại" và tích "Tôi muốn đổi gia sư"; CSKH sẽ mở yêu cầu mới cho bạn.</p></details>
       <details class="faq"><summary>Dữ liệu của con được bảo vệ ra sao?</summary><p>Chỉ dùng để ghép lớp và quản lý buổi học theo <a th:href="@{/phap-ly/bao-mat}">Chính sách bảo mật</a>.</p></details></section>
-    <section class="pt-card"><div class="pt-h"><h2>Yêu cầu của tôi</h2></div>
-      <p class="muted" th:if="${#lists.isEmpty(tickets)}">Chưa có.</p>
+    <!-- phiếu đã gửi: gấp lại để không chen vào bố cục -->
+    <details class="pt-card faq" th:unless="${#lists.isEmpty(tickets)}"><summary th:text="'Phiếu đã gửi (' + ${#lists.size(tickets)} + ')'"></summary>
       <div class="pt-row" th:each="x : ${tickets}"><span><b th:text="${x.subject}"></b><small th:text="'Mã #HT-' + ${x.id} + ' · ' + ${x.type.label}"></small>
         <small class="pre" th:if="${x.reply}" th:text="'Phản hồi: ' + ${x.reply}"></small></span>
-        <em class="pt-chip" th:classappend="${x.status.name() == 'DONE'} ? 'g' : 'y'" th:text="${x.status.label}"></em></div></section>
+        <em class="pt-chip" th:classappend="${x.status.name() == 'DONE'} ? 'g' : 'y'" th:text="${x.status.label}"></em></div></details>
   </div>
   <div class="pt-stack">
     <form class="pt-card" th:action="@{/ho-tro}" method="post">
       <div class="pt-h"><h2>Gửi yêu cầu hỗ trợ</h2></div>
       <p th:if="${about}">Về tài khoản: <b th:text="${about.fullName}"></b><input type="hidden" name="targetId" th:value="${about.id}"></p>
       <p th:if="${lessonId}">Về buổi học #<span th:text="${lessonId}"></span><input type="hidden" name="lessonId" th:value="${lessonId}"></p>
-      <label th:if="${lessonId != null and me.role.name() == 'PARENT'}" class="opt2"><input type="checkbox" name="changeTutor" value="true"><span>Tôi muốn đổi gia sư</span></label>
-      <label>Vấn đề</label><select name="type"><option th:each="x : ${types}" th:value="${x}" th:text="${x.label}"
-        th:selected="${(lessonId != null and x.name() == 'DISPUTE') or (lessonId == null and about != null and x.name() == 'VIOLATION')}"></option></select>
-      <label>Tiêu đề</label><input name="subject" required maxlength="200">
-      <label>Mô tả</label><textarea name="content" required maxlength="2000" rows="4"></textarea>
-      <button class="btn">Gửi phiếu hỗ trợ</button></form>
-    <section class="pt-card"><div class="pt-h"><h2>Liên hệ CSKH</h2></div><p class="muted">Hotline giờ làm việc 8:00–21:00 · <a th:href="@{/tro-giup}">Trung tâm trợ giúp</a></p></section>
+      <label th:if="${lessonId != null and me.role.name() == 'PARENT'}" class="check"><input type="checkbox" name="changeTutor" value="true"><span>Tôi muốn đổi gia sư</span></label>
+      <label>Vấn đề</label><select name="topic"><option>Sự cố lớp học</option><option>Tài khoản và đăng nhập</option><option>Học phí và phiếu thu</option><option>Vấn đề khác</option></select>
+      <label>Mô tả</label><textarea name="content" required maxlength="2000" rows="4" placeholder="Gia sư không check-in đúng giờ."></textarea>
+      <button class="btn wide">➤ Gửi phiếu hỗ trợ</button></form>
+    <section class="pt-card"><div class="pt-h"><h2>Liên hệ CSKH</h2></div><p class="muted" th:text="'Hotline ' + ${hotline} + ' · 8:00–21:00'"></p>
+      <p><a th:href="@{/ho-tro/vi-pham}">⚑ Báo cáo vi phạm</a></p></section>
     <th:block th:replace="~{sos :: button(null)}"></th:block>
   </div>
 </div>

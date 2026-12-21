@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title>Tạo tài khoản - CoreLink</title></head>
 <body><main>
-<div class="auth-split"><aside class="auth-hero"><img th:src="@{/css/mascot-base.png}" alt="" width="260"><h2>Dạy học gần nhà,<br><span>nhận lớp trong vài phút</span></h2><p>Quét lớp quanh bạn, điểm danh GPS và báo cáo buổi học chỉ 30 giây cùng Linko.</p></aside>
+<div class="auth-split"><aside class="auth-hero"><span th:replace="~{parts :: linko('auth-linko')}"></span><h2>Dạy học gần nhà,<br><span>nhận lớp trong vài phút</span></h2><p>Quét lớp quanh bạn, điểm danh GPS và báo cáo buổi học chỉ 30 giây cùng Linko.</p></aside>
 <div class="auth">
   <h1>Chào mừng bạn đến với CoreLink</h1>
   <p class="lead">Đăng ký tài khoản để bắt đầu kết nối</p>

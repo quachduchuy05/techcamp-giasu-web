@@ -2,6 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title>Thống kê - CoreLink Admin</title></head>
 <body><main>
+<div class="chips solid"><a th:href="@{/admin/thong-ke}" th:classappend="${tab != 'recruitment'} ? 'on'">Chất lượng</a><a th:href="@{/admin/thong-ke(tab='recruitment')}" th:classappend="${tab == 'recruitment'} ? 'on'">Tuyển dụng</a></div>
 <div class="row between" style="margin-bottom:14px">
   <span></span>
   <span class="row"><a class="btn ghost" th:href="@{/admin/bao-cao/excel}">⬇ Xuất Excel</a><a class="btn ghost" th:href="@{/admin/bao-cao}">⬇ Xuất PDF</a></span>
@@ -13,7 +14,7 @@
   <div class="kpi"><small>Hồ sơ nộp</small><b th:text="${submittedMonth}"></b><span class="flat">Tháng này</span></div>
 </div>
 <div class="dash" style="grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)">
-  <section class="panel" style="padding:0;overflow:hidden">
+  <section class="panel" style="padding:0;overflow:hidden" th:if="${tab != 'recruitment'}">
     <div class="table"><table>
       <thead><tr><th>Gia sư</th><th>Điểm</th><th>Hủy lớp</th><th>Báo cáo trễ</th></tr></thead>
       <tbody>
@@ -29,6 +30,9 @@
     <div class="ph"><h2>Tuyển gia sư</h2></div>
     <div class="funnel"><div><p><span>Tỷ lệ đạt</span><b th:text="${passRate} + '%'"></b></p><span class="track"><i th:style="'width:' + ${passRate} + '%'"></i></span></div></div>
     <p class="line"><span>Hồ sơ đang chờ duyệt</span><b th:text="${waiting}"></b></p>
+    <p class="line"><span>Thời gian duyệt trung bình</span><b th:text="${reviewDays != null} ? ${#numbers.formatDecimal(reviewDays, 1, 1)} + ' ngày' : 'Chưa có dữ liệu'"></b></p>
+    <h2>Lý do không đạt</h2><p class="muted" th:if="${#lists.isEmpty(failReasons)}">Chưa có hồ sơ không đạt.</p>
+    <p class="line" th:each="r : ${failReasons}"><span th:text="${r.key}"></span><b th:text="${r.value}"></b></p>
     <div th:if="${!#sets.isEmpty(cancelReasons)}"><h2 style="margin-top:14px">Lý do hủy yêu cầu ghép</h2>
       <p class="line" th:each="e : ${cancelReasons}"><span th:text="${e.key}"></span><b th:text="${e.value}"></b></p></div>
   </section>

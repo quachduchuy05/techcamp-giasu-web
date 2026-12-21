@@ -4,10 +4,10 @@
 <body><main>
 <div class="banner" style="background:#eef0ff;color:#3b3f8f;margin-bottom:12px"><span><b>Bạn muốn làm gì hôm nay?</b> Chọn một thẻ bên dưới, mỗi thẻ dẫn bạn từng bước.</span></div>
 <div class="kpis quick">
-  <a class="kpi" th:href="@{/admin/duyet}"><small>Duyệt hồ sơ gia sư</small><b>›</b><span class="flat">Xem hàng chờ và hồ sơ sắp quá hạn</span></a>
-  <a class="kpi" th:href="@{/admin/yeu-cau}"><small>Ghép lớp cho phụ huynh</small><b>›</b><span class="flat">Yêu cầu chờ lâu, gia sư gần nhất</span></a>
-  <a class="kpi" th:href="@{/admin/phieu}"><small>Trả lời khiếu nại</small><b>›</b><span class="flat">Phiếu mới cần người phụ trách</span></a>
-  <a class="kpi" th:href="@{/admin/nguoi-dung}"><small>Tra cứu một người</small><b>›</b><span class="flat">Theo tên hoặc số điện thoại</span></a>
+  <a class="kpi" th:if="${me.adminRole.name() != 'SUPPORT'}" th:href="@{/admin/duyet}"><small>Duyệt hồ sơ gia sư</small><b>›</b><span class="flat">Xem hàng chờ và hồ sơ sắp quá hạn</span></a>
+  <a class="kpi" th:if="${me.adminRole.name() != 'REVIEWER'}" th:href="@{/admin/yeu-cau}"><small>Ghép lớp cho phụ huynh</small><b>›</b><span class="flat">Yêu cầu chờ lâu, gia sư gần nhất</span></a>
+  <a class="kpi" th:if="${me.adminRole.name() != 'REVIEWER'}" th:href="@{/admin/phieu}"><small>Trả lời khiếu nại</small><b>›</b><span class="flat">Phiếu mới cần người phụ trách</span></a>
+  <a class="kpi" th:if="${me.adminRole.name() != 'REVIEWER'}" th:href="@{/admin/nguoi-dung}"><small>Tra cứu một người</small><b>›</b><span class="flat">Theo tên hoặc số điện thoại</span></a>
 </div>
 <div class="kpis">
   <div class="kpi"><small>Người dùng mới hôm nay</small><b th:text="${newToday}"></b>
@@ -20,7 +20,7 @@
 </div>
 <div class="dash">
   <section class="panel a">
-    <div class="ph"><h2>Cần xử lý ngay</h2><a th:href="@{/admin/phieu}">Xem tất cả</a></div>
+    <div class="ph"><h2>Cần xử lý ngay</h2><a th:href="@{${me.adminRole.name() == 'REVIEWER' ? '/admin/duyet' : '/admin/phieu'}}">Xem tất cả</a></div>
     <div class="todo">
       <a th:each="t : ${todo}" th:href="@{${t.href}}">
         <span class="ic" th:classappend="${t.tone}" th:switch="${t.icon}">

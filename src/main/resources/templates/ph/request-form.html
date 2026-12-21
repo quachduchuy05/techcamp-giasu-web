@@ -1,50 +1,56 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title>Tạo yêu cầu - CoreLink</title></head>
-<body><main>
-<div class="pt-cols reqf"><form class="card" th:action="@{/ph/yeu-cau}" method="post">
-  <h1 th:text="${type.label}"></h1>
+<body><main th:with="now=${type.name() == 'INSTANT'}">
+<h1 th:text="${now} ? 'Học ngay' : 'Tạo yêu cầu học dài hạn'"></h1>
+<p class="sub" th:text="${now} ? 'Dành cho ca dạy gấp' : 'Gia sư phù hợp sẽ nhận lời mời trong ít phút'"></p>
+<div class="pt-cols reqf">
+<form class="pt-card form2" id="req" th:action="@{/ph/yeu-cau}" method="post" th:attr="data-kind=${type.name()}">
   <input type="hidden" name="type" th:value="${type}">
-  <label>Môn học</label><select name="subject" required><option th:each="s : ${subjects}" th:value="${s}" th:text="${s}"></option></select>
-  <label>Cấp học</label><select name="grade" required><option th:each="s : ${grades}" th:value="${s}" th:text="${s}" th:selected="${s == p.grade}"></option></select>
-  <label>Hình thức</label><select name="online"><option value="false">Tại nhà</option><option value="true">Online</option></select>
-  <label>Khu vực</label><select name="area"><option th:each="s : ${areas}" th:value="${s}" th:text="${s}" th:selected="${s == p.area}"></option></select>
-  <th:block th:if="${!#lists.isEmpty(buildings)}"><label>Tòa nhà / phân khu (nếu có)</label><select name="building"><option value="">Không chọn</option><option th:each="s : ${buildings}" th:value="${s}" th:text="${s}"></option></select></th:block>
-  <th:block th:if="${!#lists.isEmpty(programs)}"><label>Chương trình học (nếu có)</label><select name="program"><option value="">Không chọn</option><option th:each="s : ${programs}" th:value="${s}" th:text="${s}"></option></select></th:block>
-  <label>Địa chỉ học</label><input name="address" th:value="${p.address}" maxlength="250">
-  <input type="hidden" name="lat"><input type="hidden" name="lng">
-  <button type="button" class="ghost" data-geo th:attr="data-geo-auto=${type.name() == 'INSTANT'} ? '1'">📍 Gắn vị trí hiện tại (để gia sư gần bạn tìm thấy)</button>
-  <th:block th:if="${type.name() == 'ROUTE'}">
-    <label>Lịch mong muốn</label><input name="schedule" placeholder="VD: Tối thứ 3, thứ 5" maxlength="200">
-    <label>Buổi đầu tiên</label><input type="datetime-local" name="startAt" required>
-    <label>Học phí mong muốn (đ/buổi)</label><input type="number" name="fee" min="0" step="10000">
-    <p><label style="font-weight:400"><input type="checkbox" name="trial" value="true"> Học thử trước (60 phút, có phí)</label></p>
+  <input type="hidden" name="area" th:value="${p.area != null ? p.area : (#lists.isEmpty(areas) ? '' : areas[0])}">
+  <input type="hidden" name="lat" th:value="${p.lat}"><input type="hidden" name="lng" th:value="${p.lng}">
+  <h2 class="full" th:unless="${now}">Tạo yêu cầu học theo lộ trình</h2>
+  <div class="segm full big" th:if="${now}"><label><input type="radio" name="online" value="false" checked><span>Gặp trực tiếp</span></label><label><input type="radio" name="online" value="true"><span>Học online</span></label></div>
+  <!-- chỉ hỏi người học khi nhà có nhiều con -->
+  <div class="full" th:if="${#lists.size(learners) > 1}"><label>Người học</label><select name="learnerId"><option th:each="l : ${learners}" th:value="${l.id}" th:text="${l.name} + ' · ' + ${l.grade}" th:selected="${p.primaryLearner != null and p.primaryLearner.id == l.id}"></option></select></div>
+  <div class="full" th:if="${now}"><label>Địa điểm học</label><div class="withico"><input name="address" th:value="${p.address}" maxlength="250" placeholder="Vị trí hiện tại của bạn"><button type="button" data-geo data-geo-auto="1" aria-label="Lấy vị trí hiện tại">📍</button></div></div>
+  <div><label>Môn học</label><select name="subject" required data-subject><option value="">Chọn</option><option th:each="s : ${subjects}" th:value="${s}" th:text="${s}"></option></select></div>
+  <div><label>Cấp lớp</label><select name="grade" required data-grade><option value="">Chọn</option><option th:each="s : ${grades}" th:value="${s}" th:text="${s}" th:selected="${s == p.grade}"></option></select></div>
+
+  <th:block th:if="${now}">
+    <div class="full"><h3>Thời lượng</h3><div class="rcards" data-dur><label th:each="m : ${ {30, 60, 90} }" class="opt2"><input type="radio" name="dur" th:value="${m}" th:checked="${m == 60}"><span><b th:text="${m == 90} ? '1.5 giờ' : (${m == 60} ? '1 giờ' : '30 phút')"></b></span></label></div></div>
+    <div class="full"><h3>Hạng gia sư</h3><div class="rcards" data-ranks>
+      <label class="opt2" th:each="x : ${ranks}" th:with="rate=${x.name() == 'STANDARD' ? 83000 : (x.name() == 'GOOD' ? 120000 : 200000)}"><input type="radio" name="tutorRank" th:value="${x}" th:attr="data-rate=${rate}" th:checked="${x.name() == 'STANDARD'}"><span><b th:text="${x.label}"></b><small th:text="${#numbers.formatInteger(rate, 1, 'POINT')} + 'đ'"></small></span></label></div></div>
+    <label class="full check"><input type="checkbox" name="trial" value="true"> Học thử 60 phút trước khi cam kết</label>
+    <input type="hidden" name="fee" data-fee>
   </th:block>
-  <th:block th:if="${type.name() == 'INSTANT'}">
-    <label>Số người học</label><input type="number" name="studentCount" min="1" max="20" value="1">
-    <label>Thời lượng</label>
-    <div class="pick" data-dur><label th:each="m : ${ {30, 60, 90} }"><input type="radio" name="dur" th:value="${m}" th:checked="${m == 60}"><span th:text="${m == 90} ? '1.5 giờ' : (${m == 60} ? '1 giờ' : '30 phút')"></span></label></div>
-    <label>Hạng gia sư</label>
-    <div class="rank-cards" data-ranks>
-      <label class="opt2"><input type="radio" name="tutorRank" value="" data-rate="83000" checked><span><b>Bất kỳ</b><small>83.000đ/giờ</small></span></label>
-      <label class="opt2" th:each="x : ${ranks}" th:with="rate=${x.name() == 'STANDARD' ? 83000 : (x.name() == 'GOOD' ? 120000 : 200000)}"><input type="radio" name="tutorRank" th:value="${x}" th:attr="data-rate=${rate}"><span><b th:text="${x.label}"></b><small th:text="${#numbers.formatInteger(rate, 1, 'POINT')} + 'đ/giờ'"></small></span></label>
-    </div>
-    <label>Học phí ước tính (đ/buổi)</label><input type="number" name="fee" min="0" step="1000" required data-fee>
-    <script>(()=>{const f=document.querySelector('[data-fee]');if(!f)return;const upd=()=>{const r=document.querySelector('[data-ranks] input:checked'),d=document.querySelector('[data-dur] input:checked');if(r&&d)f.value=Math.round(+r.dataset.rate*(+d.value/60)/1000)*1000};document.querySelectorAll('[data-ranks] input,[data-dur] input').forEach(i=>i.addEventListener('change',upd));upd()})();</script>
-    <p><label style="font-weight:400"><input type="checkbox" name="trial" value="true"> Học thử trước (60 phút, có phí)</label></p>
+
+  <th:block th:unless="${now}">
+    <div><label>Hình thức</label><select name="online"><option value="false">Gặp trực tiếp</option><option value="true">Học online</option></select></div>
+    <div><label>Địa điểm học</label><div class="withico"><input name="address" th:value="${p.address}" maxlength="250"><button type="button" data-geo aria-label="Lấy vị trí hiện tại">📍</button></div></div>
+    <div th:if="${!#lists.isEmpty(buildings)}"><label>Tòa nhà / phân khu (nếu có)</label><select name="building"><option value="">Không chọn</option><option th:each="s : ${buildings}" th:value="${s}" th:text="${s}"></option></select></div>
+    <div th:if="${!#lists.isEmpty(programs)}"><label>Chương trình học (nếu có)</label><select name="program"><option value="">Không chọn</option><option th:each="s : ${programs}" th:value="${s}" th:text="${s}"></option></select></div>
+    <div class="full"><h3>Lịch học mong muốn</h3><div class="daypick"><label th:each="d : ${ {'T2','T3','T4','T5','T6','T7','CN'} }"><input type="checkbox" data-day th:value="${d}"><span th:text="${d}"></span></label></div></div>
+    <div><label>Giờ</label><select data-time><option th:each="h : ${ {'08:00','09:30','14:00','15:30','17:30','19:00','20:00'} }" th:value="${h}" th:text="${h}" th:selected="${h == '17:30'}"></option></select></div>
+    <div><label>Số buổi mỗi tuần</label><select data-count><option th:each="n : ${#numbers.sequence(1, 5)}" th:value="${n}" th:text="${n} + ' buổi'" th:selected="${n == 2}"></option></select></div>
+    <div class="full"><h3>Điểm yếu và mục tiêu</h3><div class="pick"><label th:each="w : ${weakOptions}"><input type="checkbox" name="weak" th:value="${w}"><span th:text="${w}"></span></label></div></div>
+    <div><label>Học phí mong muốn (đ/buổi)</label><input type="number" name="fee" min="0" step="10000" value="190000" data-fee></div>
+    <div><label>Học thử</label><select name="trial"><option value="true">Có · 60 phút</option><option value="false">Không</option></select></div>
+    <input type="hidden" name="schedule" data-schedule><input type="hidden" name="startAt" data-start><span data-slots></span>
   </th:block>
-  <label>Khung giờ muốn học (để gợi ý gia sư rảnh đúng giờ)</label>
-  <div class="week">
-    <b></b><b th:each="d : ${ {'T2','T3','T4','T5','T6','T7','CN'} }" th:text="${d}"></b>
-    <th:block th:each="s : ${ {'Sáng','Chiều','Tối'} }"><b th:text="${s}"></b>
-      <label th:each="d : ${ {'T2','T3','T4','T5','T6','T7','CN'} }" th:with="slot=${d + ' ' + s}"><input type="checkbox" name="slots" th:value="${slot}" th:attr="aria-label=${slot}"><span>✓</span></label></th:block>
-  </div>
-  <label>Điểm yếu / mục tiêu (chọn tối đa 4)</label><div class="pick"><label th:each="w : ${weakOptions}"><input type="checkbox" name="weak" th:value="${w}"><span th:text="${w}"></span></label></div>
-  <label>Ghi chú</label><textarea name="note" maxlength="1000"></textarea>
-  <button>Gửi yêu cầu</button>
 </form>
-<div class="pt-stack"><section class="pt-card"><div class="pt-h"><h2>Tóm tắt</h2></div>
-  <p class="muted" th:text="${type.label} + ' · gia sư phù hợp sẽ nhận lời mời trong ít phút'"></p>
-  <p class="muted">Gắn vị trí để gia sư gần bạn tìm thấy yêu cầu. Học thử 60 phút giúp bạn thấy năng lực thật trước khi cam kết.</p></section>
-  <section class="pt-card tipc"><img th:src="@{/css/mascot-base.png}" alt="" width="64"><div><b>Linko gợi ý</b><p class="muted">Chọn điểm yếu và mục tiêu giúp Linko gợi ý đúng gia sư hơn.</p></div></section></div></div>
+<div class="pt-stack">
+  <section class="pt-card" th:if="${now}"><div class="pt-h"><h2>Ước tính</h2></div>
+    <div class="row between"><span class="muted" data-sum>Chọn môn và cấp lớp</span><b class="price" data-total></b></div>
+    <button class="btn wide" form="req">◎ Tìm gia sư ngay</button>
+    <p class="muted">Gia sư sẵn sàng gần bạn sẽ nhận trong vài phút.</p></section>
+  <section class="pt-card" th:unless="${now}"><div class="pt-h"><h2>Tóm tắt</h2></div>
+    <div class="row between"><span class="muted" data-sum>Chưa chọn môn</span><b data-per></b></div>
+    <div class="row between"><span class="muted">Học phí</span><b data-total></b></div>
+    <div class="row between"><span class="muted">Học thử</span><em class="pt-chip g" data-trial>60 phút</em></div>
+    <button class="btn wide" form="req">➤ Gửi yêu cầu</button></section>
+  <section class="pt-card tipc" th:unless="${now}"><span th:replace="~{parts :: linko('tip-linko')}"></span><div><b>Linko gợi ý</b><p>Chọn điểm yếu giúp Linko gợi ý đúng gia sư hơn.</p></div></section>
+</div>
+</div>
+<script th:src="@{/js/request-form.js(v='20261221')}"></script>
 </main></body></html>

@@ -1,7 +1,17 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
-<head><title>Pháp lý - CoreLink</title></head>
+<head><title>Điều khoản và chính sách - CoreLink</title></head>
 <body><main>
-<div class="card"><h1 th:text="${legalTitle}"></h1><p class="muted" th:if="${legal != null}" th:text="'Phiên bản ' + ${legal.versionNumber} + (${legal.effectiveDate != null} ? ' · Hiệu lực từ ' + ${#temporals.format(legal.effectiveDate, 'dd/MM/yyyy')} : '')"></p>
-<div class="pre" th:text="${legalText}"></div></div>
+<h1>Điều khoản và chính sách</h1><p class="sub">Phiên bản hiệu lực mới nhất</p>
+<div class="pt-cols side">
+  <section class="pt-card">
+    <div class="pills"><a th:href="@{/phap-ly/dieu-khoan}" th:classappend="${page == 'dieu-khoan'} ? 'on'">Điều khoản sử dụng</a><a th:href="@{/phap-ly/bao-mat}" th:classappend="${page == 'bao-mat'} ? 'on'">Chính sách bảo mật</a><a th:href="@{/phap-ly/thong-tin}" th:classappend="${page == 'thong-tin'} ? 'on'">Thông tin pháp lý</a></div>
+    <div class="row between"><h2 th:text="${page == 'bao-mat'} ? 'Chính sách bảo mật dữ liệu trẻ em' : ${legalTitle}"></h2>
+      <span class="pt-chip g" th:if="${legal != null}" th:text="'v' + ${legal.versionNumber} + (${legal.effectiveDate != null} ? ' · hiệu lực ' + ${#temporals.format(legal.effectiveDate, 'dd/MM/yyyy')} : '')"></span></div>
+    <div class="pre" th:text="${legalText}"></div>
+  </section>
+  <section class="pt-card"><div class="pt-h"><h2>Đơn vị vận hành</h2></div>
+    <p class="muted" th:text="'Văn phòng: ' + ${office}"></p>
+    <p class="muted">Đầu mối pháp lý: <a th:href="'mailto:' + ${legalEmail}" th:text="${legalEmail}"></a></p></section>
+</div>
 </main></body></html>

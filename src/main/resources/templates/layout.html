@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" th:content="${indexable} ? 'index,follow' : 'noindex'">
   <title th:replace="${title}">CoreLink</title>
-  <link rel="stylesheet" th:href="@{/css/app.css}">
-  <link rel="stylesheet" th:if="${me == null or me.role.name() != 'ADMIN'}" th:href="@{/css/portal.css}">
-  <link rel="stylesheet" th:if="${me != null and me.role.name() == 'ADMIN'}" th:href="@{/css/admin.css}">
+  <link rel="stylesheet" th:href="@{/css/app.css(v='20261221')}">
+  <link rel="stylesheet" th:if="${me == null or me.role.name() != 'ADMIN'}" th:href="@{/css/portal.css(v='20261221')}">
+  <link rel="stylesheet" th:if="${me != null and me.role.name() == 'ADMIN'}" th:href="@{/css/admin.css(v='20261217')}">
   <link rel="manifest" th:href="@{/manifest.webmanifest}">
   <link rel="icon" type="image/png" th:href="@{/css/favicon.png}">
   <link rel="apple-touch-icon" th:href="@{/css/icon-192.png}">
@@ -43,14 +43,18 @@
     </div>
     <div class="pt-links" th:if="${parent}">
       <a th:href="@{/ph/quet}" th:classappend="${path == '/ph' or path == '/ph/quet' or #strings.startsWith(path, '/gia-su') or path == '/ph/goi-y'} ? 'on'">Tìm gia sư</a>
-      <a th:href="@{/ph/yeu-cau}" th:classappend="${#strings.startsWith(path, '/ph/yeu-cau')} ? 'on'">Yêu cầu</a>
+      <a th:href="@{/ph/yeu-cau}" th:classappend="${#strings.startsWith(path, '/ph/yeu-cau')} ? 'on'">Yêu cầu<em th:if="${openRequests > 0}" th:text="${openRequests}"></em></a>
       <a th:href="@{/buoi-hoc}" th:classappend="${#strings.startsWith(path, '/buoi-hoc')} ? 'on'">Buổi học</a>
       <a th:href="@{/tin-nhan}" th:classappend="${#strings.startsWith(path, '/tin-nhan')} ? 'on'">Trò chuyện<em th:if="${newMessages > 0}" th:text="${newMessages}"></em></a>
-      <a th:href="@{/ho-tro}" th:classappend="${path == '/ho-tro' or #strings.startsWith(path, '/tro-giup') or #strings.startsWith(path, '/phap-ly')} ? 'on'">Hỗ trợ</a>
+      <a th:href="@{/ho-tro}" th:classappend="${#strings.startsWith(path, '/ho-tro') or #strings.startsWith(path, '/tro-giup') or #strings.startsWith(path, '/phap-ly')} ? 'on'">Hỗ trợ</a>
+      <span class="pt-soon" title="Sẽ có ở giai đoạn 2">Tài chính<small>Phase 2</small></span>
     </div>
+    <a class="pt-place" th:if="${parent}" th:href="@{/ph/ho-so}"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span th:text="${myArea != null and myArea != ''} ? ${myArea} : 'Chọn khu vực'"></span></a>
     <span class="pt-pill" th:if="${tutor}" th:classappend="${t != null and t.available} ? 'live'" th:text="${t != null and t.available} ? '● Sẵn sàng nhận lớp' : '● Đang tạm nghỉ'"></span>
-    <a class="pt-bell" th:href="@{/thong-bao}" aria-label="Thông báo">🔔<i th:if="${newNotes > 0}"></i></a>
-    <a class="pt-me" th:href="@{${tutor} ? '/gs/ho-so' : '/ph/ho-so'}"><i th:text="${#strings.toUpperCase(#strings.substring(me.fullName, 0, 1))}"></i><b th:text="${me.fullName}"></b></a>
+    <a class="pt-bell" th:href="@{/thong-bao}" aria-label="Thông báo"><svg viewBox="0 0 24 24"><path d="M6 17v-6a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4"/></svg><i th:if="${newNotes > 0}"></i></a>
+    <details class="pt-user"><summary class="pt-me"><i th:text="${#strings.toUpperCase(#strings.substring(me.fullName, 0, 1))}"></i><b th:text="${me.fullName}"></b><span class="caret">⌄</span></summary>
+      <div class="pt-menu"><a th:href="@{${tutor} ? '/gs/ho-so' : '/ph/ho-so'}">Hồ sơ của tôi</a><a th:href="@{/tai-khoan}">Đổi mật khẩu</a>
+        <form th:action="@{/logout}" method="post"><button>Đăng xuất</button></form></div></details>
   </div>
 </nav>
 <header class="app-bar noprint" th:if="${parent}">
@@ -121,7 +125,7 @@
   <form class="adm-search" th:if="${me.adminRole.name() != 'REVIEWER'}" th:action="@{/admin/nguoi-dung}" method="get" role="search">
     <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/></svg><input name="q" placeholder="Tìm hồ sơ, gia sư, mã lớp…" aria-label="Tìm kiếm">
   </form>
-  <a class="adm-bell" th:href="@{/admin/phieu}" aria-label="Hỗ trợ"><svg viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.500 2h-15zM10 21h4"/></svg><i th:if="${badgeSupport > 0}"></i></a>
+  <a class="adm-bell" th:href="@{/thong-bao}" aria-label="Thông báo"><svg viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.500 2h-15zM10 21h4"/></svg><i th:if="${newNotes > 0}"></i></a>
 </header>
 <nav class="adm-tabs noprint" th:if="${admin and hideTabs != true}" th:with="r=${me.adminRole.name()}">
   <a th:href="@{/admin}" th:classappend="${path == '/admin'} ? 'on'"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Tổng quan</span></a>

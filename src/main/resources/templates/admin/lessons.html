@@ -3,7 +3,7 @@
 <head><title>Lớp &amp; buổi học - CoreLink</title></head>
 <body><main>
 <div class="banner warn" th:if="${lateCount > 0}">
-  <span th:text="'⚠ ' + ${lateCount} + ' buổi quá 24 giờ chưa có báo cáo'"></span>
+  <span th:text="'⚠ ' + ${lateCount} + ' buổi quá ' + ${reportHours} + ' giờ chưa có báo cáo'"></span>
   <form th:action="@{/admin/buoi-hoc/nhac-tat-ca}" method="post"><button class="btn sm">Nhắc tất cả</button></form>
 </div>
 <div class="tabs2">
@@ -12,6 +12,7 @@
      th:text="${T(techcamp.giasu.model.Types.LessonStatus).valueOf(e.key).label} + ' (' + ${e.value} + ')'"></a>
   <a th:href="@{/admin/buoi-hoc(late=true)}" th:classappend="${late} ? 'on'" th:text="'Chưa báo cáo (' + ${lateCount} + ')'"></a>
 </div>
+<form class="card row" method="get" th:action="@{/admin/buoi-hoc}"><input name="q" th:value="${q}" placeholder="Tìm buổi học, môn, gia sư, phụ huynh" aria-label="Tìm buổi học"><input type="hidden" name="status" th:value="${status}"><input type="hidden" name="late" th:value="${late}"><button>Tìm</button></form>
 <div class="card table">
   <p class="muted" style="padding:16px" th:if="${#lists.isEmpty(lessons)}">Chưa có buổi học nào.</p>
   <table th:unless="${#lists.isEmpty(lessons)}">

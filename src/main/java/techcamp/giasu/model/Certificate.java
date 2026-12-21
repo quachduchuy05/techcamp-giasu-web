@@ -15,4 +15,5 @@ public class Certificate {
     private String file;
     @Enumerated(EnumType.STRING) private Approval status = Approval.PENDING;
     private String note;
+    private LocalDateTime uploadedAt = LocalDateTime.now();
 }

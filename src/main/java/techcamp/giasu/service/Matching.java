@@ -51,7 +51,8 @@ public class Matching {
     public void match(TutorRequest r, TutorProfile t) {
         Core.require(r.getStatus() == RequestStatus.OPEN, "Yêu cầu này đã được ghép hoặc đã hủy.");
         LocalDateTime start = r.getStartAt() != null ? r.getStartAt() : LocalDateTime.now().plusHours(1);
-        int minutes = r.isTrial() ? Core.TRIAL_MINUTES : new Lesson().getMinutes();
+        Core.require(t.isListed(), "Gia sư chưa được duyệt hoặc tài khoản bị khóa.");
+        int minutes = r.getDuration();
         requireFree(t, start, minutes, null);
         r.setStatus(RequestStatus.MATCHED);
         requests.save(r);
@@ -67,7 +68,8 @@ public class Matching {
                 .forEach(i -> i.setStatus(InviteStatus.DECLINED));
         Lesson l = new Lesson();
         l.setTutor(t); l.setParent(r.getParent());
-        l.setStudentName(parents.findByAccount(r.getParent()).map(ParentProfile::getStudentName).orElse(""));
+        l.setLearner(r.getLearner());
+        l.setStudentName(r.getLearner() != null ? r.getLearner().getName() : parents.findByAccount(r.getParent()).map(ParentProfile::getStudentName).orElse(""));
         l.setSubject(r.getSubject() + " - " + r.getGrade());
         l.setType(r.getType() == RequestType.INSTANT ? LessonType.INSTANT : r.isTrial() ? LessonType.TRIAL : LessonType.ROUTE);
         l.setStartAt(start);
@@ -96,6 +98,11 @@ public class Matching {
         double a = Math.pow(Math.sin(dLat / 2), 2)
                 + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2)) * Math.pow(Math.sin(dLng / 2), 2);
         return 12742 * Math.asin(Math.sqrt(a));
+    }
+
+    public static void requireCoordinates(Double lat, Double lng) {
+        Core.require((lat == null && lng == null) || (lat != null && lng != null && Double.isFinite(lat)
+                && Double.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180), "Tọa độ không hợp lệ.");
     }
 
     public static boolean contains(String csv, String value) {

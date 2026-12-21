@@ -22,6 +22,8 @@ import techcamp.giasu.repo.Repos.*;
 import techcamp.giasu.service.Core;
 import techcamp.giasu.service.Matching;
 import techcamp.giasu.service.PublicUrl;
+import techcamp.giasu.service.TutorSearch;
+import techcamp.giasu.service.LearnerService;
 
 @Controller
 public class PublicController {
@@ -37,9 +39,15 @@ public class PublicController {
     private final PasswordEncoder encoder;
 
     private final Settings settings;
+    private final TutorSearch search;
+    private final LearnerService learnerService;
+    private final techcamp.giasu.service.LegalDocuments legalDocuments;
 
     public PublicController(PublicUrl links, Tickets tickets, Accounts accounts, Parents parents, Tutors tutors, Certificates certificates,
-                            Reviews reviews, Requests requests, Core core, PasswordEncoder encoder, Settings settings) {
+                            Reviews reviews, Requests requests, Core core, PasswordEncoder encoder, Settings settings, TutorSearch search, LearnerService learnerService,
+                            techcamp.giasu.service.LegalDocuments legalDocuments) {
+        this.legalDocuments = legalDocuments;
+        this.search = search; this.learnerService = learnerService;
         this.links = links; this.tickets = tickets; this.accounts = accounts; this.parents = parents; this.tutors = tutors; this.certificates = certificates;
         this.settings = settings; this.reviews = reviews; this.requests = requests; this.core = core; this.encoder = encoder;
     }
@@ -76,7 +84,11 @@ public class PublicController {
             session.setAttribute("QUET_SAU_DANG_NHAP", true);
             return "redirect:/login";
         }
-        return core.me(principal).getRole() == Role.PARENT ? "redirect:/ph/quet" : "redirect:/";
+        return switch (core.me(principal).getRole()) {
+            case PARENT -> "redirect:/ph/quet";
+            case TUTOR -> "redirect:/gs/tim-lop";
+            case ADMIN -> core.me(principal).getAdminRole() == AdminRole.REVIEWER ? "redirect:/admin/duyet" : "redirect:/admin/yeu-cau";
+        };
     }
 
     @GetMapping("/login")
@@ -146,28 +158,28 @@ public class PublicController {
                      @RequestParam(defaultValue = "") String program, @RequestParam(defaultValue = "") String building,
                      @RequestParam(defaultValue = "false") boolean trial,
                      @RequestParam(required = false) Double lat, @RequestParam(required = false) Double lng,
+                     @RequestParam(defaultValue = "0") int radius, @RequestParam(defaultValue = "distance") String sort,
                      Principal principal, Model model) {
-        String key = q.strip().toLowerCase();
-        model.addAttribute("tutors", tutors.findAll().stream()
-                .filter(TutorProfile::isListed)
-                .filter(t -> Matching.contains(t.getSubjects(), subject) && Matching.contains(t.getGrades(), grade))
-                .filter(t -> area.isEmpty() || area.equals(t.getArea()))
-                .filter(t -> maxFee <= 0 || t.getFee() <= maxFee)
-                .filter(t -> t.getExperienceYears() >= minYears)
-                .filter(t -> !verified || t.isVerified())
-                .filter(t -> Matching.contains(t.getPrograms(), program))
-                .filter(t -> building.isEmpty() || building.equals(t.getBuilding()))
-                .filter(t -> !trial || t.isTrialAccepted())
-                .filter(t -> key.isEmpty() || (t.getAccount().getFullName() + " " + t.getSubjects() + " " + t.getBio()).toLowerCase().contains(key))
-                .sorted(Comparator.comparing((TutorProfile t) -> !t.isVerified()).thenComparing(t -> -t.getExperienceYears()))
-                .toList());
+        Matching.requireCoordinates(lat, lng);
+        if (lat == null && principal != null) {
+            var p = parents.findByAccount(core.me(principal)).orElse(null);
+            if (p != null) { lat = p.getLat(); lng = p.getLng(); }
+        }
+        var found = search.search(new TutorSearch.Filter(q, subject, grade, area, program, building, maxFee, minYears,
+                verified, trial, false, lat, lng, radius, sort));
+        model.addAttribute("tutors", found.stream().map(TutorSearch.Result::tutor).toList());
+        model.addAttribute("results", found);
+        model.addAttribute("myArea", principal == null ? null : parents.findByAccount(core.me(principal)).map(p -> p.getArea()).orElse(null));
+        model.addAttribute("lat", lat); model.addAttribute("lng", lng); model.addAttribute("radius", radius); model.addAttribute("sort", sort);
         model.addAttribute("subjects", core.names(CatalogType.SUBJECT));
         model.addAttribute("grades", core.names(CatalogType.GRADE));
         model.addAttribute("areas", core.names(CatalogType.AREA));
         model.addAttribute("programs", core.names(CatalogType.PROGRAM));
         model.addAttribute("buildings", core.names(CatalogType.BUILDING));
         model.addAllAttributes(Map.of("program", program, "building", building, "trial", trial));
-        model.addAttribute("distances", distances(lat, lng, principal));
+        var distanceLabels = new java.util.HashMap<Long, String>();
+        found.stream().filter(r -> r.distance() != null).forEach(r -> distanceLabels.put(r.tutor().getId(), "khoảng " + Math.round(r.distance() * 10) / 10.0 + " km"));
+        model.addAttribute("distances", distanceLabels);
         model.addAllAttributes(Map.of("q", q, "subject", subject, "grade", grade, "area", area,
                 "maxFee", maxFee, "minYears", minYears, "verified", verified));
         return "tutors";
@@ -197,9 +209,11 @@ public class PublicController {
         model.addAttribute("rating", list.stream().mapToInt(Review::getStars).average().orElse(0));
         model.addAttribute("indexable", t.isListed() && t.isPublicOnGoogle());
         model.addAttribute("url", profileUrl(id));
-        if (principal != null && core.me(principal).getRole() == Role.PARENT)
+        if (principal != null && core.me(principal).getRole() == Role.PARENT) {
+            model.addAttribute("learners", learnerService.list(core.me(principal)));
             model.addAttribute("myRequests", requests.findByParentOrderByCreatedAtDesc(core.me(principal)).stream()
                     .filter(r -> r.getStatus() == RequestStatus.OPEN).toList());
+        }
         return "tutor";
     }
 
@@ -254,8 +268,12 @@ public class PublicController {
             default -> throw Core.notFound();
         };
         model.addAttribute("legalTitle", info[0]);
-        model.addAttribute("legalText", core.setting(info[1], "Đang cập nhật."));
-        model.addAttribute("legal", settings.findByCode(info[1]).orElse(null));
+        model.addAttribute("page", page);
+        model.addAttribute("office", core.setting("OFFICE_ADDRESS", "Văn phòng CoreLink"));
+        model.addAttribute("legalEmail", core.setting("LEGAL_EMAIL", "legal@corelink.vn"));
+        var document = settings.findByCode(info[1]).map(legalDocuments::effective).orElse(null);
+        model.addAttribute("legalText", document == null ? "Đang cập nhật." : document.content());
+        model.addAttribute("legal", document);
         return "legal";
     }
 

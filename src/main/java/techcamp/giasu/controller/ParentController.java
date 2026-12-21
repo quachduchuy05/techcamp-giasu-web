@@ -14,6 +14,8 @@ import techcamp.giasu.model.Types.*;
 import techcamp.giasu.repo.Repos.*;
 import techcamp.giasu.service.Core;
 import techcamp.giasu.service.Matching;
+import techcamp.giasu.service.LearnerService;
+import techcamp.giasu.service.TutorSearch;
 
 @Controller
 @RequestMapping("/ph")
@@ -27,9 +29,13 @@ public class ParentController {
     private final Receipts receipts;
     private final Core core;
     private final Matching matching;
+    private final LearnerService learnerService;
+    private final TutorSearch search;
 
     public ParentController(Requests requests, Invitations invitations, Lessons lessons, Tutors tutors,
-                            Reviews reviews, Receipts receipts, Core core, Matching matching) {
+                            Reviews reviews, Receipts receipts, Core core, Matching matching, LearnerService learnerService, TutorSearch search) {
+        this.search = search;
+        this.learnerService = learnerService;
         this.requests = requests; this.invitations = invitations; this.lessons = lessons; this.tutors = tutors;
         this.reviews = reviews; this.receipts = receipts; this.core = core; this.matching = matching;
     }
@@ -47,7 +53,9 @@ public class ParentController {
     }
 
     @GetMapping("/ho-so")
-    String profile(Principal principal, Model model) {
+    String profile(Principal principal, @RequestParam(defaultValue = "false") boolean edit, Model model) {
+        model.addAttribute("learners", learnerService.list(core.me(principal)));
+        model.addAttribute("edit", edit);
         model.addAttribute("p", core.parent(principal));
         model.addAttribute("grades", core.names(CatalogType.GRADE));
         model.addAttribute("areas", core.names(CatalogType.AREA));
@@ -58,6 +66,7 @@ public class ParentController {
     String saveProfile(Principal principal, @RequestParam String fullName, @RequestParam String studentName,
                        @RequestParam String grade, @RequestParam String school, @RequestParam String area,
                        @RequestParam String address, @RequestParam String goal,
+                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) java.time.LocalDate birthDate,
                        @RequestParam(defaultValue = "false") boolean consent, RedirectAttributes ra) {
         ParentProfile p = core.parent(principal);
         Core.require(p.isConsented() || consent, "Bạn cần đồng ý cho xử lý dữ liệu của con để lưu hồ sơ học sinh.");
@@ -66,25 +75,60 @@ public class ParentController {
         p.getAccount().setFullName(Core.text(fullName, 80));
         p.setStudentName(Core.text(studentName, 80)); p.setGrade(grade); p.setSchool(Core.text(school, 200));
         p.setArea(area); p.setAddress(Core.text(address, 250)); p.setGoal(Core.text(goal, 1000));
+        learnerService.save(p.getAccount(), p.getPrimaryLearner() == null ? null : p.getPrimaryLearner().getId(),
+                studentName, birthDate, grade, school, goal, consent || p.isConsented());
         ra.addFlashAttribute("ok", "Đã lưu hồ sơ.");
-        return "redirect:/ph";
+        return "redirect:/ph/ho-so";
+    }
+
+    @PostMapping("/nguoi-hoc")
+    String saveLearner(Principal principal, @RequestParam(required = false) Long id, @RequestParam String name,
+                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) java.time.LocalDate birthDate,
+                       @RequestParam String grade, @RequestParam(defaultValue = "") String school,
+                       @RequestParam(defaultValue = "") String goal, @RequestParam(defaultValue = "false") boolean consent,
+                       RedirectAttributes ra) {
+        learnerService.list(core.me(principal));
+        learnerService.save(core.me(principal), id, name, birthDate, grade, school, goal, consent);
+        ra.addFlashAttribute("ok", "Đã lưu người học.");
+        return "redirect:/ph/ho-so";
+    }
+
+    @PostMapping("/nguoi-hoc/{id}/mac-dinh")
+    String primaryLearner(@PathVariable Long id, Principal principal) {
+        learnerService.primary(core.parent(principal), learnerService.choose(core.me(principal), id));
+        return "redirect:/ph/ho-so";
+    }
+
+    @PostMapping("/noi-hoc")
+    String location(Principal principal, @RequestParam String area, @RequestParam String address,
+                    @RequestParam(required = false) Double lat, @RequestParam(required = false) Double lng) {
+        Core.require(!address.isBlank(), "Nhập địa chỉ học.");
+        Matching.requireCoordinates(lat, lng);
+        ParentProfile p = core.parent(principal);
+        p.setArea(Core.text(area, 100)); p.setAddress(Core.text(address, 250)); p.setLat(lat); p.setLng(lng);
+        return "redirect:/ph/ho-so";
     }
 
     @PostMapping("/nhan-loi-moi")
     String toggleInvites(Principal principal) {
         ParentProfile p = core.parent(principal);
         p.setAcceptingInvites(!p.isAcceptingInvites());
-        return "redirect:/ph";
+        return "redirect:/ph/ho-so";
     }
 
     @GetMapping("/yeu-cau")
-    String list(Principal principal, Model model) {
-        model.addAttribute("requests", requests.findByParentOrderByCreatedAtDesc(core.me(principal)));
+    String list(Principal principal, @RequestParam(defaultValue = "all") String tab, Model model) {
+        var mineAll = requests.findByParentOrderByCreatedAtDesc(core.me(principal));
+        model.addAttribute("requests", mineAll.stream().filter(r -> "all".equals(tab) || r.getType().name().equals(tab)).toList());
+        model.addAttribute("tab", tab);
+        model.addAttribute("total", mineAll.size());
+        model.addAttribute("p", core.parent(principal));
         return "ph/requests";
     }
 
     @GetMapping("/yeu-cau/moi")
     String form(Principal principal, @RequestParam(defaultValue = "ROUTE") RequestType type, Model model) {
+        model.addAttribute("learners", learnerService.list(core.me(principal)));
         model.addAttribute("type", type);
         model.addAttribute("p", core.parent(principal));
         model.addAttribute("subjects", core.names(CatalogType.SUBJECT));
@@ -109,7 +153,8 @@ public class ParentController {
                   @RequestParam(required = false) TutorRank tutorRank, @RequestParam(defaultValue = "") String note,
                   @RequestParam(defaultValue = "") String program, @RequestParam(defaultValue = "") String building,
                   @RequestParam(required = false) List<String> weak,
-                  @RequestParam(required = false) List<String> slots) {
+                  @RequestParam(required = false) List<String> slots,
+                  @RequestParam(required = false) Long learnerId, @RequestParam(defaultValue = "90") int dur) {
         requireConsent(core.parent(principal));
         Core.require(program.isEmpty() || core.names(CatalogType.PROGRAM).contains(program), "Chương trình không hợp lệ.");
         Core.require(building.isEmpty() || core.names(CatalogType.BUILDING).contains(building), "Tòa nhà không hợp lệ.");
@@ -118,6 +163,11 @@ public class ParentController {
         Core.require(fee >= 0 && studentCount >= 1 && studentCount <= 20, "Học phí hoặc số người học không hợp lệ.");
         Core.require(startAt == null || startAt.isAfter(LocalDateTime.now()), "Thời gian bắt đầu phải ở tương lai.");
         TutorRequest r = new TutorRequest();
+        Learner learner = learnerService.choose(core.me(principal), learnerId);
+        Core.require(learner != null && learner.getConsentAt() != null, "Hoàn tất hồ sơ người học trước khi tạo yêu cầu.");
+        Core.require(List.of(30, 60, 90, 120).contains(dur), "Thời lượng không hợp lệ.");
+        Matching.requireCoordinates(lat, lng);
+        r.setLearner(learner); r.setMinutes(trial ? Core.TRIAL_MINUTES : dur);
         r.setParent(core.me(principal)); r.setType(type); r.setSubject(subject); r.setGrade(grade);
         r.setSchedule(Core.text(schedule, 200)); r.setStartAt(startAt); r.setOnline(online); r.setArea(area);
         r.setAddress(Core.text(address, 250)); r.setLat(lat); r.setLng(lng); r.setFee(fee); r.setTrial(trial);
@@ -251,16 +301,31 @@ public class ParentController {
     }
 
     @GetMapping("/quet")
-    String scan(Model model) {
-        model.addAttribute("km", core.number("SEARCH_RADIUS_KM", 15));
+    String scan(Principal principal, Model model) {
+        model.addAttribute("p", core.parent(principal));
+        // thiết kế chọn sẵn 1 km; quản trị đặt bán kính nhỏ hơn thì theo quản trị
+        model.addAttribute("radius", Math.min(1000, core.number("SEARCH_RADIUS_KM", 15) * 1000));
         return "ph/scan";
     }
 
+    public record SearchPin(Long id, String name, String subjects, String grades, String programs, long fee, boolean verified,
+                            Double distance, Double lat, Double lng, double rating, long reviewCount, boolean trial) {}
+
     @GetMapping("/quet/gia-su")
     @ResponseBody
-    List<TutorPin> scanData(@RequestParam(required = false) Double lat, @RequestParam(required = false) Double lng,
-                            @RequestParam(defaultValue = "0") int r) {
-        return around(lat, lng, r, "");
+    List<SearchPin> scanData(@RequestParam(required = false) Double lat, @RequestParam(required = false) Double lng,
+                            @RequestParam(defaultValue = "0") int r, @RequestParam(defaultValue = "") String q,
+                            @RequestParam(defaultValue = "") String subject, @RequestParam(defaultValue = "") String grade,
+                            @RequestParam(defaultValue = "") String program, @RequestParam(defaultValue = "0") long maxFee,
+                            @RequestParam(defaultValue = "false") boolean trial, @RequestParam(defaultValue = "distance") String sort) {
+        return search.search(new TutorSearch.Filter(q, subject, grade, "", program, "", maxFee, 0,
+                true, trial, true, lat, lng, r, sort)).stream().limit(50).map(x -> {
+            TutorProfile t = x.tutor();
+            return new SearchPin(t.getId(), t.getAccount().getFullName(), t.getSubjects(), t.getGrades(), t.getPrograms(), t.getFee(),
+                    t.isVerified(), x.distance() == null ? null : Math.round(x.distance() * 10) / 10.0,
+                    t.getLat() == null ? null : TutorSearch.approximate(t.getLat()), t.getLng() == null ? null : TutorSearch.approximate(t.getLng()),
+                    x.rating(), x.reviewCount(), t.isTrialAccepted());
+        }).toList();
     }
 
     public record Waiting(String status, String tutor, List<TutorPin> tutors) {}
@@ -283,7 +348,16 @@ public class ParentController {
         model.addAttribute("subjects", core.names(CatalogType.SUBJECT));
         model.addAttribute("subject", subject);
         model.addAttribute("budget", budget);
-        List<TutorProfile> found = subject.isEmpty() ? List.of() : matching.suggest(subject, p.getGrade(), p.getArea(), budget);
+        // chưa chọn môn thì lấy môn của yêu cầu gần nhất; chưa có yêu cầu nào thì xếp mọi gia sư theo độ hợp
+        TutorRequest latest = requests.findByParentOrderByCreatedAtDesc(core.me(principal)).stream().findFirst().orElse(null);
+        String wanted = !subject.isEmpty() ? subject : latest != null ? latest.getSubject() : "";
+        List<TutorProfile> found = wanted.isEmpty()
+                ? tutors.findAll().stream().filter(TutorProfile::isListed)
+                    .sorted(java.util.Comparator.comparingInt((TutorProfile t) -> Matching.score(t, p.getGrade(), p.getArea(), budget)).reversed()).limit(3).toList()
+                : matching.suggest(wanted, p.getGrade(), p.getArea(), budget).stream().limit(3).toList();
+        String learner = p.getPrimaryLearner() != null ? p.getPrimaryLearner().getName() : p.getStudentName();
+        model.addAttribute("child", learner == null || learner.isBlank() ? "con" : learner.strip().substring(learner.strip().lastIndexOf(' ') + 1));
+        model.addAttribute("weak", latest == null || latest.getWeakPoints() == null ? "" : latest.getWeakPoints());
         model.addAttribute("tutors", found);
         model.addAttribute("reasons", found.stream().collect(java.util.stream.Collectors.toMap(TutorProfile::getId,
                 t -> String.join(" · ", Matching.reasons(t, p.getGrade(), p.getArea(), budget)))));
@@ -295,6 +369,7 @@ public class ParentController {
 
     @PostMapping("/hoc-thu")
     String trial(Principal principal, @RequestParam Long tutorId, @RequestParam String subject,
+                 @RequestParam(required = false) Long learnerId,
                  @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startAt) {
         TutorProfile t = tutors.findById(tutorId).orElseThrow(Core::notFound);
         ParentProfile p = core.parent(principal);
@@ -304,9 +379,12 @@ public class ParentController {
         Core.require(t.isTrialAccepted(), "Gia sư này hiện không nhận dạy học thử.");
         matching.requireFree(t, startAt, Core.TRIAL_MINUTES, null);
         Lesson l = new Lesson();
-        l.setTutor(t); l.setParent(p.getAccount()); l.setStudentName(p.getStudentName());
+        Learner learner = learnerService.choose(p.getAccount(), learnerId);
+        Core.require(learner != null && learner.getConsentAt() != null, "Hoàn tất hồ sơ người học trước khi đặt lịch.");
+        l.setLearner(learner); l.setTutor(t); l.setParent(p.getAccount()); l.setStudentName(learner.getName());
         l.setSubject(Core.text(subject, 100)); l.setType(LessonType.TRIAL); l.setStatus(LessonStatus.REQUESTED);
         l.setStartAt(startAt); l.setMinutes(Core.TRIAL_MINUTES); l.setFee(t.getFee()); l.setLocation(p.getAddress());
+        l.setLat(p.getLat()); l.setLng(p.getLng());
         lessons.save(l);
         core.notify(t.getAccount(), p.getAccount().getFullName() + " muốn đặt lịch học thử.", "/buoi-hoc/" + l.getId());
         return "redirect:/buoi-hoc/" + l.getId();

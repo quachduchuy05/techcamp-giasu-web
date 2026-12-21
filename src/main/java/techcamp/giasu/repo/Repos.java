@@ -54,6 +54,9 @@ public interface Repos {
     interface Students extends JpaRepository<Student, Long> {
         List<Student> findByTutor(TutorProfile t);
     }
+    interface Learners extends JpaRepository<Learner, Long> {
+        List<Learner> findByParentOrderById(Account parent);
+    }
     interface Receipts extends JpaRepository<Receipt, Long> {
         List<Receipt> findByTutorOrderByCreatedAtDesc(TutorProfile t);
         List<Receipt> findByParentOrderByCreatedAtDesc(Account parent);
@@ -113,5 +116,8 @@ public interface Repos {
     }
     interface Settings extends JpaRepository<Setting, Long> {
         Optional<Setting> findByCode(String code);
+    }
+    interface LegalRevisions extends JpaRepository<LegalRevision, Long> {
+        List<LegalRevision> findByCodeOrderByEffectiveDateDescIdDesc(String code);
     }
 }

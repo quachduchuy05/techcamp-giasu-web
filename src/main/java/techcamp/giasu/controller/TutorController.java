@@ -110,8 +110,9 @@ public class TutorController {
     // ----- Hồ sơ -----
 
     @GetMapping("/ho-so")
-    String profile(Principal principal, Model model) {
+    String profile(Principal principal, @RequestParam(defaultValue = "false") boolean edit, Model model) {
         TutorProfile t = core.tutor(principal);
+        if (!edit && (t.getProfileStatus() != Approval.NONE || t.getSubmittedAt() != null)) return profilePage("xac-minh", principal, model);
         model.addAttribute("t", t);
         model.addAttribute("certs", certificates.findByTutor(t));
         model.addAttribute("subjects", core.names(CatalogType.SUBJECT));
@@ -219,7 +220,38 @@ public class TutorController {
         model.addAttribute("checks", checks);
         model.addAttribute("ready", checks.stream().limit(4).allMatch(Check::ok));
         model.addAttribute("page", page);
+        model.addAttribute("identityDocuments", List.of(
+                document(t, "front", "CCCD mặt trước", t.getIdFront(), t.getIdFrontUploadedAt()),
+                document(t, "back", "CCCD mặt sau", t.getIdBack(), t.getIdBackUploadedAt()),
+                document(t, "portrait", "Ảnh chân dung", t.getPortrait(), t.getPortraitUploadedAt())));
+        model.addAttribute("identityEditable", t.getIdentityStatus() != Approval.PENDING);
+        model.addAttribute("badgeGranted", t.isVerified() && t.getContractSignedAt() != null);
+        var verificationAlerts = new ArrayList<>(supplementLines(t));
+        certList.stream().filter(c -> c.getStatus() == Approval.REJECTED).forEach(c -> verificationAlerts.add(c.getTitle() + ": " + (c.getNote() == null ? "Cần bổ sung ảnh." : c.getNote())));
+        if (t.getIdentityStatus() == Approval.REJECTED && verificationAlerts.isEmpty() && t.getRejectReason() != null) verificationAlerts.add(t.getRejectReason());
+        model.addAttribute("verificationAlerts", verificationAlerts.stream().distinct().toList());
         return "gs/sub";
+    }
+
+    public record IdentityDocument(String key, String label, String file, LocalDateTime uploadedAt, String note) {
+        public boolean needsReplacement() { return !note.isBlank(); }
+    }
+
+    private IdentityDocument document(TutorProfile t, String key, String label, String file, LocalDateTime time) {
+        String note = supplementLines(t).stream().filter(s -> s.toLowerCase(java.util.Locale.ROOT).startsWith(label.toLowerCase(java.util.Locale.ROOT)))
+                .map(s -> s.contains(":") ? s.substring(s.indexOf(':') + 1).strip() : "Cần tải lại ảnh theo yêu cầu của quản trị viên.").findFirst().orElse("");
+        return new IdentityDocument(key, label, file, time, note);
+    }
+
+    private List<String> supplementLines(TutorProfile t) {
+        return t.getSupplement() == null || t.getSupplement().isBlank() ? List.of() : List.of(t.getSupplement().split("\n"));
+    }
+
+    private void resolveSupplement(TutorProfile t, List<String> labels) {
+        String remaining = supplementLines(t).stream().filter(s -> labels.stream().noneMatch(label -> s.equalsIgnoreCase(label)
+                || s.toLowerCase(java.util.Locale.ROOT).startsWith(label.toLowerCase(java.util.Locale.ROOT) + ":")))
+                .collect(Collectors.joining("\n"));
+        t.setSupplement(remaining.isBlank() ? null : remaining);
     }
 
     @PostMapping("/ho-so/gui-duyet")
@@ -236,7 +268,7 @@ public class TutorController {
         t.setStage(ReviewStage.SUBMITTED); t.setSubmittedAt(LocalDateTime.now());
         t.setSupplement(null); t.setFailReason(null); t.setFailNote(null); t.setResubmitAfter(null); t.setIdMatch(null);
         ra.addFlashAttribute("ok", "Đã gửi hồ sơ, chờ quản trị viên duyệt.");
-        return "redirect:/gs/ho-so";
+        return "redirect:/gs/ho-so/xac-minh";
     }
 
     /** Gia sư xác nhận sẽ đến buổi mời gặp tại văn phòng. */
@@ -358,7 +390,23 @@ public class TutorController {
         Certificate c = new Certificate();
         c.setTutor(core.tutor(principal)); c.setTitle(Core.text(title, 200)); c.setFile(core.saveImage(file, true));
         certificates.save(c);
-        return saved(ra);
+        ra.addFlashAttribute("ok", "Đã gửi bằng cấp, chờ quản trị viên duyệt.");
+        return "redirect:/gs/ho-so/xac-minh";
+    }
+
+    @PostMapping("/ho-so/bang-cap/{id}/thay")
+    String replaceCertificate(@PathVariable Long id, @RequestParam MultipartFile file, Principal principal, RedirectAttributes ra) {
+        Certificate c = certificates.findById(id).orElseThrow(Core::notFound);
+        TutorProfile t = core.tutor(principal);
+        Core.own(c.getTutor().getId().equals(t.getId()));
+        Core.require(!file.isEmpty(), "Chọn ảnh bằng cấp mới.");
+        String replacement = core.saveImage(file, true);
+        String old = c.getFile();
+        c.setFile(replacement); c.setStatus(Approval.PENDING); c.setNote(null); c.setUploadedAt(LocalDateTime.now());
+        resolveSupplement(t, List.of(c.getTitle()));
+        if (old != null) core.delete(old, true);
+        ra.addFlashAttribute("ok", "Đã thay bằng cấp. Tệp mới cần được quản trị viên duyệt lại.");
+        return "redirect:/gs/ho-so/xac-minh";
     }
 
     @PostMapping("/ho-so/bang-cap/{id}/xoa")
@@ -370,15 +418,29 @@ public class TutorController {
     }
 
     @PostMapping("/ho-so/cccd")
-    String identity(Principal principal, @RequestParam MultipartFile front, @RequestParam MultipartFile back,
-                    @RequestParam MultipartFile portrait, RedirectAttributes ra) {
+    String identity(Principal principal, @RequestParam(required = false) MultipartFile front, @RequestParam(required = false) MultipartFile back,
+                    @RequestParam(required = false) MultipartFile portrait, RedirectAttributes ra) {
         TutorProfile t = core.tutor(principal);
-        Core.require(!front.isEmpty() && !back.isEmpty() && !portrait.isEmpty(), "Cần đủ 3 ảnh.");
-        t.setIdFront(core.saveImage(front, true)); t.setIdBack(core.saveImage(back, true));
-        t.setPortrait(core.saveImage(portrait, true)); t.setIdentityStatus(Approval.PENDING); t.setIdMatch(null);
-        if (t.getProfileStatus() != Approval.APPROVED && t.getStage() == ReviewStage.SUPPLEMENT) { t.setStage(ReviewStage.SUBMITTED); t.setSubmittedAt(LocalDateTime.now()); }
-        ra.addFlashAttribute("ok", "Đã gửi CCCD, chờ xác minh.");
-        return "redirect:/gs/ho-so";
+        Core.require(t.getIdentityStatus() != Approval.PENDING, "Giấy tờ đang chờ xác minh, chưa thể thay ảnh.");
+        boolean hasFront = front != null && !front.isEmpty(), hasBack = back != null && !back.isEmpty(), hasPortrait = portrait != null && !portrait.isEmpty();
+        Core.require(hasFront || hasBack || hasPortrait, "Chọn ít nhất một ảnh giấy tờ cần tải lên.");
+        var resolved = new ArrayList<String>();
+        var now = LocalDateTime.now();
+        if (hasFront) { String old = t.getIdFront(); t.setIdFront(core.saveImage(front, true)); t.setIdFrontUploadedAt(now); resolved.add("CCCD mặt trước"); if (old != null) core.delete(old, true); }
+        if (hasBack) { String old = t.getIdBack(); t.setIdBack(core.saveImage(back, true)); t.setIdBackUploadedAt(now); resolved.add("CCCD mặt sau"); if (old != null) core.delete(old, true); }
+        if (hasPortrait) { String old = t.getPortrait(); t.setPortrait(core.saveImage(portrait, true)); t.setPortraitUploadedAt(now); resolved.add("Ảnh chân dung"); if (old != null) core.delete(old, true); }
+        resolveSupplement(t, resolved);
+        boolean complete = t.getIdFront() != null && t.getIdBack() != null && t.getPortrait() != null;
+        boolean needsMore = supplementLines(t).stream().anyMatch(s -> List.of("CCCD mặt trước", "CCCD mặt sau", "Ảnh chân dung").stream()
+                .anyMatch(label -> s.toLowerCase(java.util.Locale.ROOT).startsWith(label.toLowerCase(java.util.Locale.ROOT))));
+        t.setIdentityStatus(complete ? (needsMore ? Approval.REJECTED : Approval.PENDING) : Approval.NONE);
+        t.setIdMatch(null);
+        if (complete && t.getSupplement() == null && t.getProfileStatus() != Approval.APPROVED && t.getStage() == ReviewStage.SUPPLEMENT) {
+            t.setStage(ReviewStage.SUBMITTED); t.setSubmittedAt(now);
+            if (t.getProfileStatus() == Approval.REJECTED) t.setProfileStatus(Approval.PENDING);
+        }
+        ra.addFlashAttribute("ok", complete && !needsMore ? "Đã gửi CCCD, chờ xác minh." : "Đã lưu ảnh. Hãy bổ sung các mục còn thiếu.");
+        return "redirect:/gs/ho-so/xac-minh";
     }
 
     private static String saved(RedirectAttributes ra) {
@@ -676,6 +738,10 @@ public class TutorController {
         model.addAttribute("lessons", "next".equals(tab) ? list.reversed() : list);
         model.addAttribute("students", students.findByTutor(t));
         model.addAttribute("parents", linkedParents(t).values());
+        var linkedLearners = new java.util.LinkedHashMap<Long, Learner>();
+        lessons.findByTutorOrderByStartAtDesc(t).stream().filter(l -> l.getLearner() != null && !l.getLearner().isArchived())
+                .forEach(l -> linkedLearners.putIfAbsent(l.getLearner().getId(), l.getLearner()));
+        model.addAttribute("linkedLearners", linkedLearners.values());
         model.addAttribute("tab", tab);
         model.addAttribute("type", type);
         model.addAttribute("soon", LocalDateTime.now().plusHours(1));
@@ -696,23 +762,29 @@ public class TutorController {
         return "redirect:/gs/lich-day";
     }
 
-    /** who = "s:{id học sinh tự thêm}" hoặc "p:{id phụ huynh đã ghép}". */
+    /** who = s:học sinh riêng, p:phụ huynh cũ, l:người học đã có buổi học với gia sư. */
     @PostMapping("/buoi-hoc")
     String addLesson(Principal principal, @RequestParam String who, @RequestParam String subject,
                      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startAt,
                      @RequestParam int minutes, @RequestParam(defaultValue = "1") int weeks, RedirectAttributes ra) {
         TutorProfile t = core.tutor(principal);
-        Core.require(who.matches("[sp]:\\d{1,18}"), "Chọn học sinh.");
+        Core.require(who.matches("[spl]:\\d{1,18}"), "Chọn học sinh.");
         Core.require(minutes >= 30 && minutes <= 300 && weeks >= 1 && weeks <= 12, "Thời lượng hoặc số tuần không hợp lệ.");
         Core.require(startAt.isAfter(LocalDateTime.now().minusDays(31)), "Thời gian không hợp lệ.");
         Long id = Long.valueOf(who.substring(2));
         Account parent = null;
+        Learner learner = null;
         String name;
         long fee = t.getFee();
         if (who.startsWith("s:")) {
             Student s = students.findById(id).orElseThrow(Core::notFound);
             Core.own(s.getTutor().getId().equals(t.getId()));
             name = s.getName(); fee = s.getFee();
+        } else if (who.startsWith("l:")) {
+            Lesson previous = lessons.findByTutorOrderByStartAtDesc(t).stream()
+                    .filter(l -> l.getLearner() != null && l.getLearner().getId().equals(id) && !l.getLearner().isArchived())
+                    .findFirst().orElseThrow(Core::notFound);
+            learner = previous.getLearner(); parent = previous.getParent(); name = learner.getName(); fee = previous.getFee();
         } else {
             parent = linkedParents(t).get(id);
             Core.own(parent != null);
@@ -722,8 +794,10 @@ public class TutorController {
                     .map(Lesson::getFee).findFirst().orElse(fee);
         }
         Account linked = parent;
+        Learner selectedLearner = learner;
         Lesson place = linked == null ? null : lessons.findByTutorOrderByStartAtDesc(t).stream()
                 .filter(l -> l.getParent() != null && l.getParent().getId().equals(linked.getId()) && l.getLat() != null)
+                .filter(l -> selectedLearner == null || (l.getLearner() != null && l.getLearner().getId().equals(selectedLearner.getId())))
                 .findFirst().orElse(null);
         List<Lesson> busy = new ArrayList<>(lessons.findByTutorOrderByStartAtDesc(t).stream()
                 .filter(l -> l.getStatus() == LessonStatus.UPCOMING || l.getStatus() == LessonStatus.ONGOING).toList());
@@ -733,6 +807,7 @@ public class TutorController {
                     "Trùng lịch với một buổi khác.");
             Lesson l = new Lesson();
             l.setTutor(t); l.setParent(parent); l.setStudentName(name); l.setSubject(Core.text(subject, 100));
+            l.setLearner(learner);
             l.setType(LessonType.ROUTE); l.setStartAt(from); l.setMinutes(minutes); l.setFee(fee);
             if (place != null) { l.setLat(place.getLat()); l.setLng(place.getLng()); l.setLocation(place.getLocation()); }
             lessons.save(l);

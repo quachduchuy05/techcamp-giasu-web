@@ -17,6 +17,7 @@
     <span class="pill" th:if="${r.hidden}">Đã ẩn</span>
     <form th:action="@{/admin/danh-gia/{id}(id=${r.id})}" method="post"><input type="hidden" name="hidden" th:value="${!r.hidden}">
       <button class="btn sm" th:classappend="${r.hidden} ? 'ghost'" th:text="${r.hidden} ? 'Hiện lại / bỏ báo cáo' : 'Ẩn đánh giá'"></button></form>
+    <form th:if="${r.reportReason != null and !r.hidden}" th:action="@{/admin/danh-gia/{id}(id=${r.id})}" method="post"><input type="hidden" name="hidden" value="false"><button class="btn sm ghost">Bỏ báo cáo, giữ đánh giá</button></form>
   </div>
 </div>
 </main></body></html>

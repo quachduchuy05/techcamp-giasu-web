@@ -20,7 +20,7 @@ public final class ReviewFlow {
         boolean pending = t.getProfileStatus() == Approval.PENDING || t.getIdentityStatus() == Approval.PENDING || pendingCertificate;
         boolean rejected = t.getProfileStatus() == Approval.REJECTED || t.getIdentityStatus() == Approval.REJECTED;
         if (t.getStage() != null && t.getStage().isOpen()) {
-            if (t.getStage() == ReviewStage.SUPPLEMENT && pending) return ReviewStage.SUBMITTED; // đã nộp lại
+            if (t.getStage() == ReviewStage.SUPPLEMENT) return ReviewStage.SUPPLEMENT;
             if (pending || rejected) return t.getStage();
         }
         if (pending) return ReviewStage.SUBMITTED;

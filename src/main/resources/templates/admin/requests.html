@@ -7,7 +7,9 @@
   <div class="kpi"><small>Quá hạn</small><b th:text="${overdue}"></b><span th:class="${overdue > 0} ? 'bad' : 'flat'">cần xử lý ngay</span></div>
 </div>
 <form class="card row" method="get" th:action="@{/admin/yeu-cau}">
+  <input name="q" th:value="${q}" placeholder="Tìm yêu cầu, môn hoặc phụ huynh" aria-label="Tìm yêu cầu">
   <select name="status" data-autosubmit><option value="">Mọi trạng thái</option><option th:each="x : ${statuses}" th:value="${x}" th:text="${x.label}" th:selected="${x == status}"></option></select>
+  <button>Tìm</button>
 </form>
 <div class="card table"><table><tr><th>Ngày</th><th>Phụ huynh</th><th>Yêu cầu</th><th>Khu vực</th><th>Trạng thái</th><th></th></tr>
   <tr th:each="r : ${requests}"><td th:text="${#temporals.format(r.createdAt, 'dd/MM HH:mm')}"></td>

@@ -178,9 +178,9 @@ class GiasuApplicationTests {
 				.param("address", "Số 1").param("fee", "200000").param("tutorRank", "").param("lat", "").param("lng", ""), parent);
 		page("/gs", tutor);
 		var instant = requests.findAll().stream().filter(r -> r.getType() == RequestType.INSTANT).findFirst().orElseThrow();
-		// bán kính quét mặc định lấy theo cấu hình quản trị (SEARCH_RADIUS_KM = 15)
+		// trang quét chọn sẵn 1 km theo thiết kế (quản trị đặt nhỏ hơn thì theo quản trị)
 		assertEquals(true, mvc.perform(get("/ph/quet").with(parent)).andReturn().getResponse()
-				.getContentAsString().contains("data-radius=\"15000\""));
+				.getContentAsString().contains("data-radius=\"1000\""));
 		page("/ph/quet", parent);
 		page("/ph/quet/gia-su?lat=21.03&lng=105.79&r=5000", parent);
 		page("/ph/yeu-cau/" + instant.getId() + "/radar", parent);
@@ -624,8 +624,10 @@ class GiasuApplicationTests {
 
 		// Văn bản pháp lý: sửa thì lên phiên bản và có ngày hiệu lực
 		var terms = settings.findByCode("LEGAL_TERMS").orElseThrow();
-		ok(post("/admin/cau-hinh/" + terms.getId()).param("content", terms.getContent() + " Bổ sung.").param("effectiveDate", "2027-01-05"), admin);
-		assertEquals(true, html("/phap-ly/dieu-khoan", parent).contains("Phiên bản 2 · Hiệu lực từ 05/01/2027"));
+		ok(post("/admin/cau-hinh/" + terms.getId()).param("content", terms.getContent() + " Bổ sung.")
+				.param("effectiveDate", java.time.LocalDate.now().plusDays(10).toString()), admin);
+		assertEquals(false, html("/phap-ly/dieu-khoan", parent).contains("Bổ sung."));
+		assertEquals(true, html("/admin/phap-ly/" + terms.getId(), admin).contains("Bổ sung."));
 		page("/admin/cau-hinh", admin);
 
 		// Xóa dữ liệu chỉ làm được sau khi đã xác minh chủ tài khoản

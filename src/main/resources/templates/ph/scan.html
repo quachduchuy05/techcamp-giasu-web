@@ -1,20 +1,20 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
-<head><title>Quét gia sư quanh đây - CoreLink</title></head>
+<head><title>Quét gia sư quanh nhà - CoreLink</title></head>
 <body><main>
-<h1>Gia sư quanh bạn</h1>
-<div class="chips solid">
-  <button type="button" th:each="m : ${ {500, 1000, 2000} }" th:attr="data-radius-chip=${m}" th:classappend="${km * 1000 == m} ? 'on'" th:text="${m < 1000} ? ${m} + ' m' : ${m / 1000} + ' km'"></button>
-  <button type="button" th:if="${km > 2}" class="on" th:attr="data-radius-chip=${km * 1000}" th:text="${km} + ' km'"></button>
-  <button type="button" data-radius-chip="0" th:classappend="${km == 0} ? 'on'">Tất cả</button>
+<h1>Quét gia sư quanh nhà</h1><p class="sub">Bán kính 500 m, 1 km hoặc 2 km</p>
+<div class="pt-cols scan" id="scan" th:attr="data-radius=${radius},data-url=@{/ph/quet/gia-su},data-detail=@{/gia-su/},data-lat=${p.lat},data-lng=${p.lng}">
+  <section class="pt-card">
+    <div class="pt-h"><h2>Radar quanh nhà bạn</h2>
+      <div class="segm"><button type="button" data-r="500" th:classappend="${radius == 500} ? 'on'">500 m</button><button type="button" data-r="1000" th:classappend="${radius == 1000} ? 'on'">1 km</button><button type="button" data-r="2000">2 km</button></div></div>
+    <div class="mapradar"><i class="ring r1"><em>1 km</em></i><i class="ring r2"><em>2 km</em></i><i class="sweep2"></i>
+      <img class="bear" th:src="@{/css/mascot-base.png}" alt=""><div data-dots></div></div>
+    <p class="muted center" data-status>Đang xác định vị trí…</p>
+    <p class="center"><button type="button" class="btn ghost" data-gps>◎ Dùng vị trí hiện tại</button></p>
+  </section>
+  <section class="pt-card"><div class="pt-h"><h2 data-title>Gia sư trong bán kính 1 km</h2></div>
+    <div data-list></div>
+    <p class="muted">Vị trí gia sư chỉ hiển thị gần đúng để bảo vệ riêng tư. <a th:href="@{/gia-su}">Xem tất cả gia sư</a></p></section>
 </div>
-<div class="find" id="radar" data-mode="parent" th:attr="data-radius=${km * 1000},data-url=@{/ph/quet/gia-su},data-detail=@{/gia-su/}">
-  <div class="find-map"><th:block th:replace="~{radar :: map}"></th:block></div>
-  <div class="sheet">
-    <div class="head"><h2>Đang sẵn sàng</h2><a th:href="@{/gia-su}">Tất cả gia sư →</a></div>
-    <p class="muted">Vị trí gia sư chỉ hiển thị gần đúng để bảo vệ riêng tư.</p>
-    <div class="cards" id="radar-list"></div>
-  </div>
-</div>
-<th:block th:replace="~{radar :: scripts}"></th:block>
+<script th:src="@{/js/scan.js(v='20261221')}"></script>
 </main></body></html>

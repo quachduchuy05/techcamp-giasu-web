@@ -1,6 +1,10 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
+<span th:fragment="linko(extraClass)" class="linko-figure" th:classappend="${extraClass}" aria-hidden="true">
+  <img th:src="@{/css/mascot-base.png}" alt="" width="509" height="537">
+  <img class="linko-arm" th:src="@{/css/mascot-arm.png}" alt="" width="509" height="537">
+</span>
 <div class="card" th:fragment="tutor(t)">
   <div class="who">
     <img th:if="${t.avatar}" class="avatar" th:src="@{/anh/{f}(f=${t.avatar})}" alt="">
@@ -61,11 +65,20 @@
   </div>
 </div>
 
-<div th:fragment="gps(l)">
-  <p th:if="${l.checkInAt}">Check-in: <span th:text="${#temporals.format(l.checkInAt, 'dd/MM HH:mm')}"></span>
-    (<a target="_blank" rel="noopener" th:href="'https://www.google.com/maps?q=' + ${l.checkInLat} + ',' + ${l.checkInLng}">vị trí</a>)</p>
-  <p th:if="${l.checkOutAt}">Check-out: <span th:text="${#temporals.format(l.checkOutAt, 'dd/MM HH:mm')}"></span>
-    (<a target="_blank" rel="noopener" th:href="'https://www.google.com/maps?q=' + ${l.checkOutLat} + ',' + ${l.checkOutLng}">vị trí</a>)</p>
+<div th:fragment="gps(l)" class="gps-summary" th:with="g=${@fmt.gps(l, @core.number('CHECKIN_RADIUS_M', 100))}">
+  <svg th:if="${g.located}" viewBox="0 0 300 180" role="img" aria-label="Sơ đồ vị trí điểm danh so với nơi học" style="display:block;width:100%;max-height:240px;background:#f2f3fc;border-radius:14px;border:1px solid #e3e5f3">
+    <path d="M0 45H300M0 135H300M60 0V180M240 0V180M0 165L300 15" fill="none" stroke="#d9dcf2" stroke-width="6"/>
+    <circle cx="150" cy="90" th:r="${g.circleRadius}" fill="#7860ff14" stroke="#7860ff" stroke-dasharray="3 3"/>
+    <circle cx="150" cy="90" r="11" fill="#18152f"/><text x="150" y="94" text-anchor="middle" fill="white" font-size="12">⌂</text>
+    <th:block th:each="p : ${g.points}"><circle th:if="${p.meters != null}" th:cx="${p.x}" th:cy="${p.y}" r="6" stroke="white" stroke-width="2" th:fill="${p.valid} ? '#12a975' : '#db3434'"><title th:text="${p.label} + ': ' + ${p.meters} + ' m'"></title></circle></th:block>
+  </svg>
+  <p class="meta" th:if="${g.located}" th:text="'Sơ đồ vị trí · Bán kính cho phép: ' + ${g.radius} + ' m'"></p>
+  <p class="muted" th:unless="${g.located}">Nơi học chưa có tọa độ để đối chiếu khoảng cách.</p>
+  <div class="row" style="align-items:start;gap:20px"><div th:each="p : ${g.points}">
+    <small th:text="${p.label}"></small><b style="display:block" th:text="${#temporals.format(p.time, 'dd/MM HH:mm')}"></b>
+    <span th:if="${p.meters != null}" th:style="${p.valid} ? 'color:#087f59' : 'color:#b42318'" th:text="'Cách điểm học ' + ${p.meters} + ' m' + (${p.valid} ? '' : ' · Ngoài bán kính')"></span>
+    <p th:if="${p.lat != null and p.lng != null}"><a target="_blank" rel="noopener" th:href="'https://www.google.com/maps?q=' + ${p.lat} + ',' + ${p.lng}">Xem vị trí thực tế</a></p>
+  </div></div>
 </div>
 </body>
 </html>

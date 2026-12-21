@@ -3,7 +3,8 @@
 <head><title>Tài khoản - CoreLink</title></head>
 <body><main>
 <div class="tabs2">
-  <a th:href="@{/admin/nguoi-dung(role='PARENT')}" th:classappend="${role.name() == 'PARENT'} ? 'on'" th:text="'Phụ huynh & học sinh (' + ${cParent} + ')'"></a>
+  <a th:href="@{/admin/nguoi-dung(role='PARENT')}" th:classappend="${role.name() == 'PARENT' and !studentsTab} ? 'on'" th:text="'Phụ huynh (' + ${cParent} + ')'"></a>
+  <a th:href="@{/admin/nguoi-dung(role='PARENT',students=true)}" th:classappend="${studentsTab} ? 'on'" th:text="'Học sinh (' + ${cStudents} + ')'"></a>
   <a th:href="@{/admin/nguoi-dung(role='TUTOR')}" th:classappend="${role.name() == 'TUTOR'} ? 'on'" th:text="'Gia sư (' + ${cTutor} + ')'"></a>
 </div>
 <div class="kpis" th:if="${role.name() == 'TUTOR'}">
@@ -13,13 +14,18 @@
 </div>
 <form class="card row" method="get" th:action="@{/admin/nguoi-dung}">
   <input type="hidden" name="role" th:value="${role}">
+  <input type="hidden" name="students" th:value="${studentsTab}">
   <input name="q" th:value="${q}" placeholder="Tên hoặc số điện thoại">
   <select name="area" data-autosubmit><option value="">Mọi khu vực</option><option th:each="x : ${areas}" th:value="${x}" th:text="${x}" th:selected="${x == area}"></option></select>
   <select name="locked" data-autosubmit><option value="">Mọi trạng thái</option><option value="false" th:selected="${locked == false}">Hoạt động</option><option value="true" th:selected="${locked == true}">Bị khóa</option></select>
+  <select name="verified" th:if="${role.name() == 'TUTOR'}" data-autosubmit><option value="">Mọi xác minh</option><option value="true" th:selected="${verified == true}">Đã xác minh</option><option value="false" th:selected="${verified == false}">Chờ xác minh</option></select>
   <button>Tìm</button>
 </form>
-<p class="muted" th:if="${#lists.isEmpty(users)}">Không tìm thấy ai.</p>
-<div class="card table" th:unless="${#lists.isEmpty(users)}"><table>
+<section th:if="${studentsTab}" class="card table"><p th:if="${#lists.isEmpty(learnerRows)}">Chưa có người học phù hợp.</p><table th:unless="${#lists.isEmpty(learnerRows)}">
+  <tr><th>Người học</th><th>Lớp</th><th>Trường</th><th>Phụ huynh</th></tr><tr th:each="l : ${learnerRows}"><td th:text="${l.name}"></td><td th:text="${l.grade}"></td><td th:text="${l.school}"></td><td><a th:href="@{/admin/nguoi-dung/{id}(id=${l.parent.id})}" th:text="${l.parent.fullName}"></a></td></tr>
+</table></section>
+<p class="muted" th:if="${!studentsTab and #lists.isEmpty(users)}">Không tìm thấy ai.</p>
+<div class="card table" th:if="${!studentsTab and !#lists.isEmpty(users)}"><table>
   <tr><th>Người dùng</th><th>Khu vực</th><th th:if="${role.name() == 'TUTOR'}">Xác minh</th><th th:if="${role.name() == 'TUTOR'}">Hạng</th><th th:if="${role.name() == 'TUTOR'}">Lớp</th><th th:if="${role.name() == 'TUTOR'}">Đánh giá</th><th th:unless="${role.name() == 'TUTOR'}">Ngày tạo</th><th>Trạng thái</th></tr>
   <tr th:each="x : ${users}">
     <td><a th:href="@{/admin/nguoi-dung/{id}(id=${x.u.id})}" th:text="${x.u.fullName}"></a><br><small class="muted" th:text="${x.u.username}"></small></td>
