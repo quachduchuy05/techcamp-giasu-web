@@ -2,31 +2,42 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title>Tìm gia sư - CoreLink</title></head>
 <body><main>
-<h1 class="headline">Tìm gia sư <span>phù hợp</span> ngay quanh nhà bạn</h1>
+<h1>Tìm gia sư phù hợp ngay quanh nhà bạn</h1>
+<p class="sub" th:if="${me != null}" th:text="'Chào ' + ${me.fullName} + (${myArea != null} ? ' · ' + ${myArea} : '')"></p>
 <form method="get" th:action="@{/gia-su}">
-  <div class="search"><input name="q" th:value="${q}" placeholder="Nhập môn học, lớp hoặc tên gia sư…" aria-label="Từ khóa"><a class="btn ghost" th:href="@{/quet}" style="margin:0;width:auto;white-space:nowrap">◎ Quét GPS</a><button style="margin:0">Tìm kiếm</button></div>
-  <div class="search-filters">
-    <select name="subject" aria-label="Môn học"><option value="">Mọi môn</option><option th:each="s : ${subjects}" th:value="${s}" th:text="${s}" th:selected="${s == subject}"></option></select>
-    <select name="radius" aria-label="Khoảng cách"><option value="0">Mọi khoảng cách</option><option th:each="r : ${ {500,1000,2000,3000} }" th:value="${r}" th:text="'Trong ' + ${r / 1000.0} + ' km'" th:selected="${r == radius}"></option></select>
-    <select name="sort" aria-label="Sắp xếp"><option value="distance" th:selected="${sort == 'distance'}">Gần nhất</option><option value="fee" th:selected="${sort == 'fee'}">Học phí thấp nhất</option><option value="rating" th:selected="${sort == 'rating'}">Đánh giá cao nhất</option></select>
+  <div class="findbar"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+    <input name="q" th:value="${q}" placeholder="Nhập môn học, lớp hoặc trường của con..." aria-label="Từ khóa">
+    <a class="btn soft" th:href="@{/quet}">◎ Quét GPS</a><button class="btn">Tìm kiếm</button></div>
+  <div class="filter-row">
+    <div class="fpills">
+      <label class="fpill"><select name="subject" aria-label="Môn học" onchange="this.form.submit()"><option value="">Môn: Tất cả</option><option th:each="s : ${subjects}" th:value="${s}" th:text="'Môn: ' + ${s}" th:selected="${s == subject}"></option></select></label>
+      <label class="fpill"><select name="grade" aria-label="Cấp học" onchange="this.form.submit()"><option value="">Cấp học</option><option th:each="s : ${grades}" th:value="${s}" th:text="${s}" th:selected="${s == grade}"></option></select></label>
+      <label class="fpill"><select name="program" aria-label="Chương trình" onchange="this.form.submit()"><option value="">Chương trình</option><option th:each="s : ${programs}" th:value="${s}" th:text="'Chương trình: ' + ${s}" th:selected="${s == program}"></option></select></label>
+      <label class="fpill"><select name="radius" aria-label="Khoảng cách" onchange="this.form.submit()"><option value="0">Khoảng cách</option><option th:each="r : ${ {500,1000,2000,3000} }" th:value="${r}" th:text="'Khoảng cách < ' + (${r} < 1000 ? ${r} + ' m' : ${r / 1000} + ' km')" th:selected="${r == radius}"></option></select></label>
+      <label class="fpill"><select name="maxFee" aria-label="Học phí" onchange="this.form.submit()"><option value="0">Học phí</option><option th:each="f : ${ {150000,200000,300000} }" th:value="${f}" th:text="'Đến ' + ${#numbers.formatInteger(f, 1, 'POINT')} + 'đ'" th:selected="${f == maxFee}"></option></select></label>
+      <label class="fpill"><select name="trial" aria-label="Học thử" onchange="this.form.submit()"><option value="false">Học thử</option><option value="true" th:selected="${trial}">Có học thử</option></select></label>
+      <details class="fmore"><summary class="fpill">Thêm</summary><div class="pt-menu">
+        <label>Khu vực</label><select name="area"><option value="">Mọi khu vực</option><option th:each="s : ${areas}" th:value="${s}" th:text="${s}" th:selected="${s == area}"></option></select>
+        <label>Tòa nhà / phân khu</label><select name="building"><option value="">Tất cả</option><option th:each="s : ${buildings}" th:value="${s}" th:text="${s}" th:selected="${s == building}"></option></select>
+        <label>Kinh nghiệm từ (năm)</label><input type="number" name="minYears" min="0" th:value="${minYears > 0 ? minYears : ''}">
+        <label class="check"><input type="checkbox" name="verified" value="true" th:checked="${verified}"> Chỉ gia sư đã xác minh</label>
+        <input type="hidden" name="lat" th:value="${lat}"><input type="hidden" name="lng" th:value="${lng}">
+        <button type="button" class="btn ghost" data-geo>📍 Lấy vị trí của tôi</button><button class="btn">Áp dụng</button></div></details>
+    </div>
+    <label class="sortby">Sắp xếp: <select name="sort" onchange="this.form.submit()"><option value="distance" th:selected="${sort == 'distance'}">Gần nhất</option><option value="fee" th:selected="${sort == 'fee'}">Học phí thấp nhất</option><option value="rating" th:selected="${sort == 'rating'}">Đánh giá cao nhất</option></select></label>
   </div>
-  <details class="card" th:open="${grade != '' or area != '' or maxFee > 0 or minYears > 0 or verified or program != '' or building != '' or trial}">
-    <summary>☰ Bộ lọc</summary>
-    <label>Cấp học</label><select name="grade"><option value="">Mọi cấp</option><option th:each="s : ${grades}" th:value="${s}" th:text="${s}" th:selected="${s == grade}"></option></select>
-    <label>Khu vực</label><select name="area"><option value="">Mọi khu vực</option><option th:each="s : ${areas}" th:value="${s}" th:text="${s}" th:selected="${s == area}"></option></select>
-    <label>Học phí tối đa (đ)</label><input type="number" name="maxFee" min="0" step="10000" th:value="${maxFee > 0 ? maxFee : ''}">
-    <label>Kinh nghiệm từ (năm)</label><input type="number" name="minYears" min="0" th:value="${minYears > 0 ? minYears : ''}">
-    <th:block th:if="${!#lists.isEmpty(programs)}"><label>Trường / chương trình</label><select name="program"><option value="">Tất cả</option><option th:each="s : ${programs}" th:value="${s}" th:text="${s}" th:selected="${s == program}"></option></select></th:block>
-    <th:block th:if="${!#lists.isEmpty(buildings)}"><label>Tòa nhà / phân khu</label><select name="building"><option value="">Tất cả</option><option th:each="s : ${buildings}" th:value="${s}" th:text="${s}" th:selected="${s == building}"></option></select></th:block>
-    <label style="display:flex;gap:10px"><input type="checkbox" name="trial" value="true" th:checked="${trial}"> Có nhận học thử</label>
-    <label style="display:flex;gap:10px"><input type="checkbox" name="verified" value="true" th:checked="${verified}"> Chỉ gia sư đã xác minh</label>
-    <input type="hidden" name="lat" th:value="${lat}"><input type="hidden" name="lng" th:value="${lng}">
-    <button type="button" class="ghost wide" data-geo>📍 Tính khoảng cách từ chỗ tôi</button>
-    <button class="wide">Áp dụng</button>
-  </details>
 </form>
-<p class="muted" th:if="${radius > 0 and lat == null}">Gắn vị trí trong bộ lọc hoặc lưu nơi học để tìm gia sư theo khoảng cách.</p>
-<h2 th:unless="${#lists.isEmpty(tutors)}" th:text="${#lists.size(tutors)} + ' gia sư phù hợp'"></h2>
-<p class="muted" th:if="${#lists.isEmpty(tutors)}">Không tìm thấy gia sư phù hợp.</p>
-<div class="cards"><th:block th:each="t : ${tutors}"><div th:replace="~{parts :: tutor(${t})}"></div></th:block></div>
+<p class="muted" th:if="${radius > 0 and lat == null}">Cần vị trí để lọc theo khoảng cách: bấm "Thêm" rồi "Lấy vị trí của tôi".</p>
+<p class="muted" th:if="${#lists.isEmpty(results)}">Không tìm thấy gia sư phù hợp.</p>
+<div class="tcards">
+  <article class="pt-card tcard" th:each="x, st : ${results}" th:with="t=${x.tutor}">
+    <div class="who"><img th:if="${t.avatar}" class="tav" th:src="@{/anh/{f}(f=${t.avatar})}" alt="">
+      <i th:unless="${t.avatar}" th:class="'tav c' + ${st.index % 3}" th:text="${@fmt.initials(t.account.fullName)}"></i>
+      <div><b th:text="${t.account.fullName}"></b><span class="pt-chip g" th:if="${t.verified}" th:text="'✓ ' + ${t.badge}"></span></div></div>
+    <p th:text="${t.subjects} + (${t.grades != null} ? ' · ' + ${t.grades} : '')"></p>
+    <p class="meta2"><span th:if="${distances.get(t.id) != null}" th:text="'📍 Cách ' + ${distances.get(t.id)} + ' · '"></span><span th:text="${x.reviewCount > 0} ? '★ ' + ${#numbers.formatDecimal(x.rating, 1, 1, 'COMMA')} + ' (' + ${x.reviewCount} + ' đánh giá)' : 'Chưa có đánh giá'"></span>
+      <span class="pt-chip" th:if="${t.local}">Cư dân nội khu</span></p>
+    <div class="foot2"><b th:text="${#numbers.formatInteger(t.fee, 1, 'POINT')} + 'đ'"></b><small>/buổi</small><a class="btn ghost" th:href="@{/gia-su/{id}(id=${t.id})}">Xem hồ sơ</a></div>
+  </article>
+</div>
 </main></body></html>

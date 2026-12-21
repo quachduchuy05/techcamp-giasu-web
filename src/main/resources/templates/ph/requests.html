@@ -1,13 +1,32 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
-<head><title>Yêu cầu - CoreLink</title></head>
+<head><title>Yêu cầu của tôi - CoreLink</title></head>
 <body><main>
-<h1>Yêu cầu đã gửi</h1>
-<div class="actions" style="margin:0 0 14px"><a class="btn" th:href="@{/ph/yeu-cau/moi}">+ Theo lộ trình</a><a class="btn outline" th:href="@{/ph/yeu-cau/moi(type='INSTANT')}">⚡ Học ngay</a></div>
-<p class="muted" th:if="${#lists.isEmpty(requests)}">Bạn chưa gửi yêu cầu nào.</p>
-<div class="cards"><a class="card" th:each="r : ${requests}" th:href="@{/ph/yeu-cau/{id}(id=${r.id})}">
-  <div class="top"><span class="tag" th:text="${r.type.label}"></span>
-    <span class="tag" th:classappend="${r.status.name() == 'OPEN'} ? 'warn' : (${r.status.name() == 'MATCHED'} ? 'ok-tag' : 'danger')" th:text="${r.status.label}"></span></div>
-  <h3 style="margin:12px 0 0;font-size:16px" th:text="${r.subject} + ' ' + ${r.grade}"></h3>
-  <p class="meta" th:text="'Gửi lúc ' + ${#temporals.format(r.createdAt, 'dd/MM/yyyy HH:mm')}"></p></a></div>
+<div class="pg-head"><div><h1>Yêu cầu của tôi</h1><p class="sub">Học ngay và học theo lộ trình</p></div>
+  <details class="create"><summary class="btn">+ Tạo yêu cầu</summary><div class="pt-menu"><a th:href="@{/ph/yeu-cau/moi}">Học theo lộ trình</a><a th:href="@{/ph/yeu-cau/moi(type='INSTANT')}">Học ngay</a></div></details></div>
+<div class="pt-cols side">
+  <div class="pt-stack">
+    <div class="pills">
+      <a th:href="@{/ph/yeu-cau}" th:classappend="${tab == 'all'} ? 'on'">Tất cả <em th:text="${total}"></em></a>
+      <a th:href="@{/ph/yeu-cau(tab='INSTANT')}" th:classappend="${tab == 'INSTANT'} ? 'on'">Học ngay</a>
+      <a th:href="@{/ph/yeu-cau(tab='ROUTE')}" th:classappend="${tab == 'ROUTE'} ? 'on'">Lộ trình</a>
+    </div>
+    <section class="pt-card muted" th:if="${#lists.isEmpty(requests)}">Bạn chưa có yêu cầu nào trong mục này.</section>
+    <section class="pt-card req" th:each="r : ${requests}">
+      <div><b th:text="${r.subject} + ' ' + ${r.grade}"></b>
+        <small th:text="${#temporals.format(r.createdAt, 'dd/MM HH:mm')} + (${r.online} ? ' · Online' : (${r.area != null} ? ' · ' + ${r.area} : ''))"></small>
+        <span class="pt-chip soft" th:text="${r.type.name() == 'INSTANT'} ? 'Học ngay' : 'Lộ trình'"></span></div>
+      <div class="end"><span class="pt-chip" th:classappend="${r.status.name() == 'OPEN'} ? 'y' : (${r.status.name() == 'MATCHED'} ? 'g' : 'soft')" th:text="${r.status.label}"></span>
+        <a class="btn soft" th:href="@{/ph/yeu-cau/{id}(id=${r.id})}">Theo dõi</a></div>
+    </section>
+  </div>
+  <div class="pt-stack">
+    <form class="pt-card toggle-row" th:action="@{/ph/nhan-loi-moi}" method="post">
+      <div><b>Tôi đã có gia sư</b><small>Tạm dừng nhận lời mời dạy từ gia sư</small></div>
+      <button class="switch" th:classappend="${!p.acceptingInvites} ? 'on'" aria-label="Tôi đã có gia sư"></button></form>
+    <section class="pt-card"><div class="pt-h"><h2>Lớp nhóm nhỏ 2–5 học sinh</h2></div>
+      <div class="row between"><small class="muted">Chia sẻ học phí cùng bạn học</small><span class="pt-chip soft">🔒 Phase 2</span></div>
+      <button type="button" class="btn ghost wide" disabled>Tạo lớp nhóm</button></section>
+  </div>
+</div>
 </main></body></html>

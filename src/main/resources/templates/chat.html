@@ -2,21 +2,26 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title>Trò chuyện - CoreLink</title></head>
 <body><main>
-<h1>Trò chuyện</h1><p class="sub">Không lộ số điện thoại · Lưu lịch sử khi có tranh chấp</p>
+<h1>Trò chuyện</h1><p class="sub">Trao đổi mà không cần chia sẻ số điện thoại</p>
 <div class="chat-wrap">
   <div class="pt-card thr">
+    <p class="muted pad" th:if="${#lists.isEmpty(threads)}">Chưa có cuộc trò chuyện nào.</p>
     <a class="thr-i" th:each="x : ${threads}" th:href="@{/tin-nhan/{id}(id=${x.other.id})}" th:classappend="${other.id == x.other.id} ? 'on'">
       <i th:text="${@fmt.initials(x.other.fullName)}"></i>
-      <span><b th:text="${x.other.fullName}"></b><small th:text="${#strings.abbreviate(x.last.body, 50)}"></small></span></a>
+      <span><b th:text="${x.other.fullName}"></b><small th:text="${#strings.abbreviate(x.last.body, 40)}"></small></span>
+      <time th:text="${@fmt.ago(x.last.sentAt)}"></time><em th:if="${x.unread}">mới</em></a>
   </div>
-  <div class="pt-card">
-    <div class="pt-h"><h2 th:text="${other.fullName}"></h2><a th:href="@{/ho-tro(about=${other.id})}">Báo cáo vi phạm</a></div>
+  <div class="pt-card chat-pane">
+    <div class="chat-head"><i th:text="${@fmt.initials(other.fullName)}"></i><span><b th:text="${other.fullName}"></b><small>Số điện thoại được ẩn</small></span>
+      <a th:href="@{/ho-tro/vi-pham(about=${other.id})}">Báo cáo vi phạm</a></div>
     <div class="chat" id="chat">
-      <div th:each="m : ${messages}" class="msg" th:classappend="${m.sender.id == me.id} ? 'mine'"
-           th:title="${#temporals.format(m.sentAt, 'dd/MM HH:mm')}" th:text="${m.body}"></div>
+      <th:block th:each="m : ${messages}">
+        <div class="msg" th:classappend="${m.sender.id == me.id} ? 'mine'" th:text="${m.body}"></div>
+        <time th:classappend="${m.sender.id == me.id} ? 'mine'" th:text="${#temporals.format(m.sentAt, 'dd/MM HH:mm')}"></time>
+      </th:block>
     </div>
-    <form class="row" th:action="@{/tin-nhan/{id}(id=${other.id})}" method="post">
-      <input name="body" required maxlength="2000" autocomplete="off" placeholder="Nhập tin nhắn…"><button>Gửi</button></form>
+    <form class="chat-send" th:action="@{/tin-nhan/{id}(id=${other.id})}" method="post">
+      <input name="body" required maxlength="2000" autocomplete="off" placeholder="Nhập tin nhắn..."><button>➤ Gửi</button></form>
   </div>
 </div>
 </main></body></html>

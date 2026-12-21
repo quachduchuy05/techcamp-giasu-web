@@ -363,15 +363,41 @@ public class SharedController {
         model.addAttribute("about", about == null ? null
                 : accounts.findById(about).filter(a -> a.getRole() != Role.ADMIN).orElse(null));
         model.addAttribute("lessonId", lesson);
+        model.addAttribute("hotline", core.setting("HOTLINE", "1900 xxxx"));
         return "support";
     }
 
+    /** Màn báo cáo vi phạm riêng: chọn người, loại vi phạm và theo dõi 3 bước. */
+    @GetMapping("/ho-tro/vi-pham")
+    String violation(Principal principal, @RequestParam(required = false) Long about, Model model) {
+        Account me = core.me(principal);
+        Map<Long, Account> people = new LinkedHashMap<>();
+        if (me.getRole() == Role.PARENT) lessons.findByParentOrderByStartAtDesc(me).forEach(l -> people.put(l.getTutor().getAccount().getId(), l.getTutor().getAccount()));
+        else tutors.findByAccount(me).ifPresent(t -> lessons.findByTutorOrderByStartAtDesc(t).stream()
+                .filter(l -> l.getParent() != null).forEach(l -> people.put(l.getParent().getId(), l.getParent())));
+        messages.involving(me).forEach(m -> {
+            Account other = m.getSender().getId().equals(me.getId()) ? m.getReceiver() : m.getSender();
+            people.put(other.getId(), other);
+        });
+        if (about != null) accounts.findById(about).filter(a -> a.getRole() != Role.ADMIN).ifPresent(a -> people.put(a.getId(), a));
+        model.addAttribute("people", people.values());
+        model.addAttribute("about", about);
+        model.addAttribute("kinds", List.of("Nhắn tin ngoài nền tảng", "Thu tiền ngoài quy định", "Đến muộn hoặc bỏ buổi", "Hành vi không phù hợp", "Khác"));
+        model.addAttribute("reports", tickets.findByAuthorOrderByCreatedAtDesc(me).stream()
+                .filter(x -> x.getType() == TicketType.VIOLATION).limit(3).toList());
+        return "violation";
+    }
+
     @PostMapping("/ho-tro")
-    String createTicket(Principal principal, @RequestParam TicketType type, @RequestParam String subject,
+    String createTicket(Principal principal, @RequestParam(required = false) TicketType type,
+                        @RequestParam(defaultValue = "") String subject, @RequestParam(defaultValue = "") String topic,
                         @RequestParam String content, @RequestParam(required = false) Long targetId,
                         @RequestParam(required = false) Long lessonId,
                         @RequestParam(defaultValue = "false") boolean changeTutor, RedirectAttributes ra) {
-        Core.require(!subject.isBlank() && !content.isBlank(), "Nhập tiêu đề và nội dung.");
+        // form hỗ trợ chỉ hỏi "Vấn đề": lấy luôn làm tiêu đề, sự cố lớp học là khiếu nại
+        if (subject.isBlank()) subject = topic;
+        if (type == null) type = topic.equals("Sự cố lớp học") ? TicketType.DISPUTE : TicketType.SUPPORT;
+        Core.require(!subject.isBlank() && !content.isBlank(), "Chọn vấn đề và nhập mô tả.");
         Account me = core.me(principal);
         Ticket t = new Ticket();
         t.setAuthor(me); t.setType(type); t.setSubject(Core.text(subject, 200)); t.setContent(Core.text(content, 2000));

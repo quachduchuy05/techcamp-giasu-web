@@ -91,7 +91,7 @@ class InterfaceFunctionsTests {
                 .andExpect(jsonPath("$.length()").value(0));
         mvc.perform(get("/gia-su").param("program", "Vinschool").param("lat", "10.0").param("lng", "106.0").param("radius", "2000"))
                 .andExpect(status().isOk()).andExpect(model().attribute("tutors", org.hamcrest.Matchers.empty()));
-        mvc.perform(get("/ph/quet").with(parent)).andExpect(content().string(org.hamcrest.Matchers.containsString("radar-filters")));
+        mvc.perform(get("/ph/quet").with(parent)).andExpect(content().string(org.hamcrest.Matchers.containsString("Radar quanh nhà bạn")));
     }
 
     @Test void publicAssetsAndRoleRoutingWork() throws Exception {
@@ -110,7 +110,7 @@ class InterfaceFunctionsTests {
         assertEquals(before, documents.effective(s).content()); assertEquals(2, documents.history(s).size());
         mvc.perform(post("/admin/cau-hinh/" + s.getId()).with(admin).with(csrf()).param("content", "Đang có hiệu lực")
                 .param("versionLabel", "2.3").param("effectiveDate", LocalDate.now().toString())).andExpect(flash().attributeExists("ok"));
-        mvc.perform(get("/phap-ly/dieu-khoan")).andExpect(content().string(org.hamcrest.Matchers.containsString("Phiên bản 2.3")))
+        mvc.perform(get("/phap-ly/dieu-khoan")).andExpect(content().string(org.hamcrest.Matchers.containsString("v2.3")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Đang có hiệu lực")));
     }
 
@@ -252,6 +252,15 @@ class InterfaceFunctionsTests {
         mvc.perform(get("/gs/ho-so/xac-minh").with(who)).andExpect(status().isOk()).andExpect(model().attribute("badgeGranted", false));
         t.setContractSignedAt(LocalDate.now());
         mvc.perform(get("/gs/ho-so/xac-minh").with(who)).andExpect(model().attribute("badgeGranted", true));
+    }
+
+    @Test void redesignedParentPagesRenderAndSupportFormNeedsOnlyTopicAndDescription() throws Exception {
+        for (String url : new String[]{"/gia-su", "/ph/goi-y", "/ph/yeu-cau?tab=INSTANT", "/ph/yeu-cau/moi?type=INSTANT", "/ph/yeu-cau/moi",
+                "/buoi-hoc", "/tin-nhan", "/thong-bao", "/ho-tro", "/ho-tro/vi-pham", "/phap-ly/bao-mat", "/ph/ho-so?edit=true"}) {
+            mvc.perform(get(url).with(parent)).andExpect(status().isOk());
+        }
+        mvc.perform(post("/ho-tro").with(parent).with(csrf()).param("topic", "Sự cố lớp học").param("content", "Gia sư không check-in đúng giờ."))
+                .andExpect(redirectedUrl("/ho-tro")).andExpect(flash().attributeExists("ok"));
     }
 
     @Test void authPagesRenderBothMascotLayers() throws Exception {

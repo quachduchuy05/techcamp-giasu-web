@@ -431,10 +431,10 @@ body.glass .cards>.card:hover::after,body.glass .stat:hover::after{animation:shi
 
 body.tutor-app.glass .app-bar,body.tutor-app.glass .tabs{background:#ffffff8c;
   -webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);border-color:#ffffffcc}
-body.tutor-app.glass .tabs a.on{background:linear-gradient(135deg,#4f7cf3,#38a5f8);color:#fff;box-shadow:0 8px 20px -10px #2563ebcc}
-body.tutor-app.glass .btn:not(.ghost):not(.outline):not(.danger),
-body.tutor-app.glass button:not(.ghost):not(.outline):not(.danger):not(.link):not(.switch):not(.chips button):not(.radar-tools button):not(.field button){
-  background:linear-gradient(135deg,#4f7cf3,#38a5f8);border-color:transparent;box-shadow:0 8px 20px -12px #2563eb}
+body.tutor-app.glass .tabs a.on{background:#14162b;color:#fff;box-shadow:none}
+/* nút chính màu navy phẳng; :where giữ độ ưu tiên thấp để các kiểu nút khác ghi đè được */
+:where(body.tutor-app) .btn:where(:not(.ghost,.outline,.danger)),
+:where(body.tutor-app) button:where(:not(.ghost,.outline,.danger,.link,.switch,.chips button,.radar-tools button,.field button)){background:#14162b;border-color:transparent}
 body.tutor-app.glass .ghost,body.tutor-app.glass .outline{background:#ffffff99}
 body.tutor-app.glass input:not([type=checkbox]):not([type=radio]),body.tutor-app.glass select,body.tutor-app.glass textarea{background:#ffffffb3}
 body.tutor-app.glass .chips a:not(.on){background:#ffffff8c}

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Báo cáo vi phạm - CoreLink</title></head>
+<body><main th:with="isParent=${me.role.name() == 'PARENT'}">
+<h1>Báo cáo vi phạm</h1><p class="sub">Thông tin của bạn được bảo mật</p>
+<div class="pt-cols">
+  <form class="pt-card" th:action="@{/ho-tro}" method="post">
+    <div class="pt-h"><h2>Báo cáo vi phạm</h2></div>
+    <input type="hidden" name="type" value="VIOLATION">
+    <label th:text="${isParent} ? 'Gia sư' : 'Phụ huynh'"></label>
+    <select name="targetId" required><option value="">Chọn</option><option th:each="a : ${people}" th:value="${a.id}" th:text="${a.fullName}" th:selected="${a.id == about}"></option></select>
+    <p class="muted" th:if="${#lists.isEmpty(people)}">Bạn chỉ báo cáo được người đã nhắn tin hoặc đã có buổi học với bạn.</p>
+    <label>Loại vi phạm</label><select name="subject"><option th:each="k : ${kinds}" th:text="${k}"></option></select>
+    <label>Mô tả</label><textarea name="content" required maxlength="2000" rows="4"></textarea>
+    <button class="btn wide red">⚑ Gửi báo cáo</button>
+  </form>
+  <section class="pt-card"><div class="pt-h"><h2>Theo dõi báo cáo</h2></div>
+    <p class="muted" th:if="${#lists.isEmpty(reports)}">Bạn chưa gửi báo cáo nào.</p>
+    <div class="track3" th:each="x : ${reports}" th:with="step=${x.status.name() == 'NEW' ? 1 : (x.status.name() == 'DONE' ? 3 : 2)}">
+      <div class="row between"><b th:text="'VP-' + ${#numbers.formatInteger(x.id, 4)}"></b><span class="pt-chip" th:text="${step == 1} ? 'Đã tiếp nhận' : (${step == 2} ? 'Đang xác minh' : 'Đã xử lý')"></span></div>
+      <div class="step-tabs"><span th:classappend="${step == 1} ? 'on' : 'done'"><b>1</b>Đã tiếp nhận</span><span th:classappend="${step == 2} ? 'on' : (${step > 2} ? 'done' : '')"><b>2</b>Đang xác minh</span><span th:classappend="${step == 3} ? 'on'"><b>3</b>Đã xử lý</span></div>
+      <p class="muted" th:text="${x.reply != null and x.reply != ''} ? 'Kết luận: ' + ${x.reply} : 'Kết luận sẽ được gửi khi Admin xử lý xong.'"></p>
+    </div>
+  </section>
+</div>
+</main></body></html>
