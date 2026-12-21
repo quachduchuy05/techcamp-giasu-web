@@ -117,8 +117,12 @@ public class ParentController {
     }
 
     @GetMapping("/yeu-cau")
-    String list(Principal principal, Model model) {
-        model.addAttribute("requests", requests.findByParentOrderByCreatedAtDesc(core.me(principal)));
+    String list(Principal principal, @RequestParam(defaultValue = "all") String tab, Model model) {
+        var mineAll = requests.findByParentOrderByCreatedAtDesc(core.me(principal));
+        model.addAttribute("requests", mineAll.stream().filter(r -> "all".equals(tab) || r.getType().name().equals(tab)).toList());
+        model.addAttribute("tab", tab);
+        model.addAttribute("total", mineAll.size());
+        model.addAttribute("p", core.parent(principal));
         return "ph/requests";
     }
 
@@ -298,11 +302,9 @@ public class ParentController {
 
     @GetMapping("/quet")
     String scan(Principal principal, Model model) {
-        model.addAttribute("km", core.number("SEARCH_RADIUS_KM", 15));
         model.addAttribute("p", core.parent(principal));
-        model.addAttribute("subjects", core.names(CatalogType.SUBJECT));
-        model.addAttribute("grades", core.names(CatalogType.GRADE));
-        model.addAttribute("programs", core.names(CatalogType.PROGRAM));
+        // thiết kế chọn sẵn 1 km; quản trị đặt bán kính nhỏ hơn thì theo quản trị
+        model.addAttribute("radius", Math.min(1000, core.number("SEARCH_RADIUS_KM", 15) * 1000));
         return "ph/scan";
     }
 
@@ -346,7 +348,16 @@ public class ParentController {
         model.addAttribute("subjects", core.names(CatalogType.SUBJECT));
         model.addAttribute("subject", subject);
         model.addAttribute("budget", budget);
-        List<TutorProfile> found = subject.isEmpty() ? List.of() : matching.suggest(subject, p.getGrade(), p.getArea(), budget);
+        // chưa chọn môn thì lấy môn của yêu cầu gần nhất; chưa có yêu cầu nào thì xếp mọi gia sư theo độ hợp
+        TutorRequest latest = requests.findByParentOrderByCreatedAtDesc(core.me(principal)).stream().findFirst().orElse(null);
+        String wanted = !subject.isEmpty() ? subject : latest != null ? latest.getSubject() : "";
+        List<TutorProfile> found = wanted.isEmpty()
+                ? tutors.findAll().stream().filter(TutorProfile::isListed)
+                    .sorted(java.util.Comparator.comparingInt((TutorProfile t) -> Matching.score(t, p.getGrade(), p.getArea(), budget)).reversed()).limit(3).toList()
+                : matching.suggest(wanted, p.getGrade(), p.getArea(), budget).stream().limit(3).toList();
+        String learner = p.getPrimaryLearner() != null ? p.getPrimaryLearner().getName() : p.getStudentName();
+        model.addAttribute("child", learner == null || learner.isBlank() ? "con" : learner.strip().substring(learner.strip().lastIndexOf(' ') + 1));
+        model.addAttribute("weak", latest == null || latest.getWeakPoints() == null ? "" : latest.getWeakPoints());
         model.addAttribute("tutors", found);
         model.addAttribute("reasons", found.stream().collect(java.util.stream.Collectors.toMap(TutorProfile::getId,
                 t -> String.join(" · ", Matching.reasons(t, p.getGrade(), p.getArea(), budget)))));

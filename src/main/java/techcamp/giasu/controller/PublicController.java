@@ -168,6 +168,8 @@ public class PublicController {
         var found = search.search(new TutorSearch.Filter(q, subject, grade, area, program, building, maxFee, minYears,
                 verified, trial, false, lat, lng, radius, sort));
         model.addAttribute("tutors", found.stream().map(TutorSearch.Result::tutor).toList());
+        model.addAttribute("results", found);
+        model.addAttribute("myArea", principal == null ? null : parents.findByAccount(core.me(principal)).map(p -> p.getArea()).orElse(null));
         model.addAttribute("lat", lat); model.addAttribute("lng", lng); model.addAttribute("radius", radius); model.addAttribute("sort", sort);
         model.addAttribute("subjects", core.names(CatalogType.SUBJECT));
         model.addAttribute("grades", core.names(CatalogType.GRADE));
@@ -266,6 +268,9 @@ public class PublicController {
             default -> throw Core.notFound();
         };
         model.addAttribute("legalTitle", info[0]);
+        model.addAttribute("page", page);
+        model.addAttribute("office", core.setting("OFFICE_ADDRESS", "Văn phòng CoreLink"));
+        model.addAttribute("legalEmail", core.setting("LEGAL_EMAIL", "legal@corelink.vn"));
         var document = settings.findByCode(info[1]).map(legalDocuments::effective).orElse(null);
         model.addAttribute("legalText", document == null ? "Đang cập nhật." : document.content());
         model.addAttribute("legal", document);

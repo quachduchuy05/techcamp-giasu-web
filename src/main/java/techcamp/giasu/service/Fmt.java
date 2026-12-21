@@ -18,6 +18,17 @@ public class Fmt {
     public String code(Long id) { return "HS-" + String.format("%04d", id == null ? 0 : id); }
 
     /** "Hôm nay 10:42", "Hôm qua 17:30" hoặc "14/12 11:08". */
+    /** "10 phút trước", "Hôm qua"… cho danh sách thông báo. */
+    public String ago(java.time.LocalDateTime t) {
+        if (t == null) return "";
+        long m = java.time.Duration.between(t, java.time.LocalDateTime.now()).toMinutes();
+        if (m < 1) return "Vừa xong";
+        if (m < 60) return m + " phút trước";
+        if (m < 24 * 60) return m / 60 + " giờ trước";
+        long d = java.time.temporal.ChronoUnit.DAYS.between(t.toLocalDate(), java.time.LocalDate.now());
+        return d <= 1 ? "Hôm qua" : d < 7 ? d + " ngày trước" : t.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+    }
+
     public String when(java.time.LocalDateTime t) {
         if (t == null) return "";
         var today = java.time.LocalDate.now();

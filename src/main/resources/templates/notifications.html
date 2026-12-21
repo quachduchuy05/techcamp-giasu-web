@@ -3,19 +3,19 @@
 <head><title>Thông báo - CoreLink</title></head>
 <body><main>
 <h1>Thông báo</h1><p class="sub">Trạng thái ghép lớp, đổi lịch, báo cáo và tin từ trung tâm</p>
-<div class="tabs2">
-  <a th:href="@{/thong-bao}" th:classappend="${k == 'all'} ? 'on'">Tất cả</a>
+<div class="pills">
+  <a th:href="@{/thong-bao}" th:classappend="${k == 'all'} ? 'on'">Tất cả <em th:text="${total}"></em></a>
   <a th:href="@{/thong-bao(k='match')}" th:classappend="${k == 'match'} ? 'on'">Ghép lớp</a>
   <a th:href="@{/thong-bao(k='time')}" th:classappend="${k == 'time'} ? 'on'">Đổi lịch</a>
   <a th:href="@{/thong-bao(k='report')}" th:classappend="${k == 'report'} ? 'on'">Báo cáo</a>
   <a th:href="@{/thong-bao(k='center')}" th:classappend="${k == 'center'} ? 'on'">Từ trung tâm</a>
 </div>
-<th:block th:replace="~{push :: card}"></th:block>
-<div class="pt-card">
+<div class="pt-card notes">
   <p class="muted" th:if="${#lists.isEmpty(notes)}">Chưa có thông báo.</p>
-  <a class="pt-row" th:each="n : ${notes}" th:href="@{${n.link != null} ? ${n.link} : '/thong-bao'}">
-    <i class="ni" th:text="${#strings.contains(#strings.toLowerCase(n.body), 'lịch')} ? '📅' : (${#strings.contains(#strings.toLowerCase(n.body), 'báo cáo')} ? '📄' : (${#strings.contains(#strings.toLowerCase(n.body), 'yêu cầu')} ? '◎' : '📣'))"></i>
-    <span><b th:text="${n.body}"></b><small th:text="${#temporals.format(n.createdAt, 'dd/MM/yyyy HH:mm')}"></small></span>
-    <em class="pt-chip r" th:if="${fresh.contains(n.id)}">Mới</em></a>
+  <a class="pt-row" th:each="n : ${notes}" th:href="@{${n.link != null} ? ${n.link} : '/thong-bao'}"
+     th:with="b=${#strings.toLowerCase(n.body)}, kind=${#strings.contains(b, 'lịch') ? 'time' : (#strings.contains(b, 'báo cáo') ? 'report' : ((#strings.contains(b, 'yêu cầu') or #strings.contains(b, 'gia sư') or #strings.contains(b, 'lớp')) ? 'match' : 'center'))}">
+    <i th:class="'ni ' + ${kind}" th:text="${kind == 'time'} ? '📅' : (${kind == 'report'} ? '📄' : (${kind == 'match'} ? '◎' : '📣'))"></i>
+    <span><b th:text="${n.body}"></b></span>
+    <em class="pt-chip r" th:if="${fresh.contains(n.id)}">Mới</em><time th:text="${@fmt.ago(n.createdAt)}"></time></a>
 </div>
 </main></body></html>

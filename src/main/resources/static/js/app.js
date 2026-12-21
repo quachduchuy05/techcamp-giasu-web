@@ -14,7 +14,7 @@ const fill = (form, lat, lng) => { form.querySelector('[name=lat]').value = lat;
 
 document.querySelectorAll('[data-geo]').forEach(b => b.addEventListener('click', e => locate((a, o) => {
   fill(b.closest('form'), a, o);
-  b.textContent = 'Đã lấy vị trí ✓';
+  b.textContent = b.closest('.withico') ? '✓' : 'Đã lấy vị trí ✓';
 }, e.isTrusted ? null : () => b.textContent = '📍 Chưa lấy được vị trí, bấm để thử lại')));
 document.querySelectorAll('form[data-geo-submit]').forEach(f => f.addEventListener('submit', e => {
   e.preventDefault();

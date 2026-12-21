@@ -2,22 +2,24 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title>Buổi học - CoreLink</title></head>
 <body><main>
-<h1>Buổi học của tôi</h1><p class="sub">Lịch học phân loại và trạng thái</p>
-<div class="seg">
-  <a th:href="@{/buoi-hoc(status=${status})}" th:classappend="${type == null} ? 'on'">Tất cả</a>
-  <a th:href="@{/buoi-hoc(status=${status},type='ROUTE')}" th:classappend="${type != null and type.name() == 'ROUTE'} ? 'on'">Theo lộ trình</a>
-  <a th:href="@{/buoi-hoc(status=${status},type='INSTANT')}" th:classappend="${type != null and type.name() == 'INSTANT'} ? 'on'">Học ngay</a>
+<h1>Buổi học của con</h1><p class="sub">Lịch học phân theo loại và trạng thái</p>
+<div class="filter-row">
+  <div class="pills">
+    <a th:href="@{/buoi-hoc(status=${status})}" th:classappend="${type == null} ? 'on'">Tất cả</a>
+    <a th:href="@{/buoi-hoc(status=${status},type='INSTANT')}" th:classappend="${type != null and type.name() == 'INSTANT'} ? 'on'">Học ngay</a>
+    <a th:href="@{/buoi-hoc(status=${status},type='ROUTE')}" th:classappend="${type != null and type.name() == 'ROUTE'} ? 'on'">Lộ trình</a>
+  </div>
+  <!-- bấm lại trạng thái đang chọn để bỏ lọc -->
+  <div class="pills">
+    <a th:each="x : ${statuses}" th:if="${x.name() != 'REQUESTED'}" th:href="${x == status} ? @{/buoi-hoc(type=${type})} : @{/buoi-hoc(type=${type},status=${x})}" th:classappend="${x == status} ? 'on'" th:text="${x.label}"></a>
+  </div>
 </div>
-<div class="tabs2">
-  <a th:href="@{/buoi-hoc(type=${type})}" th:classappend="${status == null} ? 'on'">Mọi trạng thái</a>
-  <a th:each="x : ${statuses}" th:href="@{/buoi-hoc(type=${type},status=${x})}" th:classappend="${x == status} ? 'on'" th:text="${x.label}"></a>
-</div>
-<p class="muted" th:if="${#lists.isEmpty(lessons)}">Chưa có buổi học nào.</p>
-<div class="pt-card tbl2" th:unless="${#lists.isEmpty(lessons)}"><table>
+<div class="pt-card tbl2"><table>
   <tr><th>Buổi học</th><th>Thời gian</th><th>Trạng thái</th><th></th></tr>
+  <tr th:if="${#lists.isEmpty(lessons)}"><td colspan="4" class="muted">Chưa có buổi học nào.</td></tr>
   <tr th:each="l : ${lessons}">
     <td><b th:text="${l.subject} + ' · ' + ${l.type.label}"></b><br><small class="muted" th:text="'GS ' + ${l.tutor.account.fullName} + ' · ' + ${l.studentName}"></small></td>
     <td th:text="${#temporals.format(l.startAt, 'dd/MM HH:mm')}"></td>
-    <td><span class="pt-chip" th:classappend="${l.status.name() == 'DONE'} ? 'g' : (${l.status.name() == 'CANCELLED'} ? '' : 'y')" th:text="${l.status.label}"></span></td>
-    <td><a class="btn sm ghost" th:href="@{/buoi-hoc/{id}(id=${l.id})}" style="width:auto">Chi tiết</a></td></tr></table></div>
+    <td><span class="pt-chip" th:classappend="${l.status.name() == 'DONE'} ? 'g' : (${l.status.name() == 'CANCELLED'} ? 'soft' : (${l.status.name() == 'REQUESTED'} ? 'y' : ''))" th:text="${l.status.label}"></span></td>
+    <td><a class="btn soft" th:href="@{/buoi-hoc/{id}(id=${l.id})}">Chi tiết</a></td></tr></table></div>
 </main></body></html>

@@ -26,11 +26,12 @@ public class Advice {
     private final Tickets tickets;
     private final ProfileChanges changes;
     private final ErasureRequests erasures;
+    private final Parents parents;
 
     public Advice(Accounts accounts, Notifications notifications, Messages messages, Settings settings,
                   Tutors tutors, Certificates certificates, Requests requests, Tickets tickets,
-                  ProfileChanges changes, ErasureRequests erasures) {
-        this.changes = changes; this.erasures = erasures;
+                  ProfileChanges changes, ErasureRequests erasures, Parents parents) {
+        this.parents = parents; this.changes = changes; this.erasures = erasures;
         this.accounts = accounts; this.notifications = notifications; this.messages = messages; this.settings = settings;
         this.tutors = tutors; this.certificates = certificates; this.requests = requests; this.tickets = tickets;
     }
@@ -71,6 +72,12 @@ public class Advice {
         model.addAttribute("sosOn", settings.findByCode("SOS_ENABLED").map(x -> "1".equals(x.getContent())).orElse(false));
         model.addAttribute("newNotes", notifications.countByAccountAndSeenFalse(me));
         model.addAttribute("newMessages", messages.countByReceiverAndSeenFalse(me));
+        if (me.getRole() == techcamp.giasu.model.Types.Role.PARENT) {
+            // chip khu vực và số yêu cầu đang mở trên thanh menu
+            model.addAttribute("myArea", parents.findByAccount(me).map(p -> p.getArea()).orElse(null));
+            model.addAttribute("openRequests", requests.findByParentOrderByCreatedAtDesc(me).stream()
+                    .filter(r -> r.getStatus() == techcamp.giasu.model.Types.RequestStatus.OPEN).count());
+        }
         if (me.getRole() == techcamp.giasu.model.Types.Role.ADMIN) adminShell(me, model, (String) model.getAttribute("path"));
     }
 

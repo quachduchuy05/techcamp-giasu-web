@@ -178,9 +178,9 @@ class GiasuApplicationTests {
 				.param("address", "Số 1").param("fee", "200000").param("tutorRank", "").param("lat", "").param("lng", ""), parent);
 		page("/gs", tutor);
 		var instant = requests.findAll().stream().filter(r -> r.getType() == RequestType.INSTANT).findFirst().orElseThrow();
-		// bán kính quét mặc định lấy theo cấu hình quản trị (SEARCH_RADIUS_KM = 15)
+		// trang quét chọn sẵn 1 km theo thiết kế (quản trị đặt nhỏ hơn thì theo quản trị)
 		assertEquals(true, mvc.perform(get("/ph/quet").with(parent)).andReturn().getResponse()
-				.getContentAsString().contains("data-radius=\"15000\""));
+				.getContentAsString().contains("data-radius=\"1000\""));
 		page("/ph/quet", parent);
 		page("/ph/quet/gia-su?lat=21.03&lng=105.79&r=5000", parent);
 		page("/ph/yeu-cau/" + instant.getId() + "/radar", parent);
