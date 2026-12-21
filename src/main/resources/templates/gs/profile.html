@@ -2,6 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title>Hồ sơ - CoreLink Tutor</title></head>
 <body><main>
+<div th:replace="~{gs/parts :: hoso('sua')}"></div>
 <div class="card" th:if="${stage != null}">
   <h2>Trạng thái duyệt hồ sơ</h2>
   <p><span class="tag" th:classappend="${stage.name() == 'PASSED'} ? 'ok-tag' : (${stage.name() == 'FAILED'} ? 'danger' : 'warn')" th:text="${stage.label}"></span></p>

@@ -2,20 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title>Hồ sơ ứng tuyển - CoreLink Tutor</title></head>
 <body><main>
-<div class="tabs2 pt-tabs">
-  <a th:href="@{/gs/ho-so(edit=true)}">Chỉnh sửa hồ sơ</a>
-  <a th:href="@{/gs/ho-so/xac-minh}" th:classappend="${page == 'xac-minh'} ? 'on'">Xác minh &amp; bằng cấp</a>
-  <a th:href="@{/gs/ho-so/nop}" th:classappend="${page == 'nop'} ? 'on'">Nộp hồ sơ</a>
-  <a th:href="@{/gs/ho-so/trang-thai}" th:classappend="${page == 'trang-thai'} ? 'on'">Trạng thái</a>
-  <a th:href="@{/gs/ho-so/lich-gap}" th:classappend="${page == 'lich-gap'} ? 'on'">Lịch mời gặp</a>
-  <a th:href="@{/gs/ho-so/bo-sung}" th:classappend="${page == 'bo-sung'} ? 'on'">Bổ sung</a>
-  <a th:href="@{/gs/ho-so/ket-qua}" th:classappend="${page == 'ket-qua'} ? 'on'">Kết quả</a>
-  <a th:href="@{/gs/ho-so/thay-doi}">Thay đổi hồ sơ</a>
-  <a th:href="@{/gs/danh-gia}">Đánh giá</a>
-  <a th:href="@{/gs/kiem-tra}">Bài kiểm tra</a>
-  <a th:href="@{/gs/lich-ranh}">Lịch rảnh</a>
-  <a th:href="@{/gia-su/{id}/danh-thiep(id=${t.id})}">Chia sẻ hồ sơ</a>
-</div>
+<div th:replace="~{gs/parts :: hoso(${page})}"></div>
 
 <!-- Xác minh và bằng cấp -->
 <th:block th:if="${page == 'xac-minh'}">

@@ -2,8 +2,11 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title>Thay đổi hồ sơ - CoreLink Tutor</title></head>
 <body><main>
+<div th:replace="~{gs/parts :: hoso('thay-doi')}"></div>
 <h1>Thay đổi hồ sơ</h1><p class="sub">Sửa CCCD, bằng cấp hoặc môn dạy sau khi đã được duyệt</p>
-<p class="muted" th:if="${#lists.isEmpty(pending)}">Bạn không có thay đổi nào đang chờ duyệt.</p>
+<section class="pt-card" th:if="${#lists.isEmpty(pending)}"><p>Bạn không có thay đổi nào đang chờ duyệt.</p>
+  <p class="muted">Khi bạn sửa CCCD, bằng cấp, môn hoặc cấp dạy, bản so sánh trước và sau sẽ hiện ở đây cho đến khi quản trị viên duyệt.</p>
+  <div class="actions"><a class="btn" th:href="@{/gs/ho-so(edit=true)}">Sửa môn, cấp dạy</a><a class="btn ghost" th:href="@{/gs/ho-so/xac-minh}">Sửa CCCD, bằng cấp</a></div></section>
 <div class="pt-cols" th:unless="${#lists.isEmpty(pending)}">
   <section class="pt-card"><div class="pt-h"><h2>Thay đổi đang chờ duyệt</h2><span class="pt-chip y">Chờ duyệt thay đổi</span></div>
     <div th:each="c : ${pending}"><b th:text="${c.label}"></b>

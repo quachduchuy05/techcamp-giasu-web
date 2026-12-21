@@ -2,6 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title>Lịch rảnh - CoreLink Tutor</title></head>
 <body><main>
+<div th:replace="~{gs/parts :: hoso('lich-ranh')}"></div>
 <form th:action="@{/gs/lich-ranh}" method="post">
 <div class="pt-top"><div><h1>Lịch rảnh trong tuần</h1><p class="sub">Bấm vào ô để bật hoặc tắt khung giờ rảnh</p></div>
   <button class="btn">Lưu lịch rảnh</button></div>

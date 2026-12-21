@@ -16,10 +16,10 @@
   <a th:href="@{/gs/lich-day(tab='cancelled',type=${type})}" th:classappend="${tab == 'cancelled'} ? 'on'">Đã hủy</a>
 </div>
 <th:block th:if="${tab == 'week'}">
-  <div class="row between">
-    <a th:href="@{/gs/lich-day(tab='week',week=${week - 1},type=${type})}">← Tuần trước</a>
-    <a th:href="@{/gs/lich-day(tab='week',type=${type})}">Tuần này</a>
-    <a th:href="@{/gs/lich-day(tab='week',week=${week + 1},type=${type})}">Tuần sau →</a></div>
+  <div class="weeknav">
+    <a class="btn ghost" th:href="@{/gs/lich-day(tab='week',week=${week - 1},type=${type})}">‹ Tuần trước</a>
+    <a class="btn" th:classappend="${week != 0} ? 'ghost'" th:href="@{/gs/lich-day(tab='week',type=${type})}">Tuần này</a>
+    <a class="btn ghost" th:href="@{/gs/lich-day(tab='week',week=${week + 1},type=${type})}">Tuần sau ›</a></div>
   <div class="pt-week"><div class="pt-day" th:each="d : ${days}">
     <b th:classappend="${d.date.equals(T(java.time.LocalDate).now())} ? 'today'" th:text="${d.name} + ' ' + ${#temporals.format(d.date, 'dd/MM')}"></b>
     <a class="pt-les" th:each="l : ${d.lessons}" th:href="@{/buoi-hoc/{id}(id=${l.id})}"><b th:text="${#temporals.format(l.startAt, 'HH:mm')}"></b><span th:text="${l.subject} + ' · ' + ${l.studentName}"></span></a>
