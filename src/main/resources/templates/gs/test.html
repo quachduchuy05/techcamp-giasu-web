@@ -2,9 +2,12 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title>Kiểm tra đầu vào - CoreLink Tutor</title></head>
 <body><main>
+<div th:replace="~{gs/parts :: hoso('kiem-tra')}"></div>
+<h1 th:if="${subject == ''}">Bài kiểm tra đầu vào</h1>
 <div class="card" th:if="${subject == ''}">
   <p>Chọn môn để làm bài. Kết quả được gửi kèm hồ sơ cho người duyệt.</p>
-  <p class="muted" th:if="${#lists.isEmpty(subjects)}">Chưa có bài kiểm tra cho môn bạn dạy.</p>
+  <th:block th:if="${#lists.isEmpty(subjects)}"><p class="muted">Chưa có bài kiểm tra cho môn bạn dạy. Quản trị viên cần thêm câu hỏi cho môn đó; bạn vẫn nộp hồ sơ được mà không cần làm bài.</p>
+  <div class="actions"><a class="btn" th:href="@{/gs/ho-so/nop}">Tiếp tục nộp hồ sơ</a><a class="btn ghost" th:href="@{/gs/ho-so(edit=true)}">Xem môn đang dạy</a></div></th:block>
   <a class="btn wide outline" th:each="s : ${subjects}" th:href="@{/gs/kiem-tra(subject=${s})}" th:text="'Làm bài môn ' + ${s}"></a>
 </div>
 <h1 th:if="${subject != ''}">Bài kiểm tra đầu vào</h1><p class="sub" th:if="${subject != ''}" th:text="${#lists.size(questions)} + ' câu · môn ' + ${subject} + ' · có giới hạn thời gian'"></p>

@@ -15,5 +15,24 @@
     </div>
   </div>
 </div>
+<!-- Thanh điều hướng chung của mục Hồ sơ: nút quay lại và mọi trang con, tự xuống dòng -->
+<nav class="hoso-nav noprint" th:fragment="hoso(active)" aria-label="Mục hồ sơ">
+  <a class="back-btn" th:href="${active == 'xac-minh'} ? @{/gs} : @{/gs/ho-so}" th:text="${active == 'xac-minh'} ? '← Về Tổng quan' : '← Quay lại Hồ sơ'">← Quay lại</a>
+  <div class="hoso-tabs">
+    <a th:href="@{/gs/ho-so(edit=true)}" th:classappend="${active == 'sua'} ? 'on'">Chỉnh sửa hồ sơ</a>
+    <a th:href="@{/gs/ho-so/xac-minh}" th:classappend="${active == 'xac-minh'} ? 'on'">Xác minh &amp; bằng cấp</a>
+    <a th:href="@{/gs/ho-so/nop}" th:classappend="${active == 'nop'} ? 'on'">Nộp hồ sơ</a>
+    <a th:href="@{/gs/ho-so/trang-thai}" th:classappend="${active == 'trang-thai'} ? 'on'">Trạng thái</a>
+    <a th:href="@{/gs/ho-so/lich-gap}" th:classappend="${active == 'lich-gap'} ? 'on'">Lịch mời gặp</a>
+    <a th:href="@{/gs/ho-so/bo-sung}" th:classappend="${active == 'bo-sung'} ? 'on'">Bổ sung</a>
+    <a th:href="@{/gs/ho-so/ket-qua}" th:classappend="${active == 'ket-qua'} ? 'on'">Kết quả</a>
+    <a th:href="@{/gs/ho-so/thay-doi}" th:classappend="${active == 'thay-doi'} ? 'on'">Thay đổi hồ sơ</a>
+    <a th:href="@{/gs/danh-gia}" th:classappend="${active == 'danh-gia'} ? 'on'">Đánh giá</a>
+    <a th:href="@{/gs/kiem-tra}" th:classappend="${active == 'kiem-tra'} ? 'on'">Bài kiểm tra</a>
+    <a th:href="@{/gs/vi-pham}" th:classappend="${active == 'vi-pham'} ? 'on'">Giải trình vi phạm</a>
+    <a th:href="@{/gs/lich-ranh}" th:classappend="${active == 'lich-ranh'} ? 'on'">Lịch rảnh</a>
+    <a th:if="${myTutorId != null}" th:href="@{/gia-su/{id}/danh-thiep(id=${myTutorId})}" th:classappend="${active == 'chia-se'} ? 'on'">Chia sẻ hồ sơ</a>
+  </div>
+</nav>
 </body>
 </html>

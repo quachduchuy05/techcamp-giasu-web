@@ -78,6 +78,13 @@ public class Advice {
             model.addAttribute("openRequests", requests.findByParentOrderByCreatedAtDesc(me).stream()
                     .filter(r -> r.getStatus() == techcamp.giasu.model.Types.RequestStatus.OPEN).count());
         }
+        if (me.getRole() == techcamp.giasu.model.Types.Role.TUTOR) {
+            // nhãn "Sẵn sàng nhận lớp" trên header đúng ở mọi trang, không phụ thuộc trang có nạp hồ sơ hay không
+            tutors.findByAccount(me).ifPresent(t -> {
+                model.addAttribute("myTutorId", t.getId());
+                model.addAttribute("tutorReady", t.isAvailable());
+            });
+        }
         if (me.getRole() == techcamp.giasu.model.Types.Role.ADMIN) adminShell(me, model, (String) model.getAttribute("path"));
     }
 

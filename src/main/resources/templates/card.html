@@ -2,6 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title>Danh thiếp gia sư - CoreLink</title></head>
 <body><main>
+<th:block th:if="${me != null and me.id == t.account.id}"><div th:replace="~{gs/parts :: hoso('chia-se')}"></div></th:block>
 <div class="card namecard">
   <img th:if="${t.avatar}" class="avatar" th:src="@{/anh/{f}(f=${t.avatar})}" alt="">
   <div th:unless="${t.avatar}" class="avatar">🎓</div>

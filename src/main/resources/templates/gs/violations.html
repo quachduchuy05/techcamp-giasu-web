@@ -2,6 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title>Giải trình vi phạm - CoreLink</title></head>
 <body><main>
+<div th:replace="~{gs/parts :: hoso('vi-pham')}"></div>
 <h1>Giải trình vi phạm</h1><p class="sub">Trong 48 giờ trước khi Admin kết luận</p>
 <p class="muted" th:if="${#lists.isEmpty(list)}">Bạn không có báo cáo vi phạm nào cần giải trình.</p>
 <div class="pt-cols" th:each="x : ${list}">
