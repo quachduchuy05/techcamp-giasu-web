@@ -32,6 +32,9 @@ public interface Repos {
     interface Tutors extends JpaRepository<TutorProfile, Long> {
         Optional<TutorProfile> findByAccount(Account a);
     }
+    interface VerificationChecks extends JpaRepository<VerificationCheck, Long> {
+        List<VerificationCheck> findByTutorOrderByCheckedAtDesc(TutorProfile t);
+    }
     interface Certificates extends JpaRepository<Certificate, Long> {
         List<Certificate> findByTutor(TutorProfile t);
         List<Certificate> findByStatus(Approval s);

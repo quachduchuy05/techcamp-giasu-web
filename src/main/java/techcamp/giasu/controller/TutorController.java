@@ -39,14 +39,16 @@ public class TutorController {
     private final Questions questions;
     private final TestResults results;
     private final Tickets tickets;
+    private final techcamp.giasu.service.Verification verification;
     private final Reviews reviews;
     private final ProfileChanges profileChanges;
     private final MeetingSlots meetingSlots;
 
     public TutorController(Questions questions, TestResults results, techcamp.giasu.service.LessonRules rules, Certificates certificates, Requests requests, Invitations invitations, Lessons lessons,
                            Students students, Receipts receipts, Parents parents, Core core, Matching matching,
-                           ProfileChanges profileChanges, MeetingSlots meetingSlots, Reviews reviews, Tickets tickets) {
-        this.tickets = tickets; this.reviews = reviews; this.profileChanges = profileChanges; this.meetingSlots = meetingSlots;
+                           ProfileChanges profileChanges, MeetingSlots meetingSlots, Reviews reviews, Tickets tickets,
+                           techcamp.giasu.service.Verification verification) {
+        this.verification = verification; this.tickets = tickets; this.reviews = reviews; this.profileChanges = profileChanges; this.meetingSlots = meetingSlots;
         this.certificates = certificates; this.requests = requests; this.invitations = invitations;
         this.lessons = lessons; this.students = students; this.receipts = receipts; this.parents = parents;
         this.core = core; this.matching = matching; this.rules = rules; this.questions = questions; this.results = results;
@@ -226,6 +228,9 @@ public class TutorController {
                 document(t, "portrait", "Ảnh chân dung", t.getPortrait(), t.getPortraitUploadedAt())));
         model.addAttribute("identityEditable", t.getIdentityStatus() != Approval.PENDING);
         model.addAttribute("badgeGranted", t.isVerified() && t.getContractSignedAt() != null);
+        var layers = verification.layers(t);
+        model.addAttribute("layers", layers);
+        model.addAttribute("layerDone", verification.doneCount(layers));
         var verificationAlerts = new ArrayList<>(supplementLines(t));
         certList.stream().filter(c -> c.getStatus() == Approval.REJECTED).forEach(c -> verificationAlerts.add(c.getTitle() + ": " + (c.getNote() == null ? "Cần bổ sung ảnh." : c.getNote())));
         if (t.getIdentityStatus() == Approval.REJECTED && verificationAlerts.isEmpty() && t.getRejectReason() != null) verificationAlerts.add(t.getRejectReason());

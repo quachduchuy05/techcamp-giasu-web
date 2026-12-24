@@ -42,11 +42,12 @@ public class PublicController {
     private final TutorSearch search;
     private final LearnerService learnerService;
     private final techcamp.giasu.service.LegalDocuments legalDocuments;
+    private final techcamp.giasu.service.Verification verification;
 
     public PublicController(PublicUrl links, Tickets tickets, Accounts accounts, Parents parents, Tutors tutors, Certificates certificates,
                             Reviews reviews, Requests requests, Core core, PasswordEncoder encoder, Settings settings, TutorSearch search, LearnerService learnerService,
-                            techcamp.giasu.service.LegalDocuments legalDocuments) {
-        this.legalDocuments = legalDocuments;
+                            techcamp.giasu.service.LegalDocuments legalDocuments, techcamp.giasu.service.Verification verification) {
+        this.verification = verification; this.legalDocuments = legalDocuments;
         this.search = search; this.learnerService = learnerService;
         this.links = links; this.tickets = tickets; this.accounts = accounts; this.parents = parents; this.tutors = tutors; this.certificates = certificates;
         this.settings = settings; this.reviews = reviews; this.requests = requests; this.core = core; this.encoder = encoder;
@@ -206,6 +207,9 @@ public class PublicController {
         model.addAttribute("certs", certificates.findByTutor(t).stream().filter(c -> c.getStatus() == Approval.APPROVED).toList());
         var list = reviews.findByTutorAndHiddenFalseOrderByCreatedAtDesc(t);
         model.addAttribute("reviews", list);
+        var layers = verification.layers(t);
+        model.addAttribute("layers", layers);
+        model.addAttribute("layerDone", verification.doneCount(layers));
         model.addAttribute("rating", list.stream().mapToInt(Review::getStars).average().orElse(0));
         model.addAttribute("indexable", t.isListed() && t.isPublicOnGoogle());
         model.addAttribute("url", profileUrl(id));
