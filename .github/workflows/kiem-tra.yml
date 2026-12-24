@@ -48,9 +48,9 @@ jobs:
             -e DB_URL=jdbc:postgresql://localhost:5432/giasu -e DB_USER=postgres -e DB_PASSWORD=thu-nghiem giasu
           for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:8080/login && break; sleep 2; done
           token=$(curl -sf -c jar -b jar -H 'X-Forwarded-Proto: https' http://localhost:8080/login | grep -o 'name="_csrf" value="[^"]*"' | head -1 | cut -d'"' -f4)
-          # cookie phiên có cờ Secure nên gửi lại bằng tay qua HTTP
-          session=$(awk '$6=="SESSION"{print $7}' jar)
-          curl -s -D headers -o /dev/null -H 'X-Forwarded-Proto: https' -H "Cookie: SESSION=$session" \
+          # mã CSRF nằm trong cookie XSRF-TOKEN; cookie có cờ Secure nên gửi lại bằng tay qua HTTP
+          xsrf=$(awk '$6=="XSRF-TOKEN"{print $7}' jar)
+          curl -s -D headers -o /dev/null -H 'X-Forwarded-Proto: https' -H "Cookie: XSRF-TOKEN=$xsrf" \
             -d username=admin -d password=thu-nghiem-CI-123 --data-urlencode "_csrf=$token" http://localhost:8080/login
           # đăng nhập xong phải mở được trang quản trị bằng phiên mới
           session=$(grep -i '^set-cookie: SESSION=' headers | head -1 | sed 's/^[^=]*=//; s/;.*//')
