@@ -2,7 +2,8 @@ FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /app
 COPY pom.xml .
 COPY src src
-RUN mvn -B -q -DskipTests package && cp target/*.jar /app.jar
+# kho Maven đôi khi đứt kết nối giữa chừng, thử lại tối đa 3 lần trước khi báo lỗi
+RUN for i in 1 2 3; do mvn -B -q -DskipTests package && break; echo "Dựng lỗi, thử lại lần $i"; sleep 10; done; cp target/*.jar /app.jar
 
 FROM eclipse-temurin:21-jre
 WORKDIR /app
