@@ -425,3 +425,11 @@ body.tutor-app .hoso-tabs a.on{background:#14162b;border-color:#14162b;color:#ff
 body.tutor-app .tabs2,body.tutor-app .chips{flex-wrap:wrap;overflow:visible}
 .weeknav{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin:4px 0 14px}
 body.tutor-app .weeknav .btn{min-width:130px}
+
+/* Xác minh đa tầng */
+.vl-head{display:grid;gap:6px;margin-bottom:8px}.vl-bar{height:8px;border-radius:9px;background:#eceefa;overflow:hidden}.vl-bar i{display:block;height:100%;background:#3b6ef5;border-radius:9px}
+.vl-row{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid #eef0f8}
+.vl-ico{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:800;background:#eef0f8;color:#7a7f9c}
+.vl-row.vs-done .vl-ico{background:#e3f6ec;color:#067647}.vl-row.vs-pending .vl-ico{background:#fff3cd;color:#8a5a00}.vl-row.vs-failed .vl-ico{background:#fde8e6;color:#c4320a}
+.vl-txt{display:grid;gap:2px}.vl-txt small{color:#7a7f9c;font-size:12.5px}
+.vl-row.vs-todo .vl-txt b{color:#7a7f9c}

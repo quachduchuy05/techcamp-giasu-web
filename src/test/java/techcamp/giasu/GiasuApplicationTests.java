@@ -31,6 +31,8 @@ class GiasuApplicationTests {
 	@Autowired Invitations invitations;
 	@Autowired Lessons lessons;
 	@Autowired Tickets tickets;
+	@Autowired VerificationChecks verificationChecks;
+	@Autowired techcamp.giasu.service.Verification verification;
 	@Autowired Certificates certificates;
 	@Autowired Receipts receipts;
 	@Autowired PushDevices pushDevices;
@@ -434,7 +436,28 @@ class GiasuApplicationTests {
 		ok(post("/admin/duyet/gia-su/" + t4.getId() + "/hop-dong").param("date", java.time.LocalDate.now().toString()), admin);
 		ok(post("/admin/duyet/gia-su/" + t4.getId()).param("kind", "profile").param("approve", "true"), admin);
 		assertEquals("Đã xác minh & Ký HĐ", tutors.findById(t4.getId()).orElseThrow().getBadge());
-		ok(post("/admin/duyet/bang-cap/" + certificates.findAll().getFirst().getId()).param("approve", "true"), admin);
+		// duyệt bằng cấp bắt buộc ghi nguồn đối soát; thiếu nguồn thì chặn
+		long certId = certificates.findAll().getFirst().getId();
+		var certOwner = certificates.findById(certId).orElseThrow().getTutor();
+		page("/admin/duyet/gia-su/" + certOwner.getId(), admin);
+		assertEquals(true, call(post("/admin/duyet/bang-cap/" + certId).param("approve", "true"), admin).getFlashMap().get("error") != null);
+		ok(post("/admin/duyet/bang-cap/" + certId).param("approve", "true").param("source", "Cơ sở đào tạo cấp bằng"), admin);
+		var degreeCheck = verificationChecks.findAll().stream().filter(c -> c.getCertificate() != null && c.getCertificate().getId() == certId).findFirst().orElseThrow();
+		assertEquals(CheckResult.PASSED, degreeCheck.getResult());
+		assertEquals("Cơ sở đào tạo cấp bằng", degreeCheck.getSource());
+		// sáu tầng: văn bằng, danh tính, hợp đồng đã xong; chuyên môn chỉ xong khi có phiếu hoặc bài test đạt
+		var t4now = tutors.findById(t4.getId()).orElseThrow();
+		var layerMap = verification.layers(t4now).stream().collect(java.util.stream.Collectors.toMap(l -> l.type(), l -> l.state()));
+		assertEquals(LayerState.DONE, layerMap.get(VerifyLayer.DEGREE));
+		assertEquals(LayerState.DONE, layerMap.get(VerifyLayer.CONTRACT));
+		assertEquals(LayerState.DONE, layerMap.get(VerifyLayer.ACCOUNT));
+		assertEquals(true, layerMap.get(VerifyLayer.EXPERTISE) != LayerState.DONE);
+		call(post("/admin/duyet/gia-su/" + t4.getId() + "/chuyen-mon").param("result", "FAILED").param("source", "Bộ phận chuyên môn của trung tâm"), admin);
+		assertEquals(true, verificationChecks.findAll().stream().noneMatch(c -> c.getLayer() == VerifyLayer.EXPERTISE), "không đạt phải ghi lý do");
+		ok(post("/admin/duyet/gia-su/" + t4.getId() + "/chuyen-mon").param("result", "PASSED").param("source", "Bộ phận chuyên môn của trung tâm").param("note", "Dạy thử đạt"), admin);
+		assertEquals(LayerState.DONE, verification.layers(tutors.findById(t4.getId()).orElseThrow()).stream().filter(l -> l.type() == VerifyLayer.EXPERTISE).findFirst().orElseThrow().state());
+		assertEquals(true, html("/gia-su/" + t4.getId(), null).contains("tầng xác minh"));
+		page("/admin/duyet/gia-su/" + t4.getId(), admin);
 
 		var t5 = tutors.findByAccount(accounts.findByUsername("0911111111").orElseThrow()).orElseThrow();
 		var fresh = user("0911111111").roles("TUTOR");

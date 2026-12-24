@@ -13,6 +13,19 @@ public final class Types {
         SUPER("Super admin"), REVIEWER("Duyệt hồ sơ"), SUPPORT("CSKH");
         private final String label; AdminRole(String l) { label = l; } public String getLabel() { return label; }
     }
+    /** Sáu tầng xác minh gia sư; hiển thị cho phụ huynh dưới dạng "đã qua N/6 tầng". */
+    public enum VerifyLayer implements Labeled {
+        ACCOUNT("Tài khoản"), IDENTITY("Danh tính (CCCD)"), DEGREE("Văn bằng, chứng chỉ"), EXPERTISE("Năng lực chuyên môn"), INTERVIEW("Phỏng vấn tại văn phòng"), CONTRACT("Ký hợp đồng");
+        private final String label; VerifyLayer(String l) { label = l; } public String getLabel() { return label; }
+    }
+    public enum LayerState implements Labeled {
+        DONE("Đã xác minh"), PENDING("Đang xử lý"), FAILED("Chưa đạt"), TODO("Chưa thực hiện");
+        private final String label; LayerState(String l) { label = l; } public String getLabel() { return label; }
+    }
+    public enum CheckResult implements Labeled {
+        PASSED("Khớp"), FAILED("Không khớp");
+        private final String label; CheckResult(String l) { label = l; } public String getLabel() { return label; }
+    }
     public enum Approval implements Labeled {
         NONE("Chưa gửi"), PENDING("Chờ duyệt"), APPROVED("Đã duyệt"), REJECTED("Bị từ chối");
         private final String label; Approval(String l) { label = l; } public String getLabel() { return label; }

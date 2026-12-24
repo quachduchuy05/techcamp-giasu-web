@@ -52,6 +52,8 @@
 </div>
 </div>
 <div class="pt-stack">
+<div class="card"><h2>Xác minh đa tầng</h2><div th:replace="~{verify :: layers(${layers}, ${layerDone}, false)}"></div>
+  <p class="muted">Ảnh CCCD và bằng cấp gốc luôn được ẩn với phụ huynh.</p></div>
 <div class="card pricec"><div class="row between"><b class="big" th:text="${#numbers.formatInteger(t.fee, 1, 'POINT')} + 'đ'"></b><span class="muted">/buổi 60 phút</span></div>
   <p class="muted" th:if="${t.schedule != null and t.schedule != ''}" th:text="'Lịch rảnh: ' + ${t.schedule}"></p>
   <p class="muted">Ảnh CCCD gốc luôn được ẩn với phụ huynh.</p></div>

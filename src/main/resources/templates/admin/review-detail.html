@@ -45,15 +45,30 @@
   </div>
 
   <div class="card">
+    <h2>Xác minh đa tầng</h2>
+    <div th:replace="~{verify :: layers(${layers}, ${layerDone}, true)}"></div>
+    <details th:if="${stage != null and stage.open}"><summary>Ghi phiếu kiểm chứng chuyên môn</summary>
+      <form class="check-form" th:action="@{/admin/duyet/gia-su/{id}/chuyen-mon(id=${x.id})}" method="post" enctype="multipart/form-data">
+        <div class="row2"><label>Kết quả<select name="result"><option value="PASSED">Đạt</option><option value="FAILED">Không đạt</option></select></label>
+          <label>Người kiểm<select name="source"><option value="Bộ phận chuyên môn của trung tâm">Bộ phận chuyên môn của trung tâm</option><option value="Nguồn khác">Nguồn khác</option></select></label></div>
+        <label>Ghi chú (bắt buộc khi không đạt)<textarea name="note" maxlength="500" rows="2"></textarea></label>
+        <label>Ảnh hoặc biên bản kiểm chứng (tùy chọn)<input type="file" name="evidence" accept="image/png,image/jpeg"></label>
+        <button class="btn sm">Lưu phiếu</button></form></details>
+    <p class="check-hist" th:each="h : ${checks}" th:text="${#temporals.format(h.checkedAt, 'dd/MM HH:mm')} + ' · ' + ${h.layer.label} + ' · ' + ${h.result.label} + ' · ' + ${h.source} + (${h.checkedBy != null} ? ' · ' + ${h.checkedBy.fullName} : '') + (${h.evidence != null} ? ' · có ảnh bằng chứng' : '')"></p>
+  </div>
+
+  <div class="card">
     <h2>2. Bằng cấp, chứng chỉ, thành tích</h2>
     <p class="muted" th:if="${#lists.isEmpty(certs)}">Gia sư chưa tải bằng cấp nào.</p>
     <div class="row-item" th:each="c : ${certs}">
       <span class="dot" th:classappend="${c.status.name() == 'APPROVED'} ? 'g' : (${c.status.name() == 'PENDING'} ? 'y' : 'r')" th:text="${c.status.name() == 'APPROVED'} ? '✓' : (${c.status.name() == 'PENDING'} ? '◷' : '✕')"></span>
       <div class="grow"><b th:text="${c.title}"></b><small th:text="${c.status.label} + (${c.note != null} ? ' · ' + ${c.note} : '')"></small></div>
       <a class="btn ghost sm" th:href="@{/tep/{f}(f=${c.file})}" target="_blank" rel="noopener">Xem</a>
-      <form th:if="${c.status.name() == 'PENDING' and stage != null and stage.open}" th:action="@{/admin/duyet/bang-cap/{id}(id=${c.id})}" method="post" class="mini">
-        <input name="reason" placeholder="Lý do (khi từ chối)">
-        <button name="approve" value="true" class="sm">Hợp lệ</button><button name="approve" value="false" class="danger sm">Từ chối</button></form>
+      <form th:if="${c.status.name() == 'PENDING' and stage != null and stage.open}" th:action="@{/admin/duyet/bang-cap/{id}(id=${c.id})}" method="post" enctype="multipart/form-data" class="check-form">
+        <label>Đã đối soát ở đâu?<select name="source" required><option value="">Chọn nguồn đối soát</option><option th:each="s : ${sources}" th:value="${s}" th:text="${s}"></option></select></label>
+        <label>Ảnh chụp kết quả tra cứu (nên có)<input type="file" name="evidence" accept="image/png,image/jpeg"></label>
+        <input name="reason" placeholder="Lý do (bắt buộc khi từ chối)">
+        <div class="row2"><button name="approve" value="true" class="sm">Khớp, hợp lệ</button><button name="approve" value="false" class="danger sm">Không khớp, từ chối</button></div></form>
     </div>
     <div class="row-item" th:if="${x.achievements != null and !#strings.isEmpty(x.achievements)}">
       <span class="dot g">✓</span><div class="grow"><b>Thành tích</b><small th:text="${x.achievements}"></small></div></div>
