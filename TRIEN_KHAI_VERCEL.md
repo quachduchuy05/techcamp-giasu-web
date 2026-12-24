@@ -26,3 +26,14 @@ App chạy trong container theo file `Dockerfile.vercel`. Dữ liệu, ảnh và
 |---|---|
 | `DB_URL`, `DB_USER`, `DB_PASSWORD` | Dùng PostgreSQL khác thay cho Neon (`DB_URL` dạng `jdbc:postgresql://...`) |
 | `APP_PUBLICURL` | Tên miền dùng cho mã QR và link chia sẻ, ví dụ `https://tenmien.vn` |
+
+## Tốc độ
+
+Phần mã đã giảm số truy vấn mỗi trang, cho tệp tĩnh lưu đệm 30 ngày và không tạo phiên cho khách chỉ xem trang đăng nhập. Phần còn lại phụ thuộc vị trí đặt máy chủ và cơ sở dữ liệu, chỉ chỉnh được trên Vercel và Neon:
+
+1. **Đặt app và database cùng khu vực, gần người dùng.** Mỗi trang gọi cơ sở dữ liệu vài lần nối tiếp nên khoảng cách giữa hai nơi nhân lên theo từng lần gọi.
+   - Xem app đang chạy ở đâu: mở trang bất kỳ, xem tiêu đề phản hồi `X-Vercel-Id`. Dạng `hkg1::iad1::...` nghĩa là người dùng vào cổng Hồng Kông nhưng app chạy ở `iad1` (Washington, Mỹ).
+   - Đổi vùng chạy của project về Singapore (`sin1`) hoặc nơi gần nhất có sẵn: **Settings → Functions/Compute → Region**.
+   - Neon: tạo database ở vùng Singapore (AWS `ap-southeast-1`). Không đổi vùng được cho database có sẵn, phải tạo mới rồi chuyển dữ liệu.
+2. **Lần mở đầu tiên sau khi app ngủ luôn chậm** do phải khởi động lại Java và Neon đánh thức máy cơ sở dữ liệu. Không nên ping giữ thức nếu dùng gói miễn phí vì tốn giờ chạy.
+3. Sau khi đổi, đo lại bằng: `curl -s -o /dev/null -w "%{time_starttransfer}\n" https://<tên-miền>/login`, chạy 3 lần và bỏ lần đầu.

@@ -43,16 +43,60 @@ public class Core {
         this.catalog = catalog; this.uploadRoot = Path.of(dir).toAbsolutePath().normalize();
     }
 
+    // ----- Bớt truy vấn: cơ sở dữ liệu trên Vercel ở xa nên mỗi truy vấn đều tốn thời gian chờ -----
+
+    private static final java.util.concurrent.atomic.AtomicLong VERSION = new java.util.concurrent.atomic.AtomicLong();
+    private static final long CACHE_MS = 60_000;
+    private record Cached(long version, long at, Object value) {}
+    private final java.util.concurrent.ConcurrentHashMap<String, Cached> cache = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Báo có thay đổi cấu hình hoặc danh mục: mọi giá trị đang đệm bị bỏ. */
+    public static void bust() { VERSION.incrementAndGet(); }
+
+    /** Đệm dùng chung 60 giây, và bị bỏ ngay khi quản trị sửa cài đặt hoặc danh mục. */
+    @SuppressWarnings("unchecked")
+    private <T> T cached(String key, java.util.function.Supplier<T> load) {
+        long ver = VERSION.get(), now = System.currentTimeMillis();
+        Cached c = cache.get(key);
+        if (c != null && c.version() == ver && now - c.at() < CACHE_MS) return (T) c.value();
+        T value = load.get();
+        cache.put(key, new Cached(ver, now, value));
+        return value;
+    }
+
+    /** Nhớ kết quả trong phạm vi một yêu cầu HTTP, để một trang không tra cùng một người nhiều lần. */
+    @SuppressWarnings("unchecked")
+    public static <T> T perRequest(String key, java.util.function.Supplier<T> load) {
+        var ra = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+        if (ra == null) return load.get();
+        Object hit = ra.getAttribute(key, org.springframework.web.context.request.RequestAttributes.SCOPE_REQUEST);
+        if (hit != null) return (T) hit;
+        T value = load.get();
+        if (value != null) ra.setAttribute(key, value, org.springframework.web.context.request.RequestAttributes.SCOPE_REQUEST);
+        return value;
+    }
+
+    /** Tài khoản theo tên đăng nhập, null nếu không có. Dùng chung cho bộ lọc, giao diện và các màn hình. */
+    public Account find(String username) {
+        return perRequest("core.me:" + username, () -> accounts.findByUsername(username).orElse(null));
+    }
+
     public Account me(Principal p) {
-        return accounts.findByUsername(p.getName()).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        Account a = find(p.getName());
+        if (a == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        return a;
     }
 
     public TutorProfile tutor(Principal p) {
-        return tutors.findByAccount(me(p)).orElseThrow(Core::notFound);
+        TutorProfile t = perRequest("core.tutor:" + p.getName(), () -> tutors.findByAccount(me(p)).orElse(null));
+        if (t == null) throw notFound();
+        return t;
     }
 
     public ParentProfile parent(Principal p) {
-        return parents.findByAccount(me(p)).orElseThrow(Core::notFound);
+        ParentProfile t = perRequest("core.parent:" + p.getName(), () -> parents.findByAccount(me(p)).orElse(null));
+        if (t == null) throw notFound();
+        return t;
     }
 
     public static ResponseStatusException notFound() {
@@ -103,7 +147,8 @@ public class Core {
     }
 
     public String setting(String code, String fallback) {
-        return settings.findByCode(code).map(Setting::getContent).orElse(fallback);
+        java.util.Optional<String> v = cached("setting:" + code, () -> settings.findByCode(code).map(Setting::getContent));
+        return v.orElse(fallback);
     }
 
     public int number(String code, int fallback) {
@@ -127,7 +172,7 @@ public class Core {
     }
 
     public java.util.List<String> names(CatalogType type) {
-        return catalog.findByTypeOrderById(type).stream().filter(CatalogItem::isShown).map(CatalogItem::getName).toList();
+        return cached("names:" + type, () -> catalog.findByTypeOrderById(type).stream().filter(CatalogItem::isShown).map(CatalogItem::getName).toList());
     }
 
     /** Lưu ảnh tải lên; chỉ nhận JPG/PNG (kiểm tra cả nội dung tệp). Trả về tên tệp, null nếu không gửi. */

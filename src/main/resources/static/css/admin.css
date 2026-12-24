@@ -448,3 +448,13 @@ body.adm-app .chg-act .redt{color:var(--bad);border-color:#f6bcbc;background:#ff
   .adm-sub .adm-grp{margin:4px 10px 6px}
   .adm-side nav .adm-sub a{white-space:nowrap}
 }
+
+/* Xác minh đa tầng trong trang duyệt hồ sơ */
+.vl-head{display:grid;gap:6px;margin-bottom:8px}.vl-bar{height:8px;border-radius:9px;background:#eceefa;overflow:hidden}.vl-bar i{display:block;height:100%;background:var(--vio)}
+.vl-row{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}
+.vl-ico{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:800;background:#eef0f8;color:#7a7f9c}
+.vl-row.vs-done .vl-ico{background:var(--ok-bg);color:var(--ok)}.vl-row.vs-pending .vl-ico{background:var(--warn-bg);color:var(--warn)}.vl-row.vs-failed .vl-ico{background:var(--bad-bg);color:var(--bad)}
+.vl-txt{display:grid;gap:2px}.vl-txt small{color:var(--muted);font-size:12.5px}.vl-row.vs-todo .vl-txt b{color:var(--muted)}
+.check-form{display:grid;gap:8px;margin-top:10px;padding:12px;border:1px dashed var(--line);border-radius:12px}
+.check-form .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.check-hist{font-size:12.5px;color:var(--muted);margin:6px 0 0}

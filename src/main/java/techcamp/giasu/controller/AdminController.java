@@ -55,6 +55,7 @@ public class AdminController {
     private final ErasureRequests erasures;
     private final Broadcasts broadcasts;
     private final techcamp.giasu.service.BroadcastJob job;
+    private final techcamp.giasu.service.Verification verification;
     private final Learners learners;
     private final techcamp.giasu.service.LearnerService learnerService;
     private final techcamp.giasu.service.LegalDocuments legalDocuments;
@@ -65,8 +66,8 @@ public class AdminController {
                            AuditLogs audits, Catalog catalog, Settings settings, Core core, Matching matching,
                            PasswordEncoder encoder, MeetingSlots meetingSlots, ErasureRequests erasures, Broadcasts broadcasts, techcamp.giasu.service.BroadcastJob job,
                            Learners learners, techcamp.giasu.service.LearnerService learnerService, techcamp.giasu.service.LegalDocuments legalDocuments,
-                           techcamp.giasu.service.AccountErasure accountErasure) {
-        this.accountErasure = accountErasure;
+                           techcamp.giasu.service.AccountErasure accountErasure, techcamp.giasu.service.Verification verification) {
+        this.verification = verification; this.accountErasure = accountErasure;
         this.legalDocuments = legalDocuments;
         this.learners = learners; this.learnerService = learnerService;
         this.job = job; this.meetingSlots = meetingSlots; this.erasures = erasures; this.broadcasts = broadcasts;
@@ -547,6 +548,11 @@ public class AdminController {
         var meetings = meetingSlots.findByTutorOrderByStartAtDesc(t);
         model.addAttribute("x", t);
         model.addAttribute("certs", certs);
+        var layers = verification.layers(t);
+        model.addAttribute("layers", layers);
+        model.addAttribute("layerDone", verification.doneCount(layers));
+        model.addAttribute("checks", verification.history(t));
+        model.addAttribute("sources", techcamp.giasu.service.Verification.SOURCES);
         model.addAttribute("results", results.findByTutorOrderByCreatedAtDesc(t));
         model.addAttribute("state", state(t, pendingCert));
         model.addAttribute("stage", stage);
@@ -742,14 +748,33 @@ public class AdminController {
     }
 
     @PostMapping("/duyet/bang-cap/{id}")
-    String decideCert(@PathVariable Long id, @RequestParam boolean approve, @RequestParam(defaultValue = "") String reason, Principal principal) {
+    String decideCert(@PathVariable Long id, @RequestParam boolean approve, @RequestParam(defaultValue = "") String reason,
+                      @RequestParam(defaultValue = "") String source, @RequestParam(required = false) org.springframework.web.multipart.MultipartFile evidence,
+                      Principal principal) {
         Certificate c = certificates.findById(id).orElseThrow(Core::notFound);
         Core.require(approve || !reason.isBlank(), "Từ chối phải ghi lý do.");
+        // duyệt hay từ chối bằng cấp đều phải ghi đã đối soát ở đâu, để truy vết được
+        String file = evidence != null && !evidence.isEmpty() ? core.saveImage(evidence, true) : null;
+        verification.record(c.getTutor(), c, VerifyLayer.DEGREE, approve ? CheckResult.PASSED : CheckResult.FAILED,
+                source, approve ? "" : reason, file, core.me(principal));
         c.setStatus(approve ? Approval.APPROVED : Approval.REJECTED);
         c.setNote(approve ? null : Core.text(reason, 250));
         core.notify(c.getTutor().getAccount(), "Bằng cấp \"" + c.getTitle() + "\" " + (approve ? "đã được duyệt." : "bị từ chối: " + reason), "/gs/ho-so");
         core.audit(principal, "Duyệt bằng cấp #" + id + ": " + c.getStatus().getLabel());
         return "redirect:/admin/duyet/gia-su/" + c.getTutor().getId();
+    }
+
+    /** Bộ phận chuyên môn kiểm chứng năng lực (ngoài bài trắc nghiệm) và ghi lại kết quả. */
+    @PostMapping("/duyet/gia-su/{id}/chuyen-mon")
+    String expertiseCheck(@PathVariable Long id, @RequestParam CheckResult result, @RequestParam String source,
+                          @RequestParam(defaultValue = "") String note, @RequestParam(required = false) org.springframework.web.multipart.MultipartFile evidence,
+                          Principal principal, RedirectAttributes ra) {
+        TutorProfile t = tutors.findById(id).orElseThrow(Core::notFound);
+        String file = evidence != null && !evidence.isEmpty() ? core.saveImage(evidence, true) : null;
+        verification.record(t, null, VerifyLayer.EXPERTISE, result, source, note, file, core.me(principal));
+        core.audit(principal, "Kiểm chứng chuyên môn gia sư #" + t.getAccount().getId() + ": " + result.getLabel());
+        ra.addFlashAttribute("ok", "Đã ghi phiếu kiểm chứng chuyên môn.");
+        return "redirect:/admin/duyet/gia-su/" + id;
     }
 
     // ----- Yêu cầu xóa dữ liệu (Luật 91/2025/QH15, xử lý trong 72 giờ) -----

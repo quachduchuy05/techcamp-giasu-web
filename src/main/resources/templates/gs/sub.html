@@ -42,9 +42,8 @@
         <button class="btn ghost">Thêm bằng cấp</button></form></details></section>
   </div>
   <div class="pt-stack"><section class="pt-card"><div class="pt-h"><h2>Trạng thái nhãn</h2></div>
-    <div class="pt-row"><span>Đã xác minh &amp; ký HĐ</span><em class="pt-chip" th:classappend="${badgeGranted} ? 'g'" th:text="${badgeGranted} ? 'Đã có' : 'Chưa'"></em></div>
-    <div class="pt-row"><span>Bằng cấp</span><em class="pt-chip y" th:text="${#lists.size(certs.?[status.name() == 'APPROVED'])} + '/' + ${#lists.size(certs)} + ' đã duyệt'"></em></div>
-    <p class="muted">Nhãn hiển thị sau khi Admin đối chiếu và bạn ký hợp đồng tại văn phòng.</p></section>
+    <div th:replace="~{verify :: layers(${layers}, ${layerDone}, true)}"></div>
+    <p class="muted">Phụ huynh thấy bạn đã qua bao nhiêu tầng. Nhãn "Đã xác minh &amp; ký HĐ" có sau khi Admin đối chiếu và bạn ký hợp đồng tại văn phòng.</p></section>
     <section class="verification-alert" th:each="alert : ${verificationAlerts}"><span aria-hidden="true">⚠</span><span th:text="${alert}"></span><a th:href="@{/gs/ho-so/bo-sung}">Bổ sung</a></section>
     <section class="pt-card verification-status" th:if="${stage != null}"><div class="pt-h"><h2>Trạng thái duyệt hồ sơ</h2><span class="pt-chip" th:text="${stage.label}"></span></div>
       <p class="muted">Theo dõi tiến trình xét duyệt, lịch gặp và kết quả của bạn.</p><a th:href="@{/gs/ho-so/trang-thai}">Xem tiến trình →</a>

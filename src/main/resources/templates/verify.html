@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Sáu tầng xác minh. detail=true (admin, gia sư) hiện chi tiết; phụ huynh chỉ thấy tên tầng, trạng thái và ngày -->
+<div class="vlayers" th:fragment="layers(list, done, detail)">
+  <div class="vl-head"><b th:text="'Đã qua ' + ${done} + '/' + ${#lists.size(list)} + ' tầng xác minh'"></b>
+    <span class="vl-bar"><i th:style="'width:' + ${done * 100 / #lists.size(list)} + '%'"></i></span></div>
+  <div class="vl-row" th:each="l : ${list}" th:classappend="'vs-' + ${l.state.name().toLowerCase()}">
+    <span class="vl-ico" th:text="${l.state.name() == 'DONE'} ? '✓' : (${l.state.name() == 'FAILED'} ? '✕' : (${l.state.name() == 'PENDING'} ? '◷' : '○'))"></span>
+    <span class="vl-txt"><b th:text="${l.type.label}"></b>
+      <small th:if="${detail}" th:text="${l.detail}"></small>
+      <small th:unless="${detail}" th:text="${l.state.label} + (${l.state.name() == 'DONE' and l.at != null} ? ' · ' + ${#temporals.format(l.at, 'MM/yyyy')} : '')"></small></span>
+  </div>
+</div>
+</body>
+</html>

@@ -41,6 +41,7 @@ class InterfaceFunctionsTests {
     @Autowired LegalDocuments documents;
     @Autowired Reviews reviews;
     @Autowired Certificates certificates;
+    @Autowired VerificationChecks verificationChecks;
 
     final RequestPostProcessor parent = user("0900000001").roles("PARENT");
     final RequestPostProcessor admin = user("admin").authorities(new SimpleGrantedAuthority("ROLE_ADMIN"), new SimpleGrantedAuthority("ADM_SUPER"));
@@ -263,10 +264,26 @@ class InterfaceFunctionsTests {
                 .andExpect(redirectedUrl("/ho-tro")).andExpect(flash().attributeExists("ok"));
     }
 
+    @Test void degreeApprovalNeedsASourceAndEvidenceStaysWithReviewers() throws Exception {
+        var t = tutor(); t.setProfileStatus(Approval.PENDING); t.setStage(ReviewStage.SUBMITTED); t.setSubmittedAt(java.time.LocalDateTime.now());
+        Certificate c = new Certificate(); c.setTutor(t); c.setTitle("Cử nhân Sư phạm Toán"); certificates.save(c);
+        mvc.perform(get("/admin/duyet/gia-su/" + t.getId()).with(admin)).andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Đã đối soát ở đâu?")));
+        mvc.perform(post("/admin/duyet/bang-cap/" + c.getId()).with(admin).with(csrf()).param("approve", "true"))
+                .andExpect(flash().attributeExists("error"));
+        mvc.perform(multipart("/admin/duyet/bang-cap/" + c.getId()).file(documentImage("evidence")).with(admin).with(csrf())
+                .param("approve", "true").param("source", "Cổng tra cứu văn bằng chính thức")).andExpect(status().is3xxRedirection());
+        var check = verificationChecks.findByTutorOrderByCheckedAtDesc(t).getFirst();
+        assertEquals(CheckResult.PASSED, check.getResult());
+        assertNotNull(check.getEvidence());
+        mvc.perform(get("/tep/" + check.getEvidence()).with(admin)).andExpect(status().isOk());
+        mvc.perform(get("/tep/" + check.getEvidence()).with(parent)).andExpect(status().isNotFound());
+    }
+
     @Test void authPagesRenderBothMascotLayers() throws Exception {
         for (String route : new String[]{"/login", "/dang-ky", "/quen-mat-khau"}) {
             mvc.perform(get(route)).andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("linko-figure auth-linko")))
-                    .andExpect(content().string(org.hamcrest.Matchers.containsString("/css/mascot-arm.png")));
+                    .andExpect(content().string(org.hamcrest.Matchers.matchesPattern("(?s).*/css/mascot-arm(-[0-9a-f]+)?\\.png.*")));
         }
     }
 }
