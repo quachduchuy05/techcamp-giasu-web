@@ -20,9 +20,9 @@ public class TutorSearch {
     public List<Result> search(Filter f) {
         Matching.requireCoordinates(f.lat(), f.lng());
         Core.require(f.radius() >= 0 && f.radius() <= 100000 && f.maxFee() >= 0, "Khoảng cách hoặc học phí không hợp lệ.");
-        var ratings = new HashMap<Long, IntSummaryStatistics>();
-        reviews.findAll().stream().filter(r -> !r.isHidden()).forEach(r ->
-                ratings.computeIfAbsent(r.getTutor().getId(), k -> new IntSummaryStatistics()).accept(r.getStars()));
+        // một truy vấn gộp thay vì đọc cả bảng đánh giá
+        var summary = new HashMap<Long, double[]>();
+        reviews.ratingSummary().forEach(row -> summary.put((Long) row[0], new double[]{((Number) row[1]).doubleValue(), ((Number) row[2]).doubleValue()}));
         Comparator<Result> order = switch (f.sort()) {
             case "fee" -> Comparator.comparingLong(r -> r.tutor().getFee());
             case "rating" -> Comparator.comparingDouble(Result::rating).reversed();
@@ -45,8 +45,8 @@ public class TutorSearch {
                 .map(t -> {
                     Double km = t.getLat() == null || t.getLng() == null ? null
                             : Matching.km(f.lat(), f.lng(), approximate(t.getLat()), approximate(t.getLng()));
-                    var rating = ratings.getOrDefault(t.getId(), new IntSummaryStatistics());
-                    return new Result(t, km, rating.getAverage(), rating.getCount());
+                    double[] rating = summary.getOrDefault(t.getId(), new double[]{0, 0});
+                    return new Result(t, km, rating[0], (long) rating[1]);
                 })
                 .filter(r -> f.radius() == 0 || (r.distance() != null && r.distance() * 1000 <= f.radius()))
                 .sorted(order.thenComparing(r -> r.tutor().getId())).toList();

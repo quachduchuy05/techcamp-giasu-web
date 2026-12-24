@@ -31,6 +31,9 @@ public interface Repos {
     }
     interface Tutors extends JpaRepository<TutorProfile, Long> {
         Optional<TutorProfile> findByAccount(Account a);
+        /** Nạp luôn tài khoản trong một truy vấn, tránh mỗi gia sư một truy vấn riêng. */
+        @Override @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "account")
+        List<TutorProfile> findAll();
     }
     interface VerificationChecks extends JpaRepository<VerificationCheck, Long> {
         List<VerificationCheck> findByTutorOrderByCheckedAtDesc(TutorProfile t);
@@ -79,6 +82,9 @@ public interface Repos {
         List<Review> findByTutorAndHiddenFalseOrderByCreatedAtDesc(TutorProfile t);
         Optional<Review> findByTutorAndParent(TutorProfile t, Account parent);
         List<Review> findAllByOrderByCreatedAtDesc();
+        /** Mỗi dòng: mã gia sư, điểm trung bình, số đánh giá (chỉ đánh giá đang hiện). */
+        @Query("select r.tutor.id, avg(r.stars), count(r) from Review r where r.hidden = false group by r.tutor.id")
+        List<Object[]> ratingSummary();
     }
     interface Notifications extends JpaRepository<Notification, Long> {
         List<Notification> findTop50ByAccountOrderByCreatedAtDesc(Account a);

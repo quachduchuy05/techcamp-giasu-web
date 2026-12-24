@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.context.annotation.Bean;
+import techcamp.giasu.service.Core;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -58,6 +59,8 @@ public class SecurityConfig implements WebMvcConfigurer {
         };
         return http
                 .addFilterBefore(limit, UsernamePasswordAuthenticationFilter.class)
+                // mã CSRF lưu trong cookie thay vì trong phiên: khách xem trang đăng nhập không còn tạo phiên trong cơ sở dữ liệu
+                .csrf(c -> c.csrfTokenRepository(csrfCookies()))
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/", "/quet", "/login", "/dang-ky", "/quen-mat-khau", "/css/**", "/js/**", "/sw.js", "/manifest.webmanifest", "/error", "/gia-su/**", "/phap-ly/**",
                                 "/tro-giup", "/anh/**", "/qr/ho-so/**").permitAll()
@@ -117,6 +120,18 @@ public class SecurityConfig implements WebMvcConfigurer {
                 .build();
     }
 
+    /** Tệp tĩnh không cần đăng nhập: bỏ qua lớp bảo mật để không tra phiên trong cơ sở dữ liệu và không bị ép "no-store". */
+    @Bean
+    org.springframework.security.config.annotation.web.configuration.WebSecurityCustomizer staticFiles() {
+        return web -> web.ignoring().requestMatchers("/css/**", "/js/**", "/sw.js", "/manifest.webmanifest");
+    }
+
+    private static org.springframework.security.web.csrf.CookieCsrfTokenRepository csrfCookies() {
+        var repo = new org.springframework.security.web.csrf.CookieCsrfTokenRepository();
+        repo.setCookieCustomizer(c -> c.httpOnly(true).sameSite("Lax"));
+        return repo;
+    }
+
     @Bean
     PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(); }
 
@@ -147,7 +162,7 @@ public class SecurityConfig implements WebMvcConfigurer {
             public boolean preHandle(HttpServletRequest req, HttpServletResponse res, Object handler) throws Exception {
                 var auth = SecurityContextHolder.getContext().getAuthentication();
                 if (auth == null || !(auth.getPrincipal() instanceof UserDetails)) return true;
-                Account a = accounts.findByUsername(auth.getName()).orElse(null);
+                Account a = Core.perRequest("core.me:" + auth.getName(), () -> accounts.findByUsername(auth.getName()).orElse(null));
                 if (a != null && !a.isLocked() && auth.getAuthorities().containsAll(authorities(a))) {
                     String path = req.getRequestURI().substring(req.getContextPath().length());
                     var session = req.getSession(false);

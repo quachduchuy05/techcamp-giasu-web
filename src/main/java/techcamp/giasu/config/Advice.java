@@ -27,11 +27,12 @@ public class Advice {
     private final ProfileChanges changes;
     private final ErasureRequests erasures;
     private final Parents parents;
+    private final techcamp.giasu.service.Core core;
 
     public Advice(Accounts accounts, Notifications notifications, Messages messages, Settings settings,
                   Tutors tutors, Certificates certificates, Requests requests, Tickets tickets,
-                  ProfileChanges changes, ErasureRequests erasures, Parents parents) {
-        this.parents = parents; this.changes = changes; this.erasures = erasures;
+                  ProfileChanges changes, ErasureRequests erasures, Parents parents, techcamp.giasu.service.Core core) {
+        this.core = core; this.parents = parents; this.changes = changes; this.erasures = erasures;
         this.accounts = accounts; this.notifications = notifications; this.messages = messages; this.settings = settings;
         this.tutors = tutors; this.certificates = certificates; this.requests = requests; this.tickets = tickets;
     }
@@ -66,15 +67,16 @@ public class Advice {
     void common(Principal principal, HttpServletRequest request, org.springframework.ui.Model model) {
         model.addAttribute("path", request.getRequestURI().substring(request.getContextPath().length()));
         if (principal == null) return;
-        Account me = accounts.findByUsername(principal.getName()).orElse(null);
+        Account me = core.find(principal.getName());
         if (me == null) return;
         model.addAttribute("me", me);
-        model.addAttribute("sosOn", settings.findByCode("SOS_ENABLED").map(x -> "1".equals(x.getContent())).orElse(false));
+        model.addAttribute("sosOn", "1".equals(core.setting("SOS_ENABLED", "0")));
         model.addAttribute("newNotes", notifications.countByAccountAndSeenFalse(me));
         model.addAttribute("newMessages", messages.countByReceiverAndSeenFalse(me));
         if (me.getRole() == techcamp.giasu.model.Types.Role.PARENT) {
             // chip khu vực và số yêu cầu đang mở trên thanh menu
-            model.addAttribute("myArea", parents.findByAccount(me).map(p -> p.getArea()).orElse(null));
+            var profile = techcamp.giasu.service.Core.perRequest("core.parent:" + me.getUsername(), () -> parents.findByAccount(me).orElse(null));
+            model.addAttribute("myArea", profile == null ? null : profile.getArea());
             model.addAttribute("openRequests", requests.findByParentOrderByCreatedAtDesc(me).stream()
                     .filter(r -> r.getStatus() == techcamp.giasu.model.Types.RequestStatus.OPEN).count());
         }
