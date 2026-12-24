@@ -8,4 +8,5 @@ FROM eclipse-temurin:21-jre
 WORKDIR /app
 COPY --from=build /app.jar app.jar
 ENV SPRING_PROFILES_ACTIVE=vercel TZ=Asia/Ho_Chi_Minh
-CMD ["java", "-XX:MaxRAMPercentage=70", "-Duser.timezone=Asia/Ho_Chi_Minh", "-jar", "app.jar"]
+# SerialGC và C1 giúp khởi động nhanh và ít tốn bộ nhớ hơn trong container nhỏ; app chủ yếu chờ cơ sở dữ liệu nên không thiệt về tốc độ xử lý
+CMD ["java", "-XX:MaxRAMPercentage=70", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-Xss512k", "-Duser.timezone=Asia/Ho_Chi_Minh", "-jar", "app.jar"]

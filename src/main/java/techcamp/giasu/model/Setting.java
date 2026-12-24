@@ -6,7 +6,7 @@ import lombok.Getter;
 import lombok.Setter;
 import techcamp.giasu.model.Types.*;
 
-@Entity @Getter @Setter
+@Entity @Getter @Setter @EntityListeners(techcamp.giasu.service.CacheBust.class)
 public class Setting {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

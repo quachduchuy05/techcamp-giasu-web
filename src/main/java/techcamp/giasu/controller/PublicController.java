@@ -257,7 +257,9 @@ public class PublicController {
     @GetMapping("/anh/{name}")
     ResponseEntity<Resource> publicImage(@PathVariable String name) {
         var image = core.load(name, false);
+        // tên tệp là mã ngẫu nhiên, ảnh mới luôn có tên mới nên cho trình duyệt và CDN giữ lâu
         return ResponseEntity.ok().contentType(name.endsWith("png") ? MediaType.IMAGE_PNG : MediaType.IMAGE_JPEG)
+                .cacheControl(org.springframework.http.CacheControl.maxAge(java.time.Duration.ofDays(30)).cachePublic())
                 .body(image);
     }
 

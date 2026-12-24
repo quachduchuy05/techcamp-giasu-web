@@ -283,7 +283,7 @@ class InterfaceFunctionsTests {
     @Test void authPagesRenderBothMascotLayers() throws Exception {
         for (String route : new String[]{"/login", "/dang-ky", "/quen-mat-khau"}) {
             mvc.perform(get(route)).andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("linko-figure auth-linko")))
-                    .andExpect(content().string(org.hamcrest.Matchers.containsString("/css/mascot-arm.png")));
+                    .andExpect(content().string(org.hamcrest.Matchers.matchesPattern("(?s).*/css/mascot-arm(-[0-9a-f]+)?\\.png.*")));
         }
     }
 }
