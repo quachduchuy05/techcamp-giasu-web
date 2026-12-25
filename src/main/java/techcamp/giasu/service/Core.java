@@ -136,6 +136,7 @@ public class Core {
     /** Phân loại thao tác: [mã chức năng, nhóm]. Nhóm dùng để lọc nhật ký. */
     public static String[] tagOf(String a) {
         String s = a == null ? "" : a.toLowerCase();
+        if (s.contains("đình chỉ")) return new String[]{"FR-AD-39", "LOCK"};
         if (s.contains("chat") || s.contains("tin nhắn") || s.contains("đoạn")) return new String[]{"FR-AD-21", "CHAT"};
         if (s.contains("khóa") || s.contains("chế tài") || s.contains("hạ hạng")) return new String[]{"FR-AD-06", "LOCK"};
         if (s.contains("buổi")) return new String[]{"FR-AD-19", "LESSON"};

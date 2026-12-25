@@ -60,14 +60,16 @@ public class AdminController {
     private final techcamp.giasu.service.LearnerService learnerService;
     private final techcamp.giasu.service.LegalDocuments legalDocuments;
     private final techcamp.giasu.service.AccountErasure accountErasure;
+    private final techcamp.giasu.service.Suspensions suspensions;
 
     public AdminController(Questions questions, TestResults results, Violations violations, PushDevices devices, Accounts accounts, Parents parents, Tutors tutors, Certificates certificates, Requests requests,
                            Invitations invitations, Lessons lessons, Tickets tickets, Messages messages, Reviews reviews,
                            AuditLogs audits, Catalog catalog, Settings settings, Core core, Matching matching,
                            PasswordEncoder encoder, MeetingSlots meetingSlots, ErasureRequests erasures, Broadcasts broadcasts, techcamp.giasu.service.BroadcastJob job,
                            Learners learners, techcamp.giasu.service.LearnerService learnerService, techcamp.giasu.service.LegalDocuments legalDocuments,
-                           techcamp.giasu.service.AccountErasure accountErasure, techcamp.giasu.service.Verification verification) {
-        this.verification = verification; this.accountErasure = accountErasure;
+                           techcamp.giasu.service.AccountErasure accountErasure, techcamp.giasu.service.Verification verification,
+                           techcamp.giasu.service.Suspensions suspensions) {
+        this.verification = verification; this.accountErasure = accountErasure; this.suspensions = suspensions;
         this.legalDocuments = legalDocuments;
         this.learners = learners; this.learnerService = learnerService;
         this.job = job; this.meetingSlots = meetingSlots; this.erasures = erasures; this.broadcasts = broadcasts;
@@ -434,6 +436,7 @@ public class AdminController {
             }
         }
         record(u, level, reason, until, principal);
+        tutors.findByAccount(u).filter(TutorProfile::isSuspended).ifPresent(tp -> suspensions.lift(tp, "đã áp dụng chế tài: " + level.getLabel(), principal));
         core.notify(u, message, "/ho-tro");
         core.audit(principal, level.getLabel() + " tài khoản #" + id + ": " + reason);
         return "redirect:/admin/nguoi-dung/" + id;
@@ -1025,6 +1028,12 @@ public class AdminController {
 
     public record Case(Ticket x, Account tutor) {}
 
+    /** Kết luận phiếu thì gỡ đình chỉ gắn với phiếu đó. */
+    private void releaseSuspension(Ticket x, String why, Principal principal) {
+        Account a = tutorOf(x);
+        suspensions.releaseForTicket(x, a == null ? null : tutors.findByAccount(a).orElse(null), why, principal);
+    }
+
     private Account tutorOf(Ticket x) {
         if (x.getLesson() != null) return x.getLesson().getTutor().getAccount();
         if (x.getTarget() != null && x.getTarget().getRole() == Role.TUTOR) return x.getTarget();
@@ -1112,6 +1121,8 @@ public class AdminController {
                   Principal principal, Model model) {
         Ticket t = tickets.findById(id).orElseThrow(Core::notFound);
         model.addAttribute("x", t);
+        Account accused = tutorOf(t);
+        model.addAttribute("susp", accused == null || t.getType() == TicketType.SUPPORT ? null : tutors.findByAccount(accused).orElse(null));
         model.addAttribute("statuses", TicketStatus.values());
         model.addAttribute("staff", accounts.findByRoleOrderByCreatedAtDesc(Role.ADMIN).stream().filter(AdminController::handlesTickets).toList());
         if (chat && t.getTarget() != null) {
@@ -1164,6 +1175,7 @@ public class AdminController {
         switch (action) {
             case "remind" -> remindTutor(id, principal, ra);
             case "replace" -> replaceTutor(id, principal);
+            case "dismiss" -> core.audit(principal, "Bác bỏ phiếu #" + id + ": không vi phạm");
             case "sanction" -> {
                 x.setStatus(TicketStatus.PROCESSING); takeIfFree(x, principal);
                 x.setReply(Core.text(reply, 2000));
@@ -1174,7 +1186,8 @@ public class AdminController {
             default -> throw new techcamp.giasu.service.BizException("Hãy chọn cách xử lý.");
         }
         x.setReply(Core.text(reply, 2000)); x.setStatus(TicketStatus.DONE); x.setResolvedAt(LocalDateTime.now());
-        core.notify(x.getAuthor(), "Phiếu \"" + x.getSubject() + "\" đã được xử lý.", "/ho-tro");
+        core.notify(x.getAuthor(), "Phiếu \"" + x.getSubject() + "\" đã được " + ("dismiss".equals(action) ? "xem xét và bác bỏ." : "xử lý."), "/ho-tro");
+        releaseSuspension(x, "dismiss".equals(action) ? "kết luận không vi phạm" : "đã kết luận phiếu #" + id, principal);
         core.audit(principal, "Chốt xử lý phiếu #" + id + " (" + action + ")");
         ra.addFlashAttribute("ok", "Đã chốt xử lý.");
         return "redirect:/admin/phieu/" + id;
@@ -1185,6 +1198,7 @@ public class AdminController {
         Ticket t = tickets.findById(id).orElseThrow(Core::notFound);
         t.setStatus(status); t.setReply(Core.text(reply, 2000)); takeIfFree(t, principal);
         t.setResolvedAt(status == TicketStatus.DONE ? LocalDateTime.now() : null);
+        if (status == TicketStatus.DONE) releaseSuspension(t, "đã kết luận phiếu #" + id, principal);
         core.notify(t.getAuthor(), "Phiếu \"" + t.getSubject() + "\": " + status.getLabel(), "/ho-tro");
         core.audit(principal, "Xử lý phiếu #" + id + ": " + status.getLabel());
         return "redirect:/admin/phieu/" + id;

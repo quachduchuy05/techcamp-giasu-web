@@ -86,6 +86,9 @@ public class Advice {
             tutors.findByAccount(me).ifPresent(t -> {
                 model.addAttribute("myTutorId", t.getId());
                 model.addAttribute("tutorReady", t.isAvailable());
+                model.addAttribute("tutorSuspended", t.isSuspended());
+                model.addAttribute("suspendReason", t.getSuspendReason());
+                model.addAttribute("suspendKeep", t.canKeepTeaching());
             });
         }
         if (me.getRole() == techcamp.giasu.model.Types.Role.ADMIN) adminShell(me, model, (String) model.getAttribute("path"));

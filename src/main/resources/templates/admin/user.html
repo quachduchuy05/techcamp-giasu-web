@@ -17,6 +17,26 @@
   <div th:if="${tutorProfile}">
     <p th:text="${tutorProfile.subjects} + ' · ' + ${tutorProfile.area} + ' · Hồ sơ: ' + ${tutorProfile.profileStatus.label} + ' · Danh tính: ' + ${tutorProfile.identityStatus.label}"></p>
     <a th:href="@{/gia-su/{id}(id=${tutorProfile.id})}">Xem hồ sơ</a>
+  <div class="panel susp-panel" th:if="${tutorProfile != null and (tutorProfile.suspended or true)}">
+    <div class="ph"><b>Tạm đình chỉ gia sư</b><span class="pill r" th:if="${tutorProfile.suspended}">Đang đình chỉ</span></div>
+    <th:block th:if="${tutorProfile.suspended}">
+      <p th:text="'Từ ' + ${#temporals.format(tutorProfile.suspendedAt, 'dd/MM/yyyy HH:mm')} + ' · ' + (${tutorProfile.canKeepTeaching()} ? 'vẫn dạy các lớp đang có' : 'dừng hẳn các lớp')"></p>
+      <p class="pre" th:text="${tutorProfile.suspendReason}"></p>
+      <form th:action="@{/admin/gia-su/{id}/go-dinh-chi(id=${tutorProfile.id})}" method="post" data-confirm="Gỡ tạm đình chỉ gia sư này?">
+        <input type="hidden" name="to" th:value="${'/admin/nguoi-dung/' + u.id}">
+        <label>Lý do gỡ<input name="why" required maxlength="200" value="Đã xác minh, không vi phạm"></label>
+        <button class="btn sm ghost">Gỡ đình chỉ</button></form>
+    </th:block>
+    <form th:unless="${tutorProfile.suspended}" th:action="@{/admin/gia-su/{id}/dinh-chi(id=${tutorProfile.id})}" method="post" data-confirm="Tạm đình chỉ gia sư này? Hồ sơ sẽ ẩn khỏi tìm kiếm và không nhận lớp mới.">
+      <input type="hidden" name="to" th:value="${'/admin/nguoi-dung/' + u.id}">
+      <p class="muted">Dùng khi có báo cáo nghiêm trọng (nghi lừa đảo, giả danh tính, nhờ người khác dạy thay, ảnh hưởng an toàn học sinh). Hồ sơ ẩn khỏi tìm kiếm và gia sư không nhận lớp mới trong lúc xác minh.</p>
+      <label>Lý do (bắt buộc)<textarea name="reason" required maxlength="500" rows="3"></textarea></label>
+      <label class="opt"><input type="radio" name="classes" value="keep" checked> Cho dạy tiếp các lớp đang có</label>
+      <label class="opt"><input type="radio" name="classes" value="stop"> Dừng hẳn: hủy các buổi chưa diễn ra</label>
+      <button class="btn sm">Tạm đình chỉ</button>
+    </form>
+  </div>
+
     <form th:if="${me.adminRole.name() == 'SUPER'}" class="row" th:action="@{/admin/nguoi-dung/{id}/hang(id=${u.id})}" method="post">
       <select name="tutorRank"><option th:each="x : ${ranks}" th:value="${x}" th:text="${x.label}" th:selected="${x == tutorProfile.tutorRank}"></option></select><button>Đổi hạng</button></form>
     <p class="meta" th:text="'Đề xuất theo tiêu chí: hạng ' + ${row.suggested.label} + ' (' + ${row.done} + ' buổi đã dạy, ' + (${row.rating > 0} ? ${#numbers.formatDecimal(row.rating, 1, 1)} + ' ★' : 'chưa có đánh giá') + ')'"></p>

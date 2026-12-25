@@ -52,13 +52,14 @@
       <span class="pt-soon" title="Sẽ có ở giai đoạn 2">Tài chính<small>Phase 2</small></span>
     </div>
     <a class="pt-place" th:if="${parent}" th:href="@{/ph/ho-so}"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span th:text="${myArea != null and myArea != ''} ? ${myArea} : 'Chọn khu vực'"></span></a>
-    <span class="pt-pill" th:if="${tutor}" th:classappend="${tutorReady == true} ? 'live'" th:text="${tutorReady == true} ? '● Sẵn sàng nhận lớp' : '● Đang tạm nghỉ'"></span>
+    <span class="pt-pill" th:if="${tutor}" th:classappend="${tutorSuspended == true} ? 'susp' : (${tutorReady == true} ? 'live')" th:text="${tutorSuspended == true} ? '● Tạm đình chỉ' : (${tutorReady == true} ? '● Sẵn sàng nhận lớp' : '● Đang tạm nghỉ')"></span>
     <a class="pt-bell" th:href="@{/thong-bao}" aria-label="Thông báo"><svg viewBox="0 0 24 24"><path d="M6 17v-6a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4"/></svg><i th:if="${newNotes > 0}"></i></a>
     <details class="pt-user"><summary class="pt-me"><i th:text="${#strings.toUpperCase(#strings.substring(me.fullName, 0, 1))}"></i><b th:text="${me.fullName}"></b><span class="caret">⌄</span></summary>
       <div class="pt-menu"><a th:href="@{${tutor} ? '/gs/ho-so' : '/ph/ho-so'}">Hồ sơ của tôi</a><a th:href="@{/tai-khoan}">Đổi mật khẩu</a>
         <form th:action="@{/logout}" method="post"><button>Đăng xuất</button></form></div></details>
   </div>
 </nav>
+<div class="susp-banner noprint" th:if="${tutorSuspended == true}"><b>Hồ sơ của bạn đang tạm đình chỉ</b><span th:text="${suspendReason} + '. ' + (${suspendKeep} ? 'Bạn vẫn dạy tiếp các lớp đang có, nhưng chưa nhận lớp mới.' : 'Các buổi học chưa diễn ra đã bị hủy.')"></span><a th:href="@{/gs/vi-pham}">Gửi giải trình →</a></div>
 <header class="app-bar noprint" th:if="${parent}">
   <div class="bar">
     <a class="back" th:if="${path != '/ph' and path != '/gia-su'}" th:href="@{/ph}" aria-label="Quay lại">←</a>

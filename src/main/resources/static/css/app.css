@@ -622,3 +622,8 @@ html:has(body.landing){scroll-behavior:smooth}
 .tp-reports h3{margin:14px 0 6px;font-size:15px}.tp-rep{padding:8px 0;border-top:1px solid var(--line,#e3e8f0)}.tp-rep p{margin:2px 0}
 .tp-versions{margin-top:12px}.tp-versions p{margin:6px 0}
 @media(max-width:640px){.tp-edit{grid-template-columns:1fr 1fr}.tp-edit>b,.tp-edit .tp-note{grid-column:1/-1}}
+
+/* Tạm đình chỉ gia sư */
+.susp-banner{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:10px 20px;background:#fde8e6;color:#912018;border-bottom:1px solid #f4b9b3;font-size:14px}.susp-banner a{margin-left:auto;font-weight:700;color:#912018}
+.pt-pill.susp{background:#fde8e6;color:#c4320a}
+.susp-panel form label{display:block;margin:8px 0}.susp-panel textarea{width:100%}
