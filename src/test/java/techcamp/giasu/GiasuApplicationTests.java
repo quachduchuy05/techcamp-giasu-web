@@ -44,6 +44,7 @@ class GiasuApplicationTests {
 	@Autowired MeetingSlots meetingSlots;
 	@Autowired ProfileChanges profileChanges;
 	@Autowired ErasureRequests erasures;
+	@Autowired CourseAssignments courseAssignments;
 
 	final RequestPostProcessor parent = user("0900000001").roles("PARENT");
 	final RequestPostProcessor tutor = user("0900000002").roles("TUTOR");
@@ -723,6 +724,53 @@ class GiasuApplicationTests {
 
 		// Đăng nhập bằng mã QR đã bỏ theo sheet
 		assertEquals(404, call(get("/qr-login"), tutor).getResponse().getStatus());
+
+		// Giáo trình chuẩn, cam kết của gia sư và tiến độ theo chuyên đề
+		page("/admin/giao-trinh", admin);
+		assertEquals(true, call(post("/admin/giao-trinh").param("title", "Toán 9").param("subject", "Toán").param("grade", "THCS").param("topics", "  \n "), admin)
+				.getFlashMap().get("error") != null);
+		String curUrl = ok(post("/admin/giao-trinh").param("title", "Toán 9 ôn thi").param("subject", "Toán").param("grade", "THCS")
+				.param("topics", "Căn bậc hai\nHàm số bậc nhất\nHệ phương trình\nCăn bậc hai"), admin);
+		Long curId = Long.valueOf(curUrl.substring(curUrl.lastIndexOf('/') + 1));
+		page(curUrl, admin);
+		var classLesson = new techcamp.giasu.model.Lesson();
+		classLesson.setTutor(t); classLesson.setParent(accounts.findByUsername("0900000001").orElseThrow()); classLesson.setStudentName("Bé Giáo Trình");
+		classLesson.setSubject("Toán"); classLesson.setType(LessonType.ROUTE); classLesson.setStatus(LessonStatus.DONE);
+		classLesson.setStartAt(java.time.LocalDateTime.now().minusDays(2)); classLesson.setMinutes(90); classLesson.setFee(100000);
+		classLesson.setReportContent("Con làm tốt phần căn bậc hai."); classLesson.setReportedAt(java.time.LocalDateTime.now().minusDays(2));
+		lessons.save(classLesson);
+		assertEquals(true, html(curUrl, admin).contains("Bé Giáo Trình"));
+		ok(post("/admin/giao-trinh/" + curId + "/gan").param("lesson", String.valueOf(classLesson.getId())), admin);
+		var assignment = courseAssignments.findByTutorAndActiveTrueOrderByAssignedAtDesc(t).getFirst();
+		String courseUrl = "/gs/giao-trinh/" + assignment.getId();
+		assertEquals(true, html("/gs/giao-trinh", tutor).contains("Bé Giáo Trình"));
+		assertEquals(404, call(get(courseUrl), other).getResponse().getStatus());
+		// Chưa cam kết thì chưa cập nhật được tiến độ
+		assertEquals(true, call(post(courseUrl + "/tien-do").param("status0", "DONE"), tutor).getFlashMap().get("error") != null);
+		assertEquals(true, call(post(courseUrl + "/cam-ket"), tutor).getFlashMap().get("error") != null);
+		ok(post(courseUrl + "/cam-ket").param("agree", "true"), tutor);
+		assertEquals(1, courseAssignments.findById(assignment.getId()).orElseThrow().getPledgedVersion());
+		assertEquals(true, call(post(courseUrl + "/tien-do").param("status0", "SAI"), tutor).getFlashMap().get("error") != null);
+		assertEquals(true, call(post(courseUrl + "/tien-do").param("status0", "DONE").param("comp0", "9"), tutor).getFlashMap().get("error") != null);
+		ok(post(courseUrl + "/tien-do").param("status0", "DONE").param("comp0", "4").param("status1", "LEARNING").param("review1", "1")
+				.param("note1", "Hay nhầm dấu"), tutor);
+		String learn = html("/ph/giao-trinh", parent);
+		assertEquals(true, learn.contains("Căn bậc hai") && learn.contains("Hay nhầm dấu") && learn.contains("Cần ôn") && learn.contains("33%")
+				&& learn.contains("Con làm tốt phần căn bậc hai."), learn.length() + " ký tự");
+		page("/admin/giao-trinh/lop/" + assignment.getId(), admin);
+		// Phát hành phiên bản mới: lớp giữ bản cũ đến khi admin cập nhật, tiến độ trùng chuyên đề được giữ
+		assertEquals(true, call(post("/admin/giao-trinh/" + curId + "/phien-ban").param("title", "Toán 9 ôn thi").param("subject", "Toán").param("grade", "THCS")
+				.param("topics", "Căn bậc hai\nHàm số bậc nhất\nHệ phương trình"), admin).getFlashMap().get("error") != null);
+		String v2 = ok(post("/admin/giao-trinh/" + curId + "/phien-ban").param("title", "Toán 9 ôn thi").param("subject", "Toán").param("grade", "THCS")
+				.param("topics", "Căn bậc hai\nHàm số bậc nhất\nHệ phương trình\nĐường tròn"), admin);
+		assertEquals(true, html(v2, admin).contains("Cập nhật lên bản mới"));
+		ok(post("/admin/giao-trinh/lop/" + assignment.getId() + "/cap-nhat"), admin);
+		var moved = courseAssignments.findByTutorAndActiveTrueOrderByAssignedAtDesc(t).getFirst();
+		assertEquals(2, moved.getCurriculum().getVersion());
+		assertEquals(null, moved.getPledgedAt());
+		assertEquals(true, html("/gs/giao-trinh/" + moved.getId(), tutor).contains("Xác nhận cam kết"));
+		assertEquals(true, html("/ph/giao-trinh", parent).contains("Hay nhầm dấu"));
+		assertEquals(true, call(post("/gs/giao-trinh/" + moved.getId() + "/tien-do").param("status0", "DONE"), tutor).getFlashMap().get("error") != null);
 
 		// Khóa tài khoản thì phiên đang mở bị chặn
 		ok(post("/admin/nguoi-dung/" + parentId + "/khoa").param("locked", "true").param("reason", "Thử"), admin);

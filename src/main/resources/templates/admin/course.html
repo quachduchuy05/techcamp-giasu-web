@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Tiến độ lớp - CoreLink Admin</title></head>
+<body><main>
+<p><a th:href="@{/admin/giao-trinh/{id}(id=${card.a.curriculum.id})}">← Giáo trình</a></p>
+<section class="card">
+  <div class="ph"><h2 th:text="${card.a.studentName} + ' · ' + ${card.a.curriculum.title}"></h2>
+    <span class="tp-chip" th:classappend="${card.a.active} ? 'done'" th:text="'Phiên bản ' + ${card.a.curriculum.version} + (${card.a.active} ? '' : ' · đã thay')"></span></div>
+  <p class="muted" th:text="'Gia sư ' + ${card.a.tutor.account.fullName} + (${card.a.parent != null} ? ' · Phụ huynh ' + ${card.a.parent.fullName} : '')"></p>
+  <p th:if="${card.a.pledgedAt != null}">Gia sư đã cam kết phiên bản <b th:text="${card.a.pledgedVersion}"></b> lúc <span th:text="${#temporals.format(card.a.pledgedAt, 'dd/MM/yyyy HH:mm')}"></span>.</p>
+  <p th:if="${card.a.pledgedAt == null}" class="muted">Gia sư chưa xác nhận cam kết.</p>
+  <div class="tp-sum"><span class="tp-bar"><i th:style="'width:' + ${card.percent} + '%'"></i></span><b th:text="${card.percent} + '% đã xong'"></b></div>
+  <div th:replace="~{course-parts :: rows(${card.rows})}"></div>
+</section>
+<section class="card" th:if="${!#lists.isEmpty(card.review)}">
+  <div class="ph"><h2>Cần củng cố</h2></div>
+  <ul><li th:each="r : ${card.review}" th:text="${r.topic}"></li></ul>
+</section>
+<section class="card"><div th:replace="~{course-parts :: reports(${card.reports})}"></div>
+  <p class="muted" th:if="${#lists.isEmpty(card.reports)}">Chưa có báo cáo buổi học nào của lớp này.</p></section>
+</main></body></html>
