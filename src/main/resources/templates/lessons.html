@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
 <head><title>Buổi học - CoreLink</title></head>
 <body><main>
-<h1>Buổi học của con</h1><p class="sub">Lịch học phân theo loại và trạng thái</p>
+<h1>Buổi học của con</h1><p class="sub">Lịch học phân theo loại và trạng thái · <a th:href="@{/ph/giao-trinh}">Giáo trình &amp; tiến độ học tập →</a></p>
 <div class="filter-row">
   <div class="pills">
     <a th:href="@{/buoi-hoc(status=${status})}" th:classappend="${type == null} ? 'on'">Tất cả</a>

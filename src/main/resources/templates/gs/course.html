@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Tiến độ học sinh - CoreLink Tutor</title></head>
+<body><main>
+<p><a class="back-btn" th:href="@{/gs/giao-trinh}">← Quay lại giáo trình</a></p>
+<p class="flash ok" th:if="${ok}" th:text="${ok}"></p>
+<div class="pt-top"><div><h1 th:text="${card.a.studentName}"></h1><p class="sub" th:text="${card.a.curriculum.title} + ' · phiên bản ' + ${card.a.curriculum.version}"></p></div></div>
+<section class="pt-card" th:unless="${pledged}">
+  <div class="pt-h"><h2>Xác nhận cam kết giáo trình</h2></div>
+  <p>Bạn cần cam kết dạy đúng giáo trình chuẩn của trung tâm trước khi dạy lớp này. Hệ thống lưu ngày và phiên bản bạn cam kết.</p>
+  <ol class="tp-topics"><li th:each="r : ${card.rows}" th:text="${r.topic}"></li></ol>
+  <form th:action="@{/gs/giao-trinh/{id}/cam-ket(id=${card.a.id})}" method="post">
+    <label class="check"><input type="checkbox" name="agree" value="true" required> Tôi cam kết dạy đúng giáo trình phiên bản <b th:text="${card.a.curriculum.version}"></b> của trung tâm.</label>
+    <button class="btn">Xác nhận cam kết</button>
+  </form>
+</section>
+<form th:if="${pledged}" th:action="@{/gs/giao-trinh/{id}/tien-do(id=${card.a.id})}" method="post">
+<section class="pt-card">
+  <div class="pt-h"><h2>Tiến độ theo chuyên đề</h2><b th:text="${card.percent} + '% đã xong'"></b></div>
+  <p class="muted" th:text="'Bạn đã cam kết phiên bản ' + ${card.a.pledgedVersion} + ' lúc ' + ${#temporals.format(card.a.pledgedAt, 'dd/MM/yyyy HH:mm')} + '. Phụ huynh xem được trạng thái, mức tiếp thu, ghi chú và phần cần ôn.'"></p>
+  <div class="tp-edit" th:each="r : ${card.rows}">
+    <b th:text="${r.topic}"></b>
+    <label>Trạng thái<select th:name="'status' + ${r.index}"><option th:each="s : ${statuses}" th:value="${s}" th:text="${s.label}" th:selected="${s == r.status}"></option></select></label>
+    <label>Tiếp thu<select th:name="'comp' + ${r.index}"><option value="">Chưa đánh giá</option><option th:each="n : ${#numbers.sequence(1, 5)}" th:value="${n}" th:text="${n} + '/5'" th:selected="${r.comprehension != null and r.comprehension == n}"></option></select></label>
+    <label class="check"><input type="checkbox" th:name="'review' + ${r.index}" value="1" th:checked="${r.needReview}"> Cần ôn thêm</label>
+    <label class="tp-note">Ghi chú<input th:name="'note' + ${r.index}" th:value="${r.note}" maxlength="500" placeholder="Ví dụ: hay nhầm dấu khi chuyển vế"></label>
+  </div>
+  <button class="btn">Lưu tiến độ</button>
+</section>
+</form>
+<section class="pt-card"><div th:replace="~{course-parts :: reports(${card.reports})}"></div>
+  <p class="muted" th:if="${#lists.isEmpty(card.reports)}">Chưa có báo cáo buổi học nào của lớp này.</p></section>
+</main></body></html>

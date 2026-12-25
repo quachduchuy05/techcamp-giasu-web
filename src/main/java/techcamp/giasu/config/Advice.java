@@ -47,6 +47,8 @@ public class Advice {
         ADMIN_TITLES.put("/admin/yeu-cau", new String[]{"Điều phối ghép lớp", "Yêu cầu của phụ huynh đang chờ ghép"});
         ADMIN_TITLES.put("/admin/lop", new String[]{"Lớp & buổi học", "Theo dõi các lớp đang chạy"});
         ADMIN_TITLES.put("/admin/buoi-hoc", new String[]{"Lớp & buổi học", "Theo dõi các buổi học"});
+        ADMIN_TITLES.put("/admin/giao-trinh", new String[]{"Giáo trình & tiến độ", "Giáo trình chuẩn, cam kết của gia sư và tiến độ từng lớp"});
+        ADMIN_TITLES.put("/admin/chat-luong", new String[]{"Chất lượng gia sư", "Gia sư chạm ngưỡng cần xem xét"});
         ADMIN_TITLES.put("/admin/phieu", new String[]{"Hỗ trợ", "Khiếu nại · Vi phạm · Phiếu · SOS"});
         ADMIN_TITLES.put("/admin/danh-gia", new String[]{"Kiểm duyệt đánh giá", "Giữ hệ thống đánh giá công bằng"});
         ADMIN_TITLES.put("/admin/nguoi-dung", new String[]{"Tài khoản", "Phụ huynh · Học sinh · Gia sư"});
@@ -85,6 +87,9 @@ public class Advice {
             tutors.findByAccount(me).ifPresent(t -> {
                 model.addAttribute("myTutorId", t.getId());
                 model.addAttribute("tutorReady", t.isAvailable());
+                model.addAttribute("tutorSuspended", t.isSuspended());
+                model.addAttribute("suspendReason", t.getSuspendReason());
+                model.addAttribute("suspendKeep", t.canKeepTeaching());
             });
         }
         if (me.getRole() == techcamp.giasu.model.Types.Role.ADMIN) adminShell(me, model, (String) model.getAttribute("path"));

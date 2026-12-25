@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Giáo trình - CoreLink Admin</title></head>
+<body><main>
+<p class="flash ok" th:if="${ok}" th:text="${ok}"></p>
+<div class="chg-grid">
+  <section class="card">
+    <div class="ph"><h2>Giáo trình chuẩn</h2></div>
+    <p class="muted" th:if="${#lists.isEmpty(rows)}">Chưa có giáo trình nào. Tạo giáo trình đầu tiên ở khung bên cạnh.</p>
+    <a class="cat-row tp-cur" th:each="x : ${rows}" th:href="@{/admin/giao-trinh/{id}(id=${x.c.id})}">
+      <span><b th:text="${x.c.title}"></b><small th:text="${x.c.subject} + ' · ' + ${x.c.grade} + ' · ' + ${x.c.topicList().size()} + ' chuyên đề'"></small></span>
+      <span class="tp-chip" th:classappend="${x.c.active} ? 'done'" th:text="${x.c.active} ? 'Đang dùng' : 'Đã ngừng'"></span>
+      <span class="muted" th:text="'Phiên bản ' + ${x.c.version} + ' · ' + ${x.classes} + ' lớp'"></span>
+    </a>
+  </section>
+  <section class="card">
+    <div class="ph"><h2>Tạo giáo trình mới</h2></div>
+    <form th:action="@{/admin/giao-trinh}" method="post" class="stack">
+      <label>Tên giáo trình<input name="title" required maxlength="150" placeholder="Ví dụ: Toán 9 - Ôn thi vào lớp 10"></label>
+      <label>Môn<select name="subject" required><option th:each="s : ${subjects}" th:value="${s}" th:text="${s}"></option></select></label>
+      <label>Cấp lớp<select name="grade" required><option th:each="g : ${grades}" th:value="${g}" th:text="${g}"></option></select></label>
+      <label>Các chuyên đề (mỗi dòng một chuyên đề, theo thứ tự dạy)
+        <textarea name="topics" rows="8" required placeholder="Căn bậc hai&#10;Hàm số bậc nhất&#10;Hệ phương trình"></textarea></label>
+      <button>Tạo giáo trình</button>
+    </form>
+  </section>
+</div>
+</main></body></html>

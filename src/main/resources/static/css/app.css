@@ -599,3 +599,39 @@ html:has(body.landing){scroll-behavior:smooth}
 @media (max-width:900px){.lp-hero{height:calc(100svh - 112px)}}
 @media (max-height:700px){.lp-sub{display:none}.lp-title{font-size:clamp(26px,3.2vw,38px)}}
 @media (max-width:600px){.lp-btn{padding:10px 18px;font-size:14px}.lp-actions{gap:8px}}
+
+/* Giáo trình và tiến độ học tập */
+.tp-list{display:grid;gap:8px;margin:12px 0}
+.tp-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line,#e3e8f0);border-radius:12px;background:#fff;flex-wrap:wrap}
+.tp-item.review{border-color:#f0b429;background:#fffaf0}
+.tp-main{flex:1 1 180px;min-width:0}.tp-main b{display:block}.tp-main small{display:block;color:#667085}
+.tp-dot{width:10px;height:10px;border-radius:50%;background:#cbd5e1;flex:none}.tp-dot.learning{background:#f0b429}.tp-dot.done{background:#12a150}
+.tp-chip{display:inline-block;padding:3px 10px;border-radius:999px;background:#eef2f7;color:#475467;font-size:12px;font-weight:600;white-space:nowrap}
+.tp-chip.learning{background:#fff3cd;color:#8a5a00}.tp-chip.done{background:#e3f6ec;color:#067647}
+.tp-stars{color:#f0b429;letter-spacing:1px;font-size:14px;white-space:nowrap}
+.tp-flag{display:inline-block;padding:3px 10px;border-radius:999px;background:#fde8e6;color:#c4320a;font-size:12px;font-weight:700;white-space:nowrap}
+.tp-bar{display:inline-block;flex:1 1 120px;min-width:90px;height:8px;border-radius:99px;background:#e5eaf2;overflow:hidden;vertical-align:middle}.tp-bar i{display:block;height:100%;background:#3b6ef5;border-radius:99px}
+.tp-sum{display:flex;align-items:center;gap:10px;margin:8px 0}
+.tp-topics{margin:8px 0 12px;padding-left:22px;display:grid;gap:4px}
+.tp-class{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line,#e3e8f0)}.tp-class>div{flex:1 1 180px}.tp-class small{display:block;color:#667085}
+.tp-cur{display:flex;align-items:center;gap:12px;flex-wrap:wrap;text-decoration:none;color:inherit}.tp-cur>span:first-child{flex:1 1 200px}.tp-cur small{display:block;color:#667085}
+.tp-assign{margin-top:12px;gap:8px}.tp-assign select{flex:1}
+.tp-edit{display:grid;grid-template-columns:1.4fr 150px 120px 130px;gap:10px 12px;align-items:end;padding:12px 0;border-top:1px solid var(--line,#e3e8f0)}
+.tp-edit>b{grid-column:1/-1}.tp-edit .tp-note{grid-column:1/-1}.tp-edit label{display:grid;gap:4px;font-size:13px;color:#475467}.tp-edit .check{display:flex;align-items:center;gap:6px;align-self:center}
+.tp-review{margin:12px 0;padding:10px 12px;border-radius:12px;background:#fffaf0;border:1px solid #f0b429}.tp-review ul{margin:6px 0 0;padding-left:20px}
+.tp-reports h3{margin:14px 0 6px;font-size:15px}.tp-rep{padding:8px 0;border-top:1px solid var(--line,#e3e8f0)}.tp-rep p{margin:2px 0}
+.tp-versions{margin-top:12px}.tp-versions p{margin:6px 0}
+@media(max-width:640px){.tp-edit{grid-template-columns:1fr 1fr}.tp-edit>b,.tp-edit .tp-note{grid-column:1/-1}}
+
+/* Tạm đình chỉ gia sư */
+.susp-banner{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:10px 20px;background:#fde8e6;color:#912018;border-bottom:1px solid #f4b9b3;font-size:14px}.susp-banner a{margin-left:auto;font-weight:700;color:#912018}
+.pt-pill.susp{background:#fde8e6;color:#c4320a}
+.susp-panel form label{display:block;margin:8px 0}.susp-panel textarea{width:100%}
+
+/* Cảnh báo chất lượng gia sư */
+.q-reasons{margin:8px 0;padding-left:20px;color:#912018;font-weight:600}
+.q-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;margin-top:10px}
+.q-actions details{min-width:200px}.q-actions details[open]{flex:1 1 100%}
+.q-actions summary{cursor:pointer;list-style:none;display:inline-block}.q-actions summary::-webkit-details-marker{display:none}
+.q-actions form{display:grid;gap:8px;margin-top:8px;max-width:520px}.q-actions label{display:grid;gap:4px;font-size:13px;color:#475467}
+.q-actions>*{margin:0!important}.q-actions details{border:0!important;padding:0!important;background:none!important}.q-actions summary,.q-actions>a{display:inline-flex;align-items:center;min-height:40px}

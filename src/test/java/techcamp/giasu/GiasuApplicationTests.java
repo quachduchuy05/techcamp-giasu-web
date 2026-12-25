@@ -44,6 +44,8 @@ class GiasuApplicationTests {
 	@Autowired MeetingSlots meetingSlots;
 	@Autowired ProfileChanges profileChanges;
 	@Autowired ErasureRequests erasures;
+	@Autowired CourseAssignments courseAssignments;
+	@Autowired Reviews reviews;
 
 	final RequestPostProcessor parent = user("0900000001").roles("PARENT");
 	final RequestPostProcessor tutor = user("0900000002").roles("TUTOR");
@@ -723,6 +725,123 @@ class GiasuApplicationTests {
 
 		// Đăng nhập bằng mã QR đã bỏ theo sheet
 		assertEquals(404, call(get("/qr-login"), tutor).getResponse().getStatus());
+
+		// Giáo trình chuẩn, cam kết của gia sư và tiến độ theo chuyên đề
+		page("/admin/giao-trinh", admin);
+		assertEquals(true, call(post("/admin/giao-trinh").param("title", "Toán 9").param("subject", "Toán").param("grade", "THCS").param("topics", "  \n "), admin)
+				.getFlashMap().get("error") != null);
+		String curUrl = ok(post("/admin/giao-trinh").param("title", "Toán 9 ôn thi").param("subject", "Toán").param("grade", "THCS")
+				.param("topics", "Căn bậc hai\nHàm số bậc nhất\nHệ phương trình\nCăn bậc hai"), admin);
+		Long curId = Long.valueOf(curUrl.substring(curUrl.lastIndexOf('/') + 1));
+		page(curUrl, admin);
+		var classLesson = new techcamp.giasu.model.Lesson();
+		classLesson.setTutor(t); classLesson.setParent(accounts.findByUsername("0900000001").orElseThrow()); classLesson.setStudentName("Bé Giáo Trình");
+		classLesson.setSubject("Toán"); classLesson.setType(LessonType.ROUTE); classLesson.setStatus(LessonStatus.DONE);
+		classLesson.setStartAt(java.time.LocalDateTime.now().minusDays(2)); classLesson.setMinutes(90); classLesson.setFee(100000);
+		classLesson.setReportContent("Con làm tốt phần căn bậc hai."); classLesson.setReportedAt(java.time.LocalDateTime.now().minusDays(2));
+		lessons.save(classLesson);
+		assertEquals(true, html(curUrl, admin).contains("Bé Giáo Trình"));
+		ok(post("/admin/giao-trinh/" + curId + "/gan").param("lesson", String.valueOf(classLesson.getId())), admin);
+		var assignment = courseAssignments.findByTutorAndActiveTrueOrderByAssignedAtDesc(t).getFirst();
+		String courseUrl = "/gs/giao-trinh/" + assignment.getId();
+		assertEquals(true, html("/gs/giao-trinh", tutor).contains("Bé Giáo Trình"));
+		assertEquals(404, call(get(courseUrl), other).getResponse().getStatus());
+		// Chưa cam kết thì chưa cập nhật được tiến độ
+		assertEquals(true, call(post(courseUrl + "/tien-do").param("status0", "DONE"), tutor).getFlashMap().get("error") != null);
+		assertEquals(true, call(post(courseUrl + "/cam-ket"), tutor).getFlashMap().get("error") != null);
+		ok(post(courseUrl + "/cam-ket").param("agree", "true"), tutor);
+		assertEquals(1, courseAssignments.findById(assignment.getId()).orElseThrow().getPledgedVersion());
+		assertEquals(true, call(post(courseUrl + "/tien-do").param("status0", "SAI"), tutor).getFlashMap().get("error") != null);
+		assertEquals(true, call(post(courseUrl + "/tien-do").param("status0", "DONE").param("comp0", "9"), tutor).getFlashMap().get("error") != null);
+		ok(post(courseUrl + "/tien-do").param("status0", "DONE").param("comp0", "4").param("status1", "LEARNING").param("review1", "1")
+				.param("note1", "Hay nhầm dấu"), tutor);
+		String learn = html("/ph/giao-trinh", parent);
+		assertEquals(true, learn.contains("Căn bậc hai") && learn.contains("Hay nhầm dấu") && learn.contains("Cần ôn") && learn.contains("33%")
+				&& learn.contains("Con làm tốt phần căn bậc hai."), learn.length() + " ký tự");
+		page("/admin/giao-trinh/lop/" + assignment.getId(), admin);
+		// Phát hành phiên bản mới: lớp giữ bản cũ đến khi admin cập nhật, tiến độ trùng chuyên đề được giữ
+		assertEquals(true, call(post("/admin/giao-trinh/" + curId + "/phien-ban").param("title", "Toán 9 ôn thi").param("subject", "Toán").param("grade", "THCS")
+				.param("topics", "Căn bậc hai\nHàm số bậc nhất\nHệ phương trình"), admin).getFlashMap().get("error") != null);
+		String v2 = ok(post("/admin/giao-trinh/" + curId + "/phien-ban").param("title", "Toán 9 ôn thi").param("subject", "Toán").param("grade", "THCS")
+				.param("topics", "Căn bậc hai\nHàm số bậc nhất\nHệ phương trình\nĐường tròn"), admin);
+		assertEquals(true, html(v2, admin).contains("Cập nhật lên bản mới"));
+		ok(post("/admin/giao-trinh/lop/" + assignment.getId() + "/cap-nhat"), admin);
+		var moved = courseAssignments.findByTutorAndActiveTrueOrderByAssignedAtDesc(t).getFirst();
+		assertEquals(2, moved.getCurriculum().getVersion());
+		assertEquals(null, moved.getPledgedAt());
+		assertEquals(true, html("/gs/giao-trinh/" + moved.getId(), tutor).contains("Xác nhận cam kết"));
+		assertEquals(true, html("/ph/giao-trinh", parent).contains("Hay nhầm dấu"));
+		assertEquals(true, call(post("/gs/giao-trinh/" + moved.getId() + "/tien-do").param("status0", "DONE"), tutor).getFlashMap().get("error") != null);
+
+		// Tạm đình chỉ gia sư khi đang xác minh vi phạm
+		var parentAcc = accounts.findByUsername("0900000001").orElseThrow();
+		var susTicket = new techcamp.giasu.model.Ticket();
+		susTicket.setAuthor(parentAcc); susTicket.setTarget(t.getAccount()); susTicket.setType(TicketType.VIOLATION);
+		susTicket.setSubject("Nghi giả danh"); susTicket.setContent("Nghi người khác dạy thay");
+		tickets.save(susTicket);
+		String susUrl = "/admin/phieu/" + susTicket.getId();
+		assertEquals(true, html(susUrl, admin).contains("Tạm đình chỉ gia sư"));
+		String susPost = "/admin/gia-su/" + t.getId() + "/dinh-chi";
+		assertEquals(true, call(post(susPost).param("reason", " ").param("classes", "keep"), admin).getFlashMap().get("error") != null);
+		assertEquals(true, call(post(susPost).param("reason", "Nghi giả danh").param("classes", "khac"), admin).getFlashMap().get("error") != null);
+		ok(post(susPost).param("reason", "Nghi giả danh").param("classes", "keep").param("ticket", String.valueOf(susTicket.getId())).param("to", susUrl), admin);
+		var suspended = tutors.findById(t.getId()).orElseThrow();
+		assertEquals(true, suspended.isSuspended() && !suspended.isListed() && !suspended.isAvailable() && suspended.canKeepTeaching());
+		assertEquals(false, html("/gia-su", parent).contains("/gia-su/" + t.getId() + "\""));
+		page("/gia-su/" + t.getId(), parent); // phụ huynh có lớp cũ vẫn xem được
+		assertEquals(404, call(get("/gia-su/" + t.getId()), other).getResponse().getStatus());
+		assertEquals(true, html("/gs", tutor).contains("đang tạm đình chỉ"));
+		assertEquals(true, call(post("/gs/san-sang"), tutor).getFlashMap().get("error") != null);
+		assertEquals(true, call(post(susPost).param("reason", "Lần hai").param("classes", "keep"), admin).getFlashMap().get("error") != null);
+		// Kết luận không vi phạm thì tự gỡ đình chỉ
+		ok(post(susUrl + "/chot").param("action", "dismiss").param("reply", "Đã xác minh, không vi phạm."), admin);
+		assertEquals(true, tickets.findById(susTicket.getId()).orElseThrow().getStatus() == TicketStatus.DONE);
+		assertEquals(false, tutors.findById(t.getId()).orElseThrow().isSuspended());
+		// Dừng hẳn: hủy buổi chưa diễn ra, gia sư không tạo buổi mới
+		var coming = new techcamp.giasu.model.Lesson();
+		coming.setTutor(t); coming.setParent(parentAcc); coming.setStudentName("Bé Đình Chỉ");
+		coming.setSubject("Toán"); coming.setType(LessonType.ROUTE); coming.setStatus(LessonStatus.UPCOMING);
+		coming.setStartAt(java.time.LocalDateTime.now().plusDays(2)); coming.setMinutes(60); coming.setFee(100000);
+		lessons.save(coming);
+		ok(post(susPost).param("reason", "Báo cáo nghiêm trọng").param("classes", "stop"), admin);
+		assertEquals(LessonStatus.CANCELLED, lessons.findById(coming.getId()).orElseThrow().getStatus());
+		assertEquals(true, call(post("/gs/buoi-hoc").param("who", "p:" + parentAcc.getId()).param("subject", "Toán")
+				.param("startAt", at(java.time.LocalDateTime.now().plusDays(3))).param("minutes", "60"), tutor).getFlashMap().get("error") != null);
+		// Gỡ thủ công
+		ok(post("/admin/gia-su/" + t.getId() + "/go-dinh-chi").param("why", "Xác minh xong"), admin);
+		assertEquals(false, tutors.findById(t.getId()).orElseThrow().isSuspended());
+		var restored = tutors.findById(t.getId()).orElseThrow();
+		restored.setAvailable(true); tutors.save(restored);
+		lessons.delete(lessons.findById(coming.getId()).orElseThrow());
+
+		// Cảnh báo gia sư chất lượng thấp
+		var lowReviews = new java.util.ArrayList<techcamp.giasu.model.Review>();
+		for (int i = 0; i < 5; i++) {
+			var rv = new techcamp.giasu.model.Review();
+			rv.setParent(parentAcc); rv.setTutor(t); rv.setStars(2); rv.setComment("Chưa hài lòng " + i);
+			lowReviews.add(reviews.save(rv));
+		}
+		String quality = html("/admin/chat-luong", admin);
+		assertEquals(true, quality.contains(t.getAccount().getFullName()) && quality.contains("Điểm trung bình 2.0/5"));
+		assertEquals(true, call(post("/admin/chat-luong/" + t.getId() + "/nhac-nho").param("message", " "), admin).getFlashMap().get("error") != null);
+		ok(post("/admin/chat-luong/" + t.getId() + "/nhac-nho").param("message", "Hãy chú ý cách truyền đạt."), admin);
+		assertEquals(false, html("/admin/chat-luong", admin).contains("Điểm trung bình 2.0/5"));
+		// Hai báo cáo vi phạm trong 30 ngày thì cảnh báo lại; báo cáo đã bác bỏ thì không tính
+		var reports = new java.util.ArrayList<techcamp.giasu.model.Ticket>();
+		for (int i = 0; i < 2; i++) {
+			var rp = new techcamp.giasu.model.Ticket();
+			rp.setAuthor(parentAcc); rp.setTarget(t.getAccount()); rp.setType(TicketType.VIOLATION); rp.setSubject("Báo cáo " + i); rp.setContent("Nội dung");
+			rp.setDismissed(i == 0);
+			reports.add(tickets.save(rp));
+		}
+		assertEquals(false, html("/admin/chat-luong", admin).contains("báo cáo vi phạm trong 30 ngày (ngưỡng"));
+		reports.get(0).setDismissed(false); tickets.save(reports.get(0));
+		assertEquals(true, html("/admin/chat-luong", admin).contains("2 báo cáo vi phạm trong 30 ngày (ngưỡng"));
+		ok(post("/admin/chat-luong/" + t.getId() + "/bo-qua").param("note", "Đã xem, chưa cần xử lý"), admin);
+		assertEquals(false, html("/admin/chat-luong", admin).contains("2 báo cáo vi phạm trong 30 ngày (ngưỡng"));
+		page("/admin/cau-hinh", admin);
+		reviews.deleteAll(lowReviews); tickets.deleteAll(reports);
+		var cleared = tutors.findById(t.getId()).orElseThrow(); cleared.setQualityCheckedAt(null); tutors.save(cleared);
 
 		// Khóa tài khoản thì phiên đang mở bị chặn
 		ok(post("/admin/nguoi-dung/" + parentId + "/khoa").param("locked", "true").param("reason", "Thử"), admin);

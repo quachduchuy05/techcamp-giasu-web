@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Giáo trình - CoreLink Tutor</title></head>
+<body><main>
+<div class="pt-top"><div><h1>Giáo trình &amp; tiến độ</h1><p class="sub">Giáo trình trung tâm gán cho từng lớp, kèm cam kết và tiến độ từng chuyên đề</p></div></div>
+<section class="pt-card" th:if="${#lists.isEmpty(items)}"><p class="muted">Trung tâm chưa gán giáo trình cho lớp nào của bạn. Khi có, lớp sẽ hiện ở đây và bạn xác nhận cam kết trước khi dạy.</p></section>
+<section class="pt-card" th:each="x : ${items}">
+  <div class="pt-h"><h2 th:text="${x.a.studentName}"></h2>
+    <span class="tp-chip" th:classappend="${x.a.pledgedAt != null and x.a.pledgedVersion == x.a.curriculum.version} ? 'done'" th:text="${x.a.pledgedAt != null and x.a.pledgedVersion == x.a.curriculum.version} ? 'Đã cam kết' : 'Cần xác nhận cam kết'"></span></div>
+  <p class="muted" th:text="${x.a.curriculum.title} + ' · phiên bản ' + ${x.a.curriculum.version}"></p>
+  <div class="tp-sum"><span class="tp-bar"><i th:style="'width:' + ${x.percent} + '%'"></i></span><b th:text="${x.percent} + '%'"></b></div>
+  <a class="btn" th:href="@{/gs/giao-trinh/{id}(id=${x.a.id})}">Mở giáo trình &amp; cập nhật tiến độ</a>
+</section>
+</main></body></html>

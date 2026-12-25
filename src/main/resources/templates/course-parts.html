@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Danh sách chuyên đề chỉ để xem: trạng thái, mức tiếp thu, ghi chú -->
+<div th:fragment="rows(rows)" class="tp-list">
+  <div class="tp-item" th:each="r : ${rows}" th:classappend="${r.needReview} ? 'review'">
+    <span class="tp-dot" th:classappend="${r.status.name() == 'DONE'} ? 'done' : (${r.status.name() == 'LEARNING'} ? 'learning')"></span>
+    <div class="tp-main">
+      <b th:text="${r.topic}"></b>
+      <small th:if="${r.note != null and r.note != ''}" th:text="${r.note}"></small>
+    </div>
+    <span class="tp-chip" th:classappend="${r.status.name() == 'DONE'} ? 'done' : (${r.status.name() == 'LEARNING'} ? 'learning')" th:text="${r.status.label}"></span>
+    <span class="tp-stars" th:if="${r.comprehension != null}" th:title="'Mức tiếp thu ' + ${r.comprehension} + '/5'" th:text="${'★'.repeat(r.comprehension) + '☆'.repeat(5 - r.comprehension)}"></span>
+    <span class="tp-flag" th:if="${r.needReview}">Cần ôn</span>
+  </div>
+  <p class="muted" th:if="${#lists.isEmpty(rows)}">Giáo trình chưa có chuyên đề.</p>
+</div>
+<!-- Nhận xét từ các báo cáo buổi học gần đây -->
+<div th:fragment="reports(reports)" class="tp-reports" th:if="${!#lists.isEmpty(reports)}">
+  <h3>Nhận xét gần đây</h3>
+  <div class="tp-rep" th:each="l : ${reports}">
+    <small th:text="${#temporals.format(l.startAt, 'dd/MM/yyyy HH:mm')}"></small>
+    <p th:text="${l.reportContent}"></p>
+    <p class="muted" th:if="${l.comprehension != null and l.comprehension != ''}" th:text="'Tiếp thu: ' + ${l.comprehension}"></p>
+    <p class="muted" th:if="${l.nextPlan != null and l.nextPlan != ''}" th:text="'Buổi sau: ' + ${l.nextPlan}"></p>
+  </div>
+</div>
+</body></html>

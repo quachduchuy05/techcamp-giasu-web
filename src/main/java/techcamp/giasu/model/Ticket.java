@@ -20,6 +20,8 @@ public class Ticket {
     private Boolean sos;
 
     public boolean isUrgent() { return Boolean.TRUE.equals(sos); }
+    /** Admin kết luận không vi phạm, không tính vào cảnh báo chất lượng. */
+    private Boolean dismissed;
     private Long replacementId;
     private LocalDateTime resolvedAt;
     @Column(length = 2000) private String content;

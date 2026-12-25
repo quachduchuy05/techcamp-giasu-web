@@ -30,11 +30,31 @@
     <div class="msg" th:each="m : ${history}" th:classappend="${m.sender.id == x.author.id} ? 'me'"><small th:text="${m.sender.fullName} + ' · ' + ${#temporals.format(m.sentAt, 'dd/MM HH:mm')}"></small><p class="pre" th:text="${m.body}"></p></div></div>
  </div>
  <div class="stack">
+  <div class="panel susp-panel" th:if="${susp != null and (susp.suspended or x.status.name() != 'DONE')}">
+    <div class="ph"><b>Tạm đình chỉ gia sư</b><span class="pill r" th:if="${susp.suspended}">Đang đình chỉ</span></div>
+    <th:block th:if="${susp.suspended}">
+      <p th:text="'Từ ' + ${#temporals.format(susp.suspendedAt, 'dd/MM/yyyy HH:mm')} + ' · ' + (${susp.canKeepTeaching()} ? 'vẫn dạy các lớp đang có' : 'dừng hẳn các lớp')"></p>
+      <p class="pre" th:text="${susp.suspendReason}"></p>
+      <form th:action="@{/admin/gia-su/{id}/go-dinh-chi(id=${susp.id})}" method="post" data-confirm="Gỡ tạm đình chỉ gia sư này?">
+        <input type="hidden" name="to" th:value="${'/admin/phieu/' + x.id}">
+        <label>Lý do gỡ<input name="why" required maxlength="200" value="Đã xác minh, không vi phạm"></label>
+        <button class="btn sm ghost">Gỡ đình chỉ</button></form>
+    </th:block>
+    <form th:unless="${susp.suspended}" th:action="@{/admin/gia-su/{id}/dinh-chi(id=${susp.id})}" method="post" data-confirm="Tạm đình chỉ gia sư này? Hồ sơ sẽ ẩn khỏi tìm kiếm và không nhận lớp mới.">
+      <input type="hidden" name="to" th:value="${'/admin/phieu/' + x.id}"><input type="hidden" name="ticket" th:value="${x.id}">
+      <p class="muted">Dùng khi có báo cáo nghiêm trọng (nghi lừa đảo, giả danh tính, nhờ người khác dạy thay, ảnh hưởng an toàn học sinh). Hồ sơ ẩn khỏi tìm kiếm và gia sư không nhận lớp mới trong lúc xác minh.</p>
+      <label>Lý do (bắt buộc)<textarea name="reason" required maxlength="500" rows="3"></textarea></label>
+      <label class="opt"><input type="radio" name="classes" value="keep" checked> Cho dạy tiếp các lớp đang có</label>
+      <label class="opt"><input type="radio" name="classes" value="stop"> Dừng hẳn: hủy các buổi chưa diễn ra</label>
+      <button class="btn sm">Tạm đình chỉ</button>
+    </form>
+  </div>
   <form class="panel" th:if="${x.status.name() != 'DONE'}" th:action="@{/admin/phieu/{id}/chot(id=${x.id})}" method="post">
     <div class="ph"><b>Cách xử lý</b></div>
     <label class="opt"><input type="radio" name="action" value="remind" th:disabled="${x.lesson == null and x.target == null}" required> Nhắc nhở gia sư</label>
     <label class="opt"><input type="radio" name="action" value="replace" th:disabled="${x.lesson == null or x.lesson.parent == null}"> Hỗ trợ đổi gia sư mới</label>
     <label class="opt"><input type="radio" name="action" value="sanction"> Chuyển áp dụng chế tài</label>
+    <label class="opt"><input type="radio" name="action" value="dismiss"> Kết luận không vi phạm (bác bỏ, tự gỡ đình chỉ nếu có)</label>
     <label>Phản hồi cho phụ huynh<textarea name="reply" required maxlength="2000" rows="4"></textarea></label>
     <button class="btn">Chốt xử lý</button>
   </form>

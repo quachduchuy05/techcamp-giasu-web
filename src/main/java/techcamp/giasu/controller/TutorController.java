@@ -104,6 +104,7 @@ public class TutorController {
     @PostMapping("/san-sang")
     String toggleAvailable(Principal principal) {
         TutorProfile t = core.tutor(principal);
+        Core.require(!t.isSuspended(), "Hồ sơ đang tạm đình chỉ trong lúc trung tâm xác minh, chưa thể bật nhận lớp.");
         Core.require(t.isAvailable() || t.isListed(), "Hồ sơ cần được duyệt trước khi bật nhận lớp.");
         t.setAvailable(!t.isAvailable());
         return "redirect:/gs";
@@ -518,6 +519,7 @@ public class TutorController {
     }
 
     private List<ClassItem> classes(TutorProfile t, Double lat, Double lng) {
+        if (t.isSuspended()) return List.of();
         int wait = core.number("INSTANT_WAIT_MINUTES", 30);
         return requests.findByStatusOrderByCreatedAtDesc(RequestStatus.OPEN).stream()
                 .filter(r -> r.getType() != RequestType.INSTANT
@@ -773,6 +775,7 @@ public class TutorController {
                      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startAt,
                      @RequestParam int minutes, @RequestParam(defaultValue = "1") int weeks, RedirectAttributes ra) {
         TutorProfile t = core.tutor(principal);
+        Core.require(t.canKeepTeaching(), "Hồ sơ đang tạm đình chỉ, bạn chưa thể tạo buổi học mới.");
         Core.require(who.matches("[spl]:\\d{1,18}"), "Chọn học sinh.");
         Core.require(minutes >= 30 && minutes <= 300 && weeks >= 1 && weeks <= 12, "Thời lượng hoặc số tuần không hợp lệ.");
         Core.require(startAt.isAfter(LocalDateTime.now().minusDays(31)), "Thời gian không hợp lệ.");
