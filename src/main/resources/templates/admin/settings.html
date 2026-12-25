@@ -22,6 +22,15 @@
     <label class="rule col"><span><b>Người tiếp ứng viên</b></span><input name="MEETING_HOST" maxlength="150" th:value="${v['MEETING_HOST']}"></label>
   </section>
   <section class="card">
+    <h2>Cảnh báo gia sư chất lượng thấp</h2>
+    <label class="rule"><span><b>Điểm trung bình dưới</b><small>Trong các đánh giá gần nhất</small></span><i><input type="number" name="QUALITY_MIN_RATING" min="0" max="5" step="0.1" th:value="${v['QUALITY_MIN_RATING']}"><em>/ 5</em></i></label>
+    <label class="rule"><span><b>Số đánh giá gần nhất</b><small>Cần đủ số này mới xét</small></span><i><input type="number" name="QUALITY_WINDOW" min="1" max="50" th:value="${v['QUALITY_WINDOW']}"><em>lượt</em></i></label>
+    <label class="rule"><span><b>Số báo cáo vi phạm</b><small>Trong khoảng ngày bên dưới</small></span><i><input type="number" name="QUALITY_VIOLATIONS" min="1" max="20" th:value="${v['QUALITY_VIOLATIONS']}"><em>báo cáo</em></i></label>
+    <label class="rule"><span><b>Khoảng ngày xét báo cáo</b></span><i><input type="number" name="QUALITY_VIOLATION_DAYS" min="1" max="365" th:value="${v['QUALITY_VIOLATION_DAYS']}"><em>ngày</em></i></label>
+    <label class="rule"><span><b>Tỷ lệ đổi gia sư sau học thử</b><small>Từ mức này trở lên</small></span><i><input type="number" name="QUALITY_SWITCH_PERCENT" min="1" max="100" th:value="${v['QUALITY_SWITCH_PERCENT']}"><em>%</em></i></label>
+    <label class="rule"><span><b>Số buổi học thử tối thiểu</b><small>Ít hơn thì chưa xét</small></span><i><input type="number" name="QUALITY_SWITCH_MIN" min="1" max="50" th:value="${v['QUALITY_SWITCH_MIN']}"><em>buổi</em></i></label>
+  </section>
+  <section class="card">
     <h2>Hỗ trợ &amp; khẩn cấp</h2>
     <label class="rule col"><span><b>Số điện thoại CSKH</b></span><input name="SUPPORT_PHONE" maxlength="120" th:value="${v['SUPPORT_PHONE']}"></label>
     <label class="rule col"><span><b>Zalo CSKH</b><small>Số hoặc đường dẫn</small></span><input name="SUPPORT_ZALO" maxlength="120" th:value="${v['SUPPORT_ZALO']}"></label>

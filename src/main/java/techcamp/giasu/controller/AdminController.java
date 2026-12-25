@@ -436,7 +436,10 @@ public class AdminController {
             }
         }
         record(u, level, reason, until, principal);
-        tutors.findByAccount(u).filter(TutorProfile::isSuspended).ifPresent(tp -> suspensions.lift(tp, "đã áp dụng chế tài: " + level.getLabel(), principal));
+        tutors.findByAccount(u).ifPresent(tp -> {
+            tp.setQualityCheckedAt(LocalDateTime.now());
+            if (tp.isSuspended()) suspensions.lift(tp, "đã áp dụng chế tài: " + level.getLabel(), principal);
+        });
         core.notify(u, message, "/ho-tro");
         core.audit(principal, level.getLabel() + " tài khoản #" + id + ": " + reason);
         return "redirect:/admin/nguoi-dung/" + id;
@@ -1175,7 +1178,7 @@ public class AdminController {
         switch (action) {
             case "remind" -> remindTutor(id, principal, ra);
             case "replace" -> replaceTutor(id, principal);
-            case "dismiss" -> core.audit(principal, "Bác bỏ phiếu #" + id + ": không vi phạm");
+            case "dismiss" -> { x.setDismissed(true); core.audit(principal, "Bác bỏ phiếu #" + id + ": không vi phạm"); }
             case "sanction" -> {
                 x.setStatus(TicketStatus.PROCESSING); takeIfFree(x, principal);
                 x.setReply(Core.text(reply, 2000));
@@ -1373,8 +1376,9 @@ public class AdminController {
     private static final Object[][] RULES = {
             {"INSTANT_WAIT_MINUTES", 1, 1440}, {"SEARCH_RADIUS_KM", 1, 100}, {"CHECKIN_RADIUS_M", 10, 1000},
             {"REPORT_DEADLINE_HOURS", 1, 720}, {"REPORT_EDIT_HOURS", 0, 720}, {"REVIEW_SLA_DAYS", 1, 30},
-            {"RESUBMIT_DAYS", 1, 365}, {"MAX_NO_SHOW", 1, 10}, {"RANK_GOOD_LESSONS", 0, 9999}, {"RANK_EXCELLENT_LESSONS", 0, 9999}};
-    private static final String[] RATING_RULES = {"RANK_GOOD_RATING", "RANK_EXCELLENT_RATING"};
+            {"RESUBMIT_DAYS", 1, 365}, {"MAX_NO_SHOW", 1, 10}, {"QUALITY_WINDOW", 1, 50}, {"QUALITY_VIOLATIONS", 1, 20},
+            {"QUALITY_VIOLATION_DAYS", 1, 365}, {"QUALITY_SWITCH_PERCENT", 1, 100}, {"QUALITY_SWITCH_MIN", 1, 50}, {"RANK_GOOD_LESSONS", 0, 9999}, {"RANK_EXCELLENT_LESSONS", 0, 9999}};
+    private static final String[] RATING_RULES = {"RANK_GOOD_RATING", "RANK_EXCELLENT_RATING", "QUALITY_MIN_RATING"};
     private static final String[] TEXT_RULES = {"OFFICE_ADDRESS", "MEETING_HOST", "SUPPORT_PHONE", "SUPPORT_ZALO", "SUPPORT_EMAIL"};
 
     /** Lưu cùng lúc các quy tắc có trong biểu mẫu; giá trị sai thì không lưu gì cả. */
@@ -1441,6 +1445,12 @@ public class AdminController {
             java.util.Map.entry("REVIEW_SLA_DAYS", "SLA duyệt hồ sơ (ngày làm việc)"),
             java.util.Map.entry("RESUBMIT_DAYS", "Chờ nộp lại hồ sơ sau khi Không đạt (ngày)"),
             java.util.Map.entry("MAX_NO_SHOW", "Vắng buổi mời gặp tối đa (lần)"),
+            java.util.Map.entry("QUALITY_MIN_RATING", "Cảnh báo chất lượng: điểm trung bình dưới"),
+            java.util.Map.entry("QUALITY_WINDOW", "Cảnh báo chất lượng: số đánh giá gần nhất"),
+            java.util.Map.entry("QUALITY_VIOLATIONS", "Cảnh báo chất lượng: số báo cáo vi phạm"),
+            java.util.Map.entry("QUALITY_VIOLATION_DAYS", "Cảnh báo chất lượng: trong số ngày"),
+            java.util.Map.entry("QUALITY_SWITCH_PERCENT", "Cảnh báo chất lượng: tỷ lệ đổi gia sư sau học thử (%)"),
+            java.util.Map.entry("QUALITY_SWITCH_MIN", "Cảnh báo chất lượng: số buổi học thử tối thiểu"),
             java.util.Map.entry("OFFICE_ADDRESS", "Địa chỉ văn phòng mời gặp"),
             java.util.Map.entry("MEETING_HOST", "Người tiếp ứng viên"),
             java.util.Map.entry("SUPPORT_PHONE", "Số điện thoại chăm sóc khách hàng"),

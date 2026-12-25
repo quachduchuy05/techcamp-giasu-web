@@ -45,6 +45,7 @@ class GiasuApplicationTests {
 	@Autowired ProfileChanges profileChanges;
 	@Autowired ErasureRequests erasures;
 	@Autowired CourseAssignments courseAssignments;
+	@Autowired Reviews reviews;
 
 	final RequestPostProcessor parent = user("0900000001").roles("PARENT");
 	final RequestPostProcessor tutor = user("0900000002").roles("TUTOR");
@@ -812,6 +813,35 @@ class GiasuApplicationTests {
 		var restored = tutors.findById(t.getId()).orElseThrow();
 		restored.setAvailable(true); tutors.save(restored);
 		lessons.delete(lessons.findById(coming.getId()).orElseThrow());
+
+		// Cảnh báo gia sư chất lượng thấp
+		var lowReviews = new java.util.ArrayList<techcamp.giasu.model.Review>();
+		for (int i = 0; i < 5; i++) {
+			var rv = new techcamp.giasu.model.Review();
+			rv.setParent(parentAcc); rv.setTutor(t); rv.setStars(2); rv.setComment("Chưa hài lòng " + i);
+			lowReviews.add(reviews.save(rv));
+		}
+		String quality = html("/admin/chat-luong", admin);
+		assertEquals(true, quality.contains(t.getAccount().getFullName()) && quality.contains("Điểm trung bình 2.0/5"));
+		assertEquals(true, call(post("/admin/chat-luong/" + t.getId() + "/nhac-nho").param("message", " "), admin).getFlashMap().get("error") != null);
+		ok(post("/admin/chat-luong/" + t.getId() + "/nhac-nho").param("message", "Hãy chú ý cách truyền đạt."), admin);
+		assertEquals(false, html("/admin/chat-luong", admin).contains("Điểm trung bình 2.0/5"));
+		// Hai báo cáo vi phạm trong 30 ngày thì cảnh báo lại; báo cáo đã bác bỏ thì không tính
+		var reports = new java.util.ArrayList<techcamp.giasu.model.Ticket>();
+		for (int i = 0; i < 2; i++) {
+			var rp = new techcamp.giasu.model.Ticket();
+			rp.setAuthor(parentAcc); rp.setTarget(t.getAccount()); rp.setType(TicketType.VIOLATION); rp.setSubject("Báo cáo " + i); rp.setContent("Nội dung");
+			rp.setDismissed(i == 0);
+			reports.add(tickets.save(rp));
+		}
+		assertEquals(false, html("/admin/chat-luong", admin).contains("báo cáo vi phạm trong 30 ngày (ngưỡng"));
+		reports.get(0).setDismissed(false); tickets.save(reports.get(0));
+		assertEquals(true, html("/admin/chat-luong", admin).contains("2 báo cáo vi phạm trong 30 ngày (ngưỡng"));
+		ok(post("/admin/chat-luong/" + t.getId() + "/bo-qua").param("note", "Đã xem, chưa cần xử lý"), admin);
+		assertEquals(false, html("/admin/chat-luong", admin).contains("2 báo cáo vi phạm trong 30 ngày (ngưỡng"));
+		page("/admin/cau-hinh", admin);
+		reviews.deleteAll(lowReviews); tickets.deleteAll(reports);
+		var cleared = tutors.findById(t.getId()).orElseThrow(); cleared.setQualityCheckedAt(null); tutors.save(cleared);
 
 		// Khóa tài khoản thì phiên đang mở bị chặn
 		ok(post("/admin/nguoi-dung/" + parentId + "/khoa").param("locked", "true").param("reason", "Thử"), admin);

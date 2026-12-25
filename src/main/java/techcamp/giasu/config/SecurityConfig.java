@@ -74,7 +74,7 @@ public class SecurityConfig implements WebMvcConfigurer {
                         .requestMatchers("/admin/danh-muc/**").hasAnyAuthority("ADM_SUPER", "ADM_SUPPORT")
                         .requestMatchers("/admin/duyet/**", "/admin/lich-moi-gap/**", "/admin/thay-doi-ho-so/**").hasAnyAuthority("ADM_SUPER", "ADM_REVIEWER")
                         .requestMatchers("/admin/nguoi-dung/**", "/admin/lop/**", "/admin/yeu-cau/**", "/admin/buoi-hoc/**",
-                                "/admin/giao-trinh/**", "/admin/gia-su/**", "/admin/phieu/**", "/admin/tranh-chap/**", "/admin/danh-gia/**", "/admin/yeu-cau-xoa/**").hasAnyAuthority("ADM_SUPER", "ADM_SUPPORT")
+                                "/admin/giao-trinh/**", "/admin/gia-su/**", "/admin/chat-luong/**", "/admin/phieu/**", "/admin/tranh-chap/**", "/admin/danh-gia/**", "/admin/yeu-cau-xoa/**").hasAnyAuthority("ADM_SUPER", "ADM_SUPPORT")
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .formLogin(f -> f.loginPage("/login")
