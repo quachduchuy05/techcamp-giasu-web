@@ -66,6 +66,8 @@ public class TutorProfile {
     /** Phiếu vi phạm gắn với đình chỉ, kết luận phiếu thì tự gỡ. */
     private Long suspendTicketId;
     @ManyToOne private Account suspendedBy;
+    /** Lần cuối admin xem xét cảnh báo chất lượng, chỉ dữ liệu mới hơn mới cảnh báo lại. */
+    private LocalDateTime qualityCheckedAt;
     private String failReason;
     @Column(length = 500) private String failNote;
     public int getNoShows() { return noShowCount == null ? 0 : noShowCount; }

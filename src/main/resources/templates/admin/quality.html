@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Chất lượng gia sư - CoreLink Admin</title></head>
+<body><main th:with="super=${me.adminRole.name() == 'SUPER'}">
+<p class="flash ok" th:if="${ok}" th:text="${ok}"></p>
+<section class="card">
+  <div class="ph"><h2>Ngưỡng cảnh báo</h2><a th:if="${super}" th:href="@{/admin/cau-hinh}">Sửa ngưỡng →</a></div>
+  <p class="muted" th:text="'Điểm trung bình dưới ' + ${minRating} + ' trong ' + ${window} + ' đánh giá gần nhất · từ ' + ${maxViolations} + ' báo cáo vi phạm trong ' + ${days} + ' ngày · tỷ lệ đổi gia sư sau học thử từ ' + ${switchPercent} + '%. Sau khi xử lý, gia sư chỉ vào lại danh sách khi có dữ liệu mới chạm ngưỡng.'"></p>
+</section>
+<section class="card" th:if="${#lists.isEmpty(flags)}"><p class="muted">Hiện không có gia sư nào chạm ngưỡng.</p></section>
+<section class="card q-flag" th:each="f : ${flags}">
+  <div class="ph"><h2><a th:href="@{/admin/nguoi-dung/{id}(id=${f.tutor.account.id})}" th:text="${f.tutor.account.fullName}"></a></h2>
+    <span class="tp-chip" th:text="'Hạng ' + ${f.tutor.tutorRank.label}"></span>
+    <span class="tp-flag" th:if="${f.tutor.suspended}">Đang đình chỉ</span></div>
+  <ul class="q-reasons"><li th:each="r : ${f.reasons}" th:text="${r}"></li></ul>
+  <p class="muted" th:text="'Đánh giá: ' + (${f.average != null} ? ${#numbers.formatDecimal(f.average, 1, 1)} + '/5 (' + ${f.reviewCount} + ' lượt)' : 'chưa có') + ' · Báo cáo vi phạm gần đây: ' + ${f.violations} + ' · Học thử: ' + ${f.trials} + ' buổi' + (${f.switchPercent != null} ? ', ' + ${f.switchPercent} + '% đổi gia sư' : '')"></p>
+  <div class="q-actions">
+    <details><summary class="btn sm ghost">Nhắc nhở</summary>
+      <form th:action="@{/admin/chat-luong/{id}/nhac-nho(id=${f.tutor.id})}" method="post"><label>Nội dung gửi gia sư<textarea name="message" required maxlength="600" rows="3"></textarea></label><button class="btn sm">Gửi nhắc nhở</button></form></details>
+    <details th:if="${super and f.tutor.tutorRank.name() != 'STANDARD'}"><summary class="btn sm ghost">Hạ hạng</summary>
+      <form th:action="@{/admin/nguoi-dung/{id}/che-tai(id=${f.tutor.account.id})}" method="post" data-confirm="Hạ hạng gia sư này?"><input type="hidden" name="level" value="DEMOTE"><label>Lý do<input name="reason" required maxlength="500"></label><button class="btn sm">Hạ hạng</button></form></details>
+    <a class="btn sm ghost" th:href="@{/admin/nguoi-dung/{id}(id=${f.tutor.account.id})}">Chuyển xử lý vi phạm</a>
+    <details><summary class="btn sm ghost">Bỏ qua</summary>
+      <form th:action="@{/admin/chat-luong/{id}/bo-qua(id=${f.tutor.id})}" method="post"><label>Lý do chưa cần xử lý<input name="note" required maxlength="200"></label><button class="btn sm ghost">Ghi nhận</button></form></details>
+  </div>
+</section>
+</main></body></html>
