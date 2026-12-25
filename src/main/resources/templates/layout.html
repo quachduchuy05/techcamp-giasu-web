@@ -36,6 +36,7 @@
       <a th:href="@{/gs}" th:classappend="${path == '/gs'} ? 'on'">Tổng quan</a>
       <a th:href="@{/gs/tim-lop}" th:classappend="${path == '/gs/tim-lop' or #strings.startsWith(path, '/gs/lop')} ? 'on'">Tìm lớp</a>
       <a th:href="@{/gs/lich-day}" th:classappend="${#strings.startsWith(path, '/gs/lich-day') or #strings.startsWith(path, '/buoi-hoc')} ? 'on'">Lịch dạy</a>
+      <a th:href="@{/gs/giao-trinh}" th:classappend="${#strings.startsWith(path, '/gs/giao-trinh')} ? 'on'">Giáo trình</a>
       <a th:href="@{/gs/ho-so}" th:classappend="${#strings.startsWith(path, '/gs/ho-so')} ? 'on'">Hồ sơ</a>
       <a th:href="@{/tin-nhan}" th:classappend="${#strings.startsWith(path, '/tin-nhan')} ? 'on'">Trò chuyện<em th:if="${newMessages > 0}" th:text="${newMessages}"></em></a>
       <a th:href="@{/ho-tro}" th:classappend="${path == '/ho-tro' or #strings.startsWith(path, '/tro-giup') or #strings.startsWith(path, '/phap-ly')} ? 'on'">Hỗ trợ</a>
@@ -45,6 +46,7 @@
       <a th:href="@{/ph/quet}" th:classappend="${path == '/ph' or path == '/ph/quet' or #strings.startsWith(path, '/gia-su') or path == '/ph/goi-y'} ? 'on'">Tìm gia sư</a>
       <a th:href="@{/ph/yeu-cau}" th:classappend="${#strings.startsWith(path, '/ph/yeu-cau')} ? 'on'">Yêu cầu<em th:if="${openRequests > 0}" th:text="${openRequests}"></em></a>
       <a th:href="@{/buoi-hoc}" th:classappend="${#strings.startsWith(path, '/buoi-hoc')} ? 'on'">Buổi học</a>
+      <a th:href="@{/ph/giao-trinh}" th:classappend="${#strings.startsWith(path, '/ph/giao-trinh')} ? 'on'">Học tập</a>
       <a th:href="@{/tin-nhan}" th:classappend="${#strings.startsWith(path, '/tin-nhan')} ? 'on'">Trò chuyện<em th:if="${newMessages > 0}" th:text="${newMessages}"></em></a>
       <a th:href="@{/ho-tro}" th:classappend="${#strings.startsWith(path, '/ho-tro') or #strings.startsWith(path, '/tro-giup') or #strings.startsWith(path, '/phap-ly')} ? 'on'">Hỗ trợ</a>
       <span class="pt-soon" title="Sẽ có ở giai đoạn 2">Tài chính<small>Phase 2</small></span>
@@ -101,6 +103,7 @@
   <div class="adm-sub"><p class="adm-grp">Vận hành</p>
   <a th:if="${r != 'REVIEWER'}" th:href="@{/admin/yeu-cau}" th:classappend="${#strings.startsWith(path, '/admin/yeu-cau')} ? 'on'"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/></svg><span>Ghép lớp &amp; GPS</span><em th:if="${badgeMatch > 0}" th:text="${badgeMatch}"></em></a>
   <a th:if="${r != 'REVIEWER'}" th:href="@{/admin/lop}" th:classappend="${#strings.startsWith(path, '/admin/lop') or #strings.startsWith(path, '/admin/buoi-hoc')} ? 'on'"><svg viewBox="0 0 24 24"><path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z"/><path d="M9 4v12"/></svg><span>Lớp &amp; buổi học</span></a>
+  <a th:if="${r != 'REVIEWER'}" th:href="@{/admin/giao-trinh}" th:classappend="${#strings.startsWith(path, '/admin/giao-trinh')} ? 'on'"><svg viewBox="0 0 24 24"><path d="M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z"/></svg><span>Giáo trình &amp; tiến độ</span></a>
   </div>
   </div>
   <div class="adm-group" th:if="${r != 'REVIEWER'}">

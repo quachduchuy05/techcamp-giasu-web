@@ -129,4 +129,17 @@ public interface Repos {
     interface LegalRevisions extends JpaRepository<LegalRevision, Long> {
         List<LegalRevision> findByCodeOrderByEffectiveDateDescIdDesc(String code);
     }
+    interface Curricula extends JpaRepository<Curriculum, Long> {
+        List<Curriculum> findByCodeOrderByVersionDesc(String code);
+        List<Curriculum> findAllByOrderByTitleAscVersionDesc();
+    }
+    interface CourseAssignments extends JpaRepository<CourseAssignment, Long> {
+        List<CourseAssignment> findByTutorAndActiveTrueOrderByAssignedAtDesc(TutorProfile t);
+        List<CourseAssignment> findByParentAndActiveTrueOrderByAssignedAtDesc(Account parent);
+        List<CourseAssignment> findByCurriculumCodeAndActiveTrueOrderByAssignedAtDesc(String code);
+        List<CourseAssignment> findByActiveTrueOrderByAssignedAtDesc();
+    }
+    interface TopicProgresses extends JpaRepository<TopicProgress, Long> {
+        List<TopicProgress> findByAssignment(CourseAssignment a);
+    }
 }

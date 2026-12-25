@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Giáo trình &amp; tiến độ - CoreLink</title></head>
+<body><main>
+<div class="pt-top"><div><h1>Giáo trình &amp; tiến độ học tập</h1><p class="sub">Giáo trình chuẩn của lớp, chuyên đề đã học và phần còn cần ôn luyện</p></div></div>
+<section class="pt-card" th:if="${#lists.isEmpty(items)}"><p class="muted">Lớp của con chưa được trung tâm gán giáo trình. Khi có, nội dung và tiến độ học sẽ hiện ở đây.</p></section>
+<section class="pt-card" th:each="x : ${items}">
+  <div class="pt-h"><h2 th:text="${x.a.studentName}"></h2><b th:text="${x.percent} + '% đã xong'"></b></div>
+  <p class="muted" th:text="${x.a.curriculum.title} + ' · ' + ${x.a.curriculum.subject} + ' · ' + ${x.a.curriculum.grade} + ' · gia sư ' + ${x.a.tutor.account.fullName}"></p>
+  <div class="tp-sum"><span class="tp-bar"><i th:style="'width:' + ${x.percent} + '%'"></i></span></div>
+  <div th:replace="~{course-parts :: rows(${x.rows})}"></div>
+  <div class="tp-review" th:if="${!#lists.isEmpty(x.review)}"><b>Cần ôn luyện thêm</b>
+    <ul><li th:each="r : ${x.review}" th:text="${r.topic} + (${r.note != null and r.note != ''} ? ' - ' + ${r.note} : '')"></li></ul></div>
+  <div th:replace="~{course-parts :: reports(${x.reports})}"></div>
+</section>
+</main></body></html>

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head><title>Giáo trình - CoreLink Admin</title></head>
+<body><main>
+<p><a th:href="@{/admin/giao-trinh}">← Tất cả giáo trình</a></p>
+<p class="flash ok" th:if="${ok}" th:text="${ok}"></p>
+<div class="chg-grid">
+  <section class="card">
+    <div class="ph"><h2 th:text="${c.title}"></h2>
+      <span class="tp-chip" th:classappend="${c.active} ? 'done'" th:text="'Phiên bản ' + ${c.version} + (${c.active} ? '' : ' · đã ngừng')"></span></div>
+    <p class="muted" th:text="${c.subject} + ' · ' + ${c.grade}"></p>
+    <ol class="tp-topics"><li th:each="t : ${c.topicList()}" th:text="${t}"></li></ol>
+    <form th:action="@{/admin/giao-trinh/{id}/ngung(id=${c.id})}" method="post" th:attr="data-confirm=${c.active} ? 'Ngừng sử dụng giáo trình này? Các lớp đang dùng vẫn giữ nguyên.' : null">
+      <button class="link" th:text="${c.active} ? 'Ngừng sử dụng giáo trình' : 'Dùng lại giáo trình'"></button></form>
+    <details class="tp-versions"><summary>Lịch sử phiên bản (<span th:text="${#lists.size(versions)}"></span>)</summary>
+      <p th:each="v : ${versions}"><b th:text="'Phiên bản ' + ${v.version}"></b> · <span th:text="${#temporals.format(v.createdAt, 'dd/MM/yyyy HH:mm')}"></span> · <span th:text="${v.topicList().size()} + ' chuyên đề'"></span></p>
+    </details>
+  </section>
+  <section class="card">
+    <div class="ph"><h2>Phát hành phiên bản mới</h2></div>
+    <form th:action="@{/admin/giao-trinh/{id}/phien-ban(id=${c.id})}" method="post" class="stack">
+      <label>Tên giáo trình<input name="title" th:value="${c.title}" required maxlength="150"></label>
+      <label>Môn<select name="subject"><option th:each="s : ${subjects}" th:value="${s}" th:text="${s}" th:selected="${s == c.subject}"></option></select></label>
+      <label>Cấp lớp<select name="grade"><option th:each="g : ${grades}" th:value="${g}" th:text="${g}" th:selected="${g == c.grade}"></option></select></label>
+      <label>Các chuyên đề, mỗi dòng một chuyên đề<textarea name="topics" rows="8" required th:text="${c.topics}"></textarea></label>
+      <button>Phát hành phiên bản <span th:text="${c.version + 1}"></span></button>
+      <p class="muted">Các lớp đang dùng bản cũ giữ nguyên cho đến khi bạn bấm "Cập nhật lên bản mới" ở từng lớp.</p>
+    </form>
+  </section>
+</div>
+<section class="card">
+  <div class="ph"><h2>Các lớp đang dùng</h2></div>
+  <p class="muted" th:if="${#lists.isEmpty(assigned)}">Chưa gán cho lớp nào.</p>
+  <div class="tp-class" th:each="x : ${assigned}">
+    <div><b th:text="${x.a.studentName}"></b><small th:text="'Gia sư ' + ${x.a.tutor.account.fullName}"></small></div>
+    <span class="tp-chip" th:classappend="${x.a.pledgedAt != null and x.a.pledgedVersion == x.a.curriculum.version} ? 'done'" th:text="${x.a.pledgedAt != null and x.a.pledgedVersion == x.a.curriculum.version} ? 'Đã cam kết' : 'Chưa cam kết'"></span>
+    <span class="muted" th:text="'Bản ' + ${x.a.curriculum.version}"></span>
+    <span class="tp-bar"><i th:style="'width:' + ${x.percent} + '%'"></i></span><b th:text="${x.percent} + '%'"></b>
+    <span class="tp-flag" th:if="${x.review > 0}" th:text="${x.review} + ' cần ôn'"></span>
+    <a th:href="@{/admin/giao-trinh/lop/{id}(id=${x.a.id})}">Xem tiến độ</a>
+    <form th:if="${x.outdated}" th:action="@{/admin/giao-trinh/lop/{id}/cap-nhat(id=${x.a.id})}" method="post"><button class="link">Cập nhật lên bản mới</button></form>
+  </div>
+  <form th:if="${c.active}" th:action="@{/admin/giao-trinh/{id}/gan(id=${c.id})}" method="post" class="row tp-assign">
+    <select name="lesson" required aria-label="Chọn lớp">
+      <option value="">Chọn lớp để gán giáo trình</option>
+      <option th:each="k : ${classes}" th:value="${k.id}" th:text="${k.student} + ' · gia sư ' + ${k.lesson.tutor.account.fullName} + ' · ' + ${k.lesson.subject}"></option>
+    </select>
+    <button>Gán cho lớp</button>
+  </form>
+  <p class="muted" th:if="${c.active}">Chỉ hiện các lớp đã có buổi học. Gán lại cho lớp đã có giáo trình sẽ chuyển lớp sang giáo trình này và giữ tiến độ trùng chuyên đề.</p>
+</section>
+</main></body></html>
