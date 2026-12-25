@@ -44,9 +44,12 @@ public class PublicController {
     private final techcamp.giasu.service.LegalDocuments legalDocuments;
     private final techcamp.giasu.service.Verification verification;
 
+    private final Lessons lessons;
+
     public PublicController(PublicUrl links, Tickets tickets, Accounts accounts, Parents parents, Tutors tutors, Certificates certificates,
                             Reviews reviews, Requests requests, Core core, PasswordEncoder encoder, Settings settings, TutorSearch search, LearnerService learnerService,
-                            techcamp.giasu.service.LegalDocuments legalDocuments, techcamp.giasu.service.Verification verification) {
+                            techcamp.giasu.service.LegalDocuments legalDocuments, techcamp.giasu.service.Verification verification, Lessons lessons) {
+        this.lessons = lessons;
         this.verification = verification; this.legalDocuments = legalDocuments;
         this.search = search; this.learnerService = learnerService;
         this.links = links; this.tickets = tickets; this.accounts = accounts; this.parents = parents; this.tutors = tutors; this.certificates = certificates;
@@ -234,7 +237,10 @@ public class PublicController {
         if (!t.isListed()) {
             Core.own(principal != null);
             Account me = core.me(principal);
-            Core.own(me.getRole() == Role.ADMIN || me.getId().equals(t.getAccount().getId()));
+            // gia sư đang đình chỉ nhưng còn dạy lớp cũ: phụ huynh của các lớp đó vẫn xem được hồ sơ
+            boolean ownClass = t.isSuspended() && t.canKeepTeaching() && me.getRole() == Role.PARENT
+                    && lessons.findByParentOrderByStartAtDesc(me).stream().anyMatch(l -> l.getTutor().getId().equals(t.getId()));
+            Core.own(me.getRole() == Role.ADMIN || me.getId().equals(t.getAccount().getId()) || ownClass);
         }
         return t;
     }

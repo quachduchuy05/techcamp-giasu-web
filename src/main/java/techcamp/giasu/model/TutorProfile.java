@@ -59,6 +59,13 @@ public class TutorProfile {
     private Integer noShowCount;
     /** Sau ngày này gia sư mới được nộp lại hồ sơ (khi bị Không đạt). */
     private java.time.LocalDate resubmitAfter;
+    /** Tạm đình chỉ khi đang xác minh vi phạm: ẩn khỏi tìm kiếm, không nhận lớp mới. */
+    private LocalDateTime suspendedAt;
+    @Column(length = 500) private String suspendReason;
+    private Boolean suspendKeepClasses;
+    /** Phiếu vi phạm gắn với đình chỉ, kết luận phiếu thì tự gỡ. */
+    private Long suspendTicketId;
+    @ManyToOne private Account suspendedBy;
     private String failReason;
     @Column(length = 500) private String failNote;
     public int getNoShows() { return noShowCount == null ? 0 : noShowCount; }
@@ -70,5 +77,8 @@ public class TutorProfile {
     public boolean isVerified() { return identityStatus == Approval.APPROVED; }
     public boolean isLocal() { return Boolean.TRUE.equals(resident); }
     public String getBadge() { return contractSignedAt != null ? "Đã xác minh & Ký HĐ" : "Đã xác minh"; }
-    public boolean isListed() { return profileStatus == Approval.APPROVED && !account.isLocked(); }
+    public boolean isListed() { return profileStatus == Approval.APPROVED && !account.isLocked() && suspendedAt == null; }
+    public boolean isSuspended() { return suspendedAt != null; }
+    /** Còn được dạy các lớp đã có dù bị đình chỉ. */
+    public boolean canKeepTeaching() { return suspendedAt == null || Boolean.TRUE.equals(suspendKeepClasses); }
 }
