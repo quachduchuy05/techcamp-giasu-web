@@ -10,6 +10,19 @@
 <div class="pt-cols verification-layout">
   <div class="pt-stack">
     <section class="pt-card"><div class="pt-h"><h2>Xác minh danh tính (CCCD)</h2><span class="pt-chip" th:text="${t.identityStatus.label}"></span></div>
+      <div class="id-info">
+        <p th:if="${t.idNumberHash != null}" class="id-saved">✓ Đã khai: CCCD ****<b th:text="${t.idLast4}"></b> · <span th:text="${t.idFullName}"></span> · sinh <span th:text="${#temporals.format(t.idBirthDate, 'dd/MM/yyyy')}"></span></p>
+        <p th:if="${t.idNumberHash == null}" class="id-saved warn">Bạn chưa khai số CCCD, họ tên và ngày sinh. Cần khai trước khi gửi duyệt.</p>
+        <details th:if="${identityEditable or t.idNumberHash == null}" th:open="${t.idNumberHash == null}"><summary th:text="${t.idNumberHash == null} ? 'Khai thông tin CCCD' : 'Sửa thông tin CCCD'"></summary>
+          <form th:action="@{/gs/ho-so/cccd/thong-tin}" method="post">
+            <label>Số CCCD (12 số)<input name="idNumber" inputmode="numeric" pattern="[0-9 ]{12,14}" maxlength="14" required autocomplete="off"></label>
+            <label>Họ và tên trên CCCD<input name="fullName" required maxlength="100" th:value="${t.idFullName != null} ? ${t.idFullName} : ${me.fullName}"></label>
+            <label>Ngày sinh<input type="date" name="birthDate" required th:value="${t.idBirthDate}"></label>
+            <button class="btn sm">Lưu thông tin</button>
+            <p class="muted">Hệ thống chỉ lưu 4 số cuối và mã băm của số CCCD, không lưu số đầy đủ.</p>
+          </form></details>
+        <p class="id-challenge" th:if="${identityEditable}">Ảnh cầm CCCD: viết mã <b th:text="${challenge}"></b> cùng ngày hôm nay lên giấy, cầm cạnh CCCD, chụp rõ mặt, CCCD và chữ.</p>
+      </div>
       <div class="tiles verification-tiles"><div class="tile" th:each="d : ${identityDocuments}" th:classappend="${d.needsReplacement} ? 'needs-replacement' : (${d.file != null} ? 'ok' : '')">
         <span class="verification-icon" aria-hidden="true" th:text="${d.needsReplacement} ? '!' : (${d.file != null} ? '✓' : '+')"></span>
         <b th:text="${d.label}"></b>
@@ -29,7 +42,7 @@
       <p class="muted" th:if="${#lists.isEmpty(certs)}">Chưa có bằng cấp nào.</p>
       <article class="certificate-item" th:each="c : ${certs}"><div class="pt-row">
         <span class="certificate-icon" aria-hidden="true">▤</span><span><a th:href="@{/tep/{f}(f=${c.file})}" target="_blank" rel="noopener"><b th:text="${c.title}"></b></a>
-          <small th:if="${c.uploadedAt != null}" th:text="'Tải ' + ${#temporals.format(c.uploadedAt, 'dd/MM')}"></small><small th:if="${c.note}" th:text="${c.note}"></small></span>
+          <small th:if="${c.uploadedAt != null}" th:text="'Tải ' + ${#temporals.format(c.uploadedAt, 'dd/MM')}"></small><small th:if="${c.note}" th:text="${c.note}"></small><small th:if="${c.schoolStatus.name() != 'NONE'}" th:text="${c.schoolStatus.label}"></small></span>
         <em class="pt-chip" th:classappend="${c.status.name() == 'APPROVED'} ? 'g' : (${c.status.name() == 'REJECTED'} ? 'r' : 'y')" th:text="${c.status.label}"></em>
       </div><details class="certificate-replace"><summary>Thay</summary><form th:action="@{/gs/ho-so/bang-cap/{id}/thay(id=${c.id})}" method="post" enctype="multipart/form-data">
         <label>Ảnh thay thế</label><input type="file" name="file" th:aria-label="'Thay ảnh ' + ${c.title}" accept="image/png,image/jpeg" required>
@@ -38,6 +51,11 @@
       </details></article>
       <details id="them-bang-cap" class="certificate-add"><summary>+ Thêm bằng cấp hoặc chứng chỉ</summary><form th:action="@{/gs/ho-so/bang-cap}" method="post" enctype="multipart/form-data">
         <label>Tên bằng cấp</label><input name="title" required maxlength="200">
+        <label>Nơi cấp (trường, đơn vị)</label><input name="issuer" required maxlength="150" placeholder="Ví dụ: Đại học Sư phạm Hà Nội">
+        <label>Số hiệu bằng</label><input name="serialNo" required maxlength="60">
+        <label>Họ tên trên bằng</label><input name="holderName" required maxlength="100" th:value="${t.idFullName != null} ? ${t.idFullName} : ${me.fullName}">
+        <label>Năm tốt nghiệp</label><input type="number" name="gradYear" required min="1950" th:max="${#temporals.year(#temporals.createNow())}">
+        <p class="muted">Trung tâm có thể gửi email hỏi trường để xác nhận bằng. Ảnh chụp chưa đủ để biết bằng thật hay giả.</p>
         <label>Ảnh</label><input type="file" name="file" accept="image/png,image/jpeg" required>
         <button class="btn ghost">Thêm bằng cấp</button></form></details></section>
   </div>

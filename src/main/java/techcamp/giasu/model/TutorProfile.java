@@ -68,6 +68,17 @@ public class TutorProfile {
     @ManyToOne private Account suspendedBy;
     /** Lần cuối admin xem xét cảnh báo chất lượng, chỉ dữ liệu mới hơn mới cảnh báo lại. */
     private LocalDateTime qualityCheckedAt;
+    /** Thông tin trên CCCD do gia sư khai. Số CCCD chỉ lưu dạng băm và 4 số cuối. */
+    private String idNumberHash;
+    @Column(length = 4) private String idLast4;
+    private String idFullName;
+    private java.time.LocalDate idBirthDate;
+    /** Băm các ảnh giấy tờ, dùng phát hiện cùng một ảnh ở nhiều tài khoản. */
+    @Column(length = 400) private String idImageHashes;
+    /** Ảnh gia sư cầm CCCD kèm mã ngẫu nhiên. */
+    private String idSelfie;
+    private LocalDateTime idSelfieUploadedAt;
+    @Column(length = 8) private String idChallenge;
     private String failReason;
     @Column(length = 500) private String failNote;
     public int getNoShows() { return noShowCount == null ? 0 : noShowCount; }

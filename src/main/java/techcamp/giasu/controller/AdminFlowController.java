@@ -32,8 +32,10 @@ public class AdminFlowController {
     private final MeetingSlots slots;
     private final ProfileChanges changes;
     private final Core core;
+    private final techcamp.giasu.service.IdentityChecks identityChecks;
 
-    public AdminFlowController(Tutors tutors, Certificates certificates, MeetingSlots slots, ProfileChanges changes, Core core) {
+    public AdminFlowController(Tutors tutors, Certificates certificates, MeetingSlots slots, ProfileChanges changes, Core core, techcamp.giasu.service.IdentityChecks identityChecks) {
+        this.identityChecks = identityChecks;
         this.tutors = tutors; this.certificates = certificates; this.slots = slots; this.changes = changes; this.core = core;
     }
 
@@ -227,9 +229,13 @@ public class AdminFlowController {
             done++;
         }
         for (var c : certificates.findByTutor(t)) if (c.getStatus() == Approval.PENDING) {
+            if (approve) { var blockers = identityChecks.certificateBlockers(c); Core.require(blockers.isEmpty(), "Chưa thể duyệt bằng: " + String.join("; ", blockers)); }
             c.setStatus(approve ? Approval.APPROVED : Approval.REJECTED); c.setNote(approve ? null : Core.text(reason, 250)); done++;
         }
-        if (t.getIdentityStatus() == Approval.PENDING) { t.setIdentityStatus(approve ? Approval.APPROVED : Approval.REJECTED); done++; }
+        if (t.getIdentityStatus() == Approval.PENDING) {
+            if (approve) { var blockers = identityChecks.identityBlockers(t); Core.require(blockers.isEmpty(), "Chưa thể duyệt danh tính: " + String.join("; ", blockers)); }
+            t.setIdentityStatus(approve ? Approval.APPROVED : Approval.REJECTED); done++;
+        }
         Core.require(done > 0, "Không có thay đổi nào đang chờ.");
         core.notify(t.getAccount(), approve ? "Thay đổi hồ sơ của bạn đã được duyệt." : "Thay đổi hồ sơ bị từ chối: " + reason, "/gs/ho-so");
         core.audit(principal, "Thay đổi hồ sơ gia sư #" + t.getAccount().getId() + ": " + (approve ? "duyệt" : "từ chối " + reason));

@@ -221,6 +221,8 @@ class InterfaceFunctionsTests {
         var who = user("0900000002").roles("TUTOR");
         mvc.perform(multipart("/gs/ho-so/cccd").file(documentImage("front")).file(documentImage("back")).file(documentImage("portrait")).with(who).with(csrf()))
                 .andExpect(redirectedUrl("/gs/ho-so/xac-minh"));
+        mvc.perform(post("/gs/ho-so/cccd/thong-tin").with(who).with(csrf()).param("idNumber", "001095000002").param("fullName", "Trần Minh Đức")
+                .param("birthDate", "1995-05-10")).andExpect(redirectedUrl("/gs/ho-so/xac-minh")).andExpect(flash().attributeCount(1));
         mvc.perform(post("/gs/ho-so/gui-duyet").with(who).with(csrf()).param("commit", "true"))
                 .andExpect(redirectedUrl("/gs/ho-so/xac-minh"));
         mvc.perform(get("/gs/ho-so").with(who)).andExpect(status().isOk()).andExpect(view().name("gs/sub"))

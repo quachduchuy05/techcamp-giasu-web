@@ -61,6 +61,7 @@ public class AdminController {
     private final techcamp.giasu.service.LegalDocuments legalDocuments;
     private final techcamp.giasu.service.AccountErasure accountErasure;
     private final techcamp.giasu.service.Suspensions suspensions;
+    private final techcamp.giasu.service.IdentityChecks identityChecks;
 
     public AdminController(Questions questions, TestResults results, Violations violations, PushDevices devices, Accounts accounts, Parents parents, Tutors tutors, Certificates certificates, Requests requests,
                            Invitations invitations, Lessons lessons, Tickets tickets, Messages messages, Reviews reviews,
@@ -68,7 +69,8 @@ public class AdminController {
                            PasswordEncoder encoder, MeetingSlots meetingSlots, ErasureRequests erasures, Broadcasts broadcasts, techcamp.giasu.service.BroadcastJob job,
                            Learners learners, techcamp.giasu.service.LearnerService learnerService, techcamp.giasu.service.LegalDocuments legalDocuments,
                            techcamp.giasu.service.AccountErasure accountErasure, techcamp.giasu.service.Verification verification,
-                           techcamp.giasu.service.Suspensions suspensions) {
+                           techcamp.giasu.service.Suspensions suspensions, techcamp.giasu.service.IdentityChecks identityChecks) {
+        this.identityChecks = identityChecks;
         this.verification = verification; this.accountErasure = accountErasure; this.suspensions = suspensions;
         this.legalDocuments = legalDocuments;
         this.learners = learners; this.learnerService = learnerService;
@@ -559,6 +561,15 @@ public class AdminController {
         model.addAttribute("layerDone", verification.doneCount(layers));
         model.addAttribute("checks", verification.history(t));
         model.addAttribute("sources", techcamp.giasu.service.Verification.SOURCES);
+        model.addAttribute("idReport", identityChecks.identityReport(t));
+        var certReports = new java.util.LinkedHashMap<Long, java.util.List<techcamp.giasu.service.IdentityChecks.Check>>();
+        var schoolMail = new java.util.LinkedHashMap<Long, String>();
+        for (Certificate cert : certs) {
+            certReports.put(cert.getId(), identityChecks.certificateReport(cert));
+            if (cert.getSchoolEmail() != null && cert.getIssuer() != null && cert.getSerialNo() != null) schoolMail.put(cert.getId(), mailto(cert));
+        }
+        model.addAttribute("certReports", certReports);
+        model.addAttribute("schoolMail", schoolMail);
         model.addAttribute("results", results.findByTutorOrderByCreatedAtDesc(t));
         model.addAttribute("state", state(t, pendingCert));
         model.addAttribute("stage", stage);
@@ -607,6 +618,7 @@ public class AdminController {
         items.add(new String[]{"CCCD mặt trước", t.getIdFront() == null ? "Chưa gửi" : "Ảnh đã gửi"});
         items.add(new String[]{"CCCD mặt sau", t.getIdBack() == null ? "Chưa gửi" : "Ảnh đã gửi"});
         items.add(new String[]{"Ảnh chân dung", t.getPortrait() == null ? "Chưa gửi" : "Ảnh đã gửi"});
+        items.add(new String[]{"Ảnh cầm CCCD kèm mã", t.getIdSelfie() == null ? "Chưa gửi" : "Ảnh đã gửi"});
         certificates.findByTutor(t).forEach(c -> items.add(new String[]{c.getTitle(), c.getStatus().getLabel()}));
         items.add(new String[]{"Thành tích", t.getAchievements() == null || t.getAchievements().isBlank() ? "Chưa khai" : "Đã khai"});
         items.add(new String[]{"Cam kết Thông tư", t.getCommittedAt() == null ? "Chưa xác nhận" : "Đã xác nhận"});
@@ -660,6 +672,10 @@ public class AdminController {
     private void approve(TutorProfile t, Principal principal) {
         Core.require(t.getProfileStatus() == Approval.PENDING || t.getIdentityStatus() == Approval.PENDING, "Không có mục nào chờ duyệt.");
         Core.require(!Boolean.FALSE.equals(t.getIdMatch()), "CCCD đang đánh dấu không khớp: hãy yêu cầu bổ sung hoặc chọn Không đạt.");
+        if (t.getIdentityStatus() == Approval.PENDING) {
+            var blockers = identityChecks.identityBlockers(t);
+            Core.require(blockers.isEmpty(), "Chưa thể duyệt danh tính: " + String.join("; ", blockers));
+        }
         requireComplete(t, t.getIdentityStatus() == Approval.PENDING || t.isVerified(), attended(t));
         if (t.getProfileStatus() == Approval.PENDING) requireTeaching(t);
         if (t.getProfileStatus() == Approval.PENDING) t.setProfileStatus(Approval.APPROVED);
@@ -753,12 +769,57 @@ public class AdminController {
         return "redirect:/admin/duyet/gia-su/" + id;
     }
 
+    private String mailto(Certificate c) {
+        java.util.function.Function<String, String> enc = s -> java.net.URLEncoder.encode(s, java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");
+        return "mailto:" + c.getSchoolEmail() + "?subject=" + enc.apply("Đề nghị xác nhận văn bằng - số hiệu " + c.getSerialNo()) + "&body=" + enc.apply(identityChecks.emailBody(c));
+    }
+
+    /** Ghi nhận đã gửi email xác nhận cho trường. Email do admin lấy từ trang chính thức của trường. */
+    @PostMapping("/duyet/bang-cap/{id}/gui-truong")
+    String askSchool(@PathVariable Long id, @RequestParam String email, Principal principal, RedirectAttributes ra) {
+        Certificate c = certificates.findById(id).orElseThrow(Core::notFound);
+        Core.require(email.strip().matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+"), "Nhập địa chỉ email của phòng đào tạo.");
+        Core.require(c.getIssuer() != null && c.getSerialNo() != null && c.getGradYear() != null && c.getHolderName() != null, "Bằng chưa khai đủ nơi cấp, số hiệu, năm tốt nghiệp, họ tên.");
+        c.setSchoolEmail(Core.text(email, 150)); c.setSchoolStatus(SchoolConfirm.REQUESTED); c.setSchoolRequestedAt(LocalDateTime.now());
+        core.audit(principal, "Gửi trường xác nhận bằng #" + id + " của hồ sơ #" + c.getTutor().getId());
+        ra.addFlashAttribute("ok", "Đã ghi nhận. Bấm \"Mở email soạn sẵn\" để gửi cho trường, rồi ghi kết quả khi trường trả lời.");
+        return "redirect:/admin/duyet/gia-su/" + c.getTutor().getId();
+    }
+
+    @PostMapping("/duyet/bang-cap/{id}/truong-tra-loi")
+    String schoolAnswer(@PathVariable Long id, @RequestParam boolean confirmed, @RequestParam(defaultValue = "") String note,
+                        @RequestParam(required = false) org.springframework.web.multipart.MultipartFile evidence, Principal principal, RedirectAttributes ra) {
+        Certificate c = certificates.findById(id).orElseThrow(Core::notFound);
+        Core.require(c.getSchoolStatus() == SchoolConfirm.REQUESTED, "Bằng này chưa gửi trường hoặc đã có kết quả.");
+        Core.require(confirmed || !note.isBlank(), "Trường không xác nhận thì phải ghi nội dung trả lời.");
+        String file = evidence != null && !evidence.isEmpty() ? core.saveImage(evidence, true) : null;
+        c.setSchoolStatus(confirmed ? SchoolConfirm.CONFIRMED : SchoolConfirm.DENIED); c.setSchoolAnsweredAt(LocalDateTime.now());
+        verification.record(c.getTutor(), c, VerifyLayer.DEGREE, confirmed ? CheckResult.PASSED : CheckResult.FAILED,
+                "Cơ sở đào tạo cấp bằng", note, file, core.me(principal));
+        String msg;
+        if (confirmed && identityChecks.certificateBlockers(c).isEmpty()) {
+            c.setStatus(Approval.APPROVED); c.setNote(null);
+            core.notify(c.getTutor().getAccount(), "Bằng cấp \"" + c.getTitle() + "\" đã được trường xác nhận và duyệt.", "/gs/ho-so/xac-minh");
+            msg = "Trường xác nhận đúng, bằng đã được duyệt.";
+        } else if (confirmed) {
+            msg = "Trường xác nhận đúng nhưng còn điểm cần xử lý: " + String.join("; ", identityChecks.certificateBlockers(c));
+        } else {
+            c.setStatus(Approval.REJECTED); c.setNote(Core.text("Trường không xác nhận: " + note, 250));
+            core.notify(c.getTutor().getAccount(), "Bằng cấp \"" + c.getTitle() + "\" bị từ chối vì trường không xác nhận.", "/gs/ho-so/xac-minh");
+            msg = "Đã ghi nhận trường không xác nhận, bằng bị từ chối.";
+        }
+        core.audit(principal, "Trường trả lời bằng #" + id + ": " + (confirmed ? "xác nhận" : "không xác nhận"));
+        ra.addFlashAttribute("ok", msg);
+        return "redirect:/admin/duyet/gia-su/" + c.getTutor().getId();
+    }
+
     @PostMapping("/duyet/bang-cap/{id}")
     String decideCert(@PathVariable Long id, @RequestParam boolean approve, @RequestParam(defaultValue = "") String reason,
                       @RequestParam(defaultValue = "") String source, @RequestParam(required = false) org.springframework.web.multipart.MultipartFile evidence,
                       Principal principal) {
         Certificate c = certificates.findById(id).orElseThrow(Core::notFound);
         Core.require(approve || !reason.isBlank(), "Từ chối phải ghi lý do.");
+        if (approve) { var blockers = identityChecks.certificateBlockers(c); Core.require(blockers.isEmpty(), "Chưa thể duyệt bằng: " + String.join("; ", blockers)); }
         // duyệt hay từ chối bằng cấp đều phải ghi đã đối soát ở đâu, để truy vết được
         String file = evidence != null && !evidence.isEmpty() ? core.saveImage(evidence, true) : null;
         verification.record(c.getTutor(), c, VerifyLayer.DEGREE, approve ? CheckResult.PASSED : CheckResult.FAILED,
