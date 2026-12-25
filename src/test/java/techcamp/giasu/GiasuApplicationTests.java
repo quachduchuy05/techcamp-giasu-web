@@ -46,6 +46,7 @@ class GiasuApplicationTests {
 	@Autowired ErasureRequests erasures;
 	@Autowired CourseAssignments courseAssignments;
 	@Autowired Reviews reviews;
+	@Autowired techcamp.giasu.service.IdentityChecks identityChecks;
 
 	final RequestPostProcessor parent = user("0900000001").roles("PARENT");
 	final RequestPostProcessor tutor = user("0900000002").roles("TUTOR");
@@ -81,9 +82,86 @@ class GiasuApplicationTests {
 
 	private static String at(LocalDateTime t) { return t.format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm")); }
 
+	/** Mỗi ảnh có nội dung riêng, nếu không sẽ bị coi là ảnh trùng giữa các gia sư. */
 	private static MockMultipartFile png(String name) {
-		return new MockMultipartFile(name, name + ".png", "image/png", new byte[]{(byte) 0x89, 'P', 'N', 'G', 13, 10});
+		byte[] head = {(byte) 0x89, 'P', 'N', 'G', 13, 10};
+		byte[] tail = java.util.UUID.randomUUID().toString().getBytes();
+		byte[] all = java.util.Arrays.copyOf(head, head.length + tail.length);
+		System.arraycopy(tail, 0, all, head.length, tail.length);
+		return new MockMultipartFile(name, name + ".png", "image/png", all);
 	}
+
+	/** Khai thông tin CCCD hợp lệ (sinh 10/05/1995, nam). */
+	private void idInfo(String fullName, String suffix, RequestPostProcessor who) throws Exception {
+		ok(post("/gs/ho-so/cccd/thong-tin").param("idNumber", "001095" + suffix).param("fullName", fullName).param("birthDate", "1995-05-10"), who);
+	}
+
+private RequestPostProcessor newTutor(String phone, String name) throws Exception {
+		ok(post("/dang-ky").param("fullName", name).param("username", phone).param("password", "12345678").param("role", "TUTOR").param("agree", "true"), null);
+		var who = user(phone).roles("TUTOR");
+		ok(multipart("/gs/ho-so").file(png("avatar")).param("fullName", name).param("area", "Cầu Giấy").param("bio", "x").param("lat", "").param("lng", "")
+				.param("subjects", "Toán").param("grades", "THCS").param("fee", "150000").param("experienceYears", "2").param("slots", "T2 Tối"), who);
+		return who;
+	}
+
+	@Test
+	void identityAndDegreeAreCheckedBeforeApproval() throws Exception {
+		var a = newTutor("0955555555", "Gia Sư Năm");
+		var b = newTutor("0966666666", "Gia Sư Sáu");
+		var ta = tutors.findByAccount(accounts.findByUsername("0955555555").orElseThrow()).orElseThrow();
+		var tb = tutors.findByAccount(accounts.findByUsername("0966666666").orElseThrow()).orElseThrow();
+		// số CCCD sai định dạng hoặc lệch năm sinh thì không nhận
+		for (String bad : new String[]{"12345", "001090123456"})
+			assertEquals(true, call(post("/gs/ho-so/cccd/thong-tin").param("idNumber", bad).param("fullName", "Gia Sư Năm").param("birthDate", "1995-05-10"), a).getFlashMap().get("error") != null);
+		assertEquals(null, tutors.findById(ta.getId()).orElseThrow().getIdNumberHash());
+		idInfo("Gia Sư Năm", "555555", a);
+		var saved = tutors.findById(ta.getId()).orElseThrow();
+		assertEquals("5555", saved.getIdLast4());
+		assertEquals(false, saved.getIdNumberHash().contains("555555"));
+		// cùng số CCCD và cùng một ảnh ở hồ sơ khác thì bị đánh dấu trùng, không thể duyệt
+		var shared = png("front");
+		ok(multipart("/gs/ho-so/cccd").file(new MockMultipartFile("front", "a.png", "image/png", shared.getBytes())), a);
+		ok(multipart("/gs/ho-so/cccd").file(new MockMultipartFile("front", "b.png", "image/png", shared.getBytes())), b);
+		idInfo("Gia Sư Sáu", "555555", b);
+		assertEquals(true, identityChecks.duplicateNumber(tutors.findById(tb.getId()).orElseThrow()));
+		assertEquals(true, identityChecks.duplicateImages(tutors.findById(tb.getId()).orElseThrow()));
+		assertEquals(false, identityChecks.identityBlockers(tutors.findById(tb.getId()).orElseThrow()).isEmpty());
+		String report = html("/admin/duyet/gia-su/" + tb.getId(), admin);
+		assertEquals(true, report.contains("Đã gắn với hồ sơ gia sư khác") && report.contains("Có ảnh trùng"));
+		// ảnh cầm CCCD kèm mã ngẫu nhiên
+		assertEquals(true, html("/gs/ho-so/xac-minh", a).contains(tutors.findById(ta.getId()).orElseThrow().getIdChallenge()));
+		ok(multipart("/gs/ho-so/cccd").file(png("selfie")), a);
+		assertEquals(true, tutors.findById(ta.getId()).orElseThrow().getIdSelfie() != null);
+		// bằng cấp: bắt buộc khai thông tin, năm tốt nghiệp không ở tương lai
+		assertEquals(true, call(multipart("/gs/ho-so/bang-cap").file(png("file")).param("title", "Cử nhân Toán"), a).getFlashMap().get("error") != null);
+		assertEquals(true, call(multipart("/gs/ho-so/bang-cap").file(png("file")).param("title", "Cử nhân Toán").param("issuer", "ĐH A").param("serialNo", "1")
+				.param("holderName", "Gia Sư Năm").param("gradYear", "2999"), a).getFlashMap().get("error") != null);
+		ok(multipart("/gs/ho-so/bang-cap").file(png("file")).param("title", "Cử nhân Toán").param("issuer", "Đại học Khoa học Tự nhiên").param("serialNo", "B987654")
+				.param("holderName", "Người Khác Hẳn").param("gradYear", "2018"), a);
+		ok(multipart("/gs/ho-so/bang-cap").file(png("file")).param("title", "Cử nhân Sư phạm").param("issuer", "Đại học Sư phạm").param("serialNo", "C111")
+				.param("holderName", "Gia Sư Năm").param("gradYear", "2018"), a);
+		var certs = certificates.findByTutor(tutors.findById(ta.getId()).orElseThrow());
+		var wrong = certs.stream().filter(c -> c.getTitle().equals("Cử nhân Toán")).findFirst().orElseThrow();
+		var right = certs.stream().filter(c -> c.getTitle().equals("Cử nhân Sư phạm")).findFirst().orElseThrow();
+		// tên trên bằng khác họ tên thì không duyệt được dù có nguồn đối soát
+		assertEquals(true, call(post("/admin/duyet/bang-cap/" + wrong.getId()).param("approve", "true").param("source", "Cơ sở đào tạo cấp bằng"), admin).getFlashMap().get("error") != null);
+		// hỏi trường xác nhận
+		String pageUrl = "/admin/duyet/gia-su/" + ta.getId();
+		assertEquals(true, call(post("/admin/duyet/bang-cap/" + right.getId() + "/gui-truong").param("email", "khong-hop-le"), admin).getFlashMap().get("error") != null);
+		ok(post("/admin/duyet/bang-cap/" + right.getId() + "/gui-truong").param("email", "daotao@truong.edu.vn"), admin);
+		assertEquals(SchoolConfirm.REQUESTED, certificates.findById(right.getId()).orElseThrow().getSchoolStatus());
+		assertEquals(true, html(pageUrl, admin).contains("mailto:daotao@truong.edu.vn"));
+		assertEquals(true, call(post("/admin/duyet/bang-cap/" + right.getId() + "/truong-tra-loi").param("confirmed", "false"), admin).getFlashMap().get("error") != null);
+		ok(post("/admin/duyet/bang-cap/" + right.getId() + "/truong-tra-loi").param("confirmed", "true").param("note", "Đúng"), admin);
+		var confirmed = certificates.findById(right.getId()).orElseThrow();
+		assertEquals(true, confirmed.getSchoolStatus() == SchoolConfirm.CONFIRMED && confirmed.getStatus() == Approval.APPROVED);
+		assertEquals(true, verification.layers(tutors.findById(ta.getId()).orElseThrow()).stream().anyMatch(l -> l.type() == VerifyLayer.DEGREE && l.detail().contains("trường đã xác nhận")));
+		// trường không xác nhận thì bằng bị từ chối
+		ok(post("/admin/duyet/bang-cap/" + wrong.getId() + "/gui-truong").param("email", "daotao@truong.edu.vn"), admin);
+		ok(post("/admin/duyet/bang-cap/" + wrong.getId() + "/truong-tra-loi").param("confirmed", "false").param("note", "Không có số hiệu này"), admin);
+		assertEquals(Approval.REJECTED, certificates.findById(wrong.getId()).orElseThrow().getStatus());
+	}
+
 
 	@Test
 	void fullFlow() throws Exception {
@@ -421,7 +499,9 @@ class GiasuApplicationTests {
 		ok(post("/gs/vi-tri").param("lat", "21.0").param("lng", "105.8"), bao);
 		page("/gs", bao);
 		ok(multipart("/gs/ho-so/cccd").file(png("front")).file(png("back")).file(png("portrait")), bao);
-		ok(multipart("/gs/ho-so/bang-cap").file(png("file")).param("title", "Cử nhân Hóa"), bao);
+		idInfo("Phạm Quốc Bảo", "000004", bao);
+		ok(multipart("/gs/ho-so/bang-cap").file(png("file")).param("title", "Cử nhân Hóa").param("issuer", "Đại học Sư phạm Hà Nội")
+				.param("serialNo", "A123456").param("holderName", "Phạm Quốc Bảo").param("gradYear", "2018"), bao);
 		page("/gs/ho-so", bao);
 		var t4 = tutors.findByAccount(accounts.findByUsername("0900000004").orElseThrow()).orElseThrow();
 		String secret = "/tep/" + t4.getIdFront();
@@ -464,6 +544,7 @@ class GiasuApplicationTests {
 		var t5 = tutors.findByAccount(accounts.findByUsername("0911111111").orElseThrow()).orElseThrow();
 		var fresh = user("0911111111").roles("TUTOR");
 		ok(multipart("/gs/ho-so/cccd").file(png("front")).file(png("back")).file(png("portrait")), fresh);
+		idInfo("Nguyễn Văn Tươi", "000005", fresh);
 		ok(post("/admin/duyet/gia-su/" + t5.getId() + "/bo-sung").param("reason", "Ảnh mờ"), admin);
 		ok(multipart("/gs/ho-so/cccd").file(png("front")).file(png("back")).file(png("portrait")), fresh);
 		// chưa phỏng vấn thì không duyệt được
@@ -481,6 +562,8 @@ class GiasuApplicationTests {
 				.param("lat", "").param("lng", "").param("subjects", "Toán").param("grades", "THCS").param("fee", "150000")
 				.param("experienceYears", "2").param("slots", "T2 Tối"), gt);
 		ok(multipart("/gs/ho-so/cccd").file(png("front")).file(png("back")).file(png("portrait")), gt);
+		assertEquals(true, call(post("/gs/ho-so/gui-duyet").param("commit", "true"), gt).getFlashMap().get("error") != null); // chưa khai số CCCD
+		idInfo("Gia Sư Thử", "000006", gt);
 		ok(post("/gs/ho-so/gui-duyet").param("commit", "true"), gt);
 		var t6 = tutors.findByAccount(accounts.findByUsername("0933333333").orElseThrow()).orElseThrow();
 		assertEquals(ReviewStage.SUBMITTED, t6.getStage());
@@ -548,6 +631,7 @@ class GiasuApplicationTests {
 		ok(multipart("/gs/ho-so").file(png("avatar")).param("fullName", "Gia Sư Hai").param("area", "Cầu Giấy").param("bio", "x")
 				.param("lat", "").param("lng", "").param("subjects", "Lý").param("grades", "THPT").param("fee", "150000")
 				.param("experienceYears", "2").param("slots", "T2 Tối"), g2);
+		idInfo("Gia Sư Hai", "000007", g2);
 		ok(post("/gs/ho-so/gui-duyet").param("commit", "true"), g2);
 		var t7 = tutors.findByAccount(accounts.findByUsername("0944444444").orElseThrow()).orElseThrow();
 		assertEquals(true, call(post("/admin/duyet/gia-su/" + t7.getId() + "/ket-luan").param("result", "fail"), admin).getFlashMap().get("error") != null);

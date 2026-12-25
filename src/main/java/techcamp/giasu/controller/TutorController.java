@@ -40,6 +40,7 @@ public class TutorController {
     private final TestResults results;
     private final Tickets tickets;
     private final techcamp.giasu.service.Verification verification;
+    private final techcamp.giasu.service.IdentityChecks identityChecks;
     private final Reviews reviews;
     private final ProfileChanges profileChanges;
     private final MeetingSlots meetingSlots;
@@ -47,7 +48,8 @@ public class TutorController {
     public TutorController(Questions questions, TestResults results, techcamp.giasu.service.LessonRules rules, Certificates certificates, Requests requests, Invitations invitations, Lessons lessons,
                            Students students, Receipts receipts, Parents parents, Core core, Matching matching,
                            ProfileChanges profileChanges, MeetingSlots meetingSlots, Reviews reviews, Tickets tickets,
-                           techcamp.giasu.service.Verification verification) {
+                           techcamp.giasu.service.Verification verification, techcamp.giasu.service.IdentityChecks identityChecks) {
+        this.identityChecks = identityChecks;
         this.verification = verification; this.tickets = tickets; this.reviews = reviews; this.profileChanges = profileChanges; this.meetingSlots = meetingSlots;
         this.certificates = certificates; this.requests = requests; this.invitations = invitations;
         this.lessons = lessons; this.students = students; this.receipts = receipts; this.parents = parents;
@@ -226,7 +228,10 @@ public class TutorController {
         model.addAttribute("identityDocuments", List.of(
                 document(t, "front", "CCCD mặt trước", t.getIdFront(), t.getIdFrontUploadedAt()),
                 document(t, "back", "CCCD mặt sau", t.getIdBack(), t.getIdBackUploadedAt()),
-                document(t, "portrait", "Ảnh chân dung", t.getPortrait(), t.getPortraitUploadedAt())));
+                document(t, "portrait", "Ảnh chân dung", t.getPortrait(), t.getPortraitUploadedAt()),
+                document(t, "selfie", "Ảnh cầm CCCD kèm mã", t.getIdSelfie(), t.getIdSelfieUploadedAt())));
+        if (t.getIdChallenge() == null) t.setIdChallenge(techcamp.giasu.service.IdentityChecks.newChallenge());
+        model.addAttribute("challenge", t.getIdChallenge());
         model.addAttribute("identityEditable", t.getIdentityStatus() != Approval.PENDING);
         model.addAttribute("badgeGranted", t.isVerified() && t.getContractSignedAt() != null);
         var layers = verification.layers(t);
@@ -264,6 +269,7 @@ public class TutorController {
     String submit(Principal principal, @RequestParam(defaultValue = "false") boolean commit, RedirectAttributes ra) {
         TutorProfile t = core.tutor(principal);
         Core.require(commit, "Bạn cần xác nhận cam kết trước khi gửi duyệt.");
+        Core.require(t.getIdNumberHash() != null, "Hãy khai số CCCD, họ tên và ngày sinh ở mục Xác minh trước khi gửi duyệt.");
         t.setCommittedAt(LocalDateTime.now());
         Core.require(!split(t.getSubjects()).isEmpty() && t.getFee() > 0 && t.getArea() != null && !t.getArea().isBlank(),
                 "Hãy điền khu vực, môn dạy và học phí trước khi gửi duyệt.");
@@ -391,10 +397,17 @@ public class TutorController {
     }
 
     @PostMapping("/ho-so/bang-cap")
-    String addCertificate(Principal principal, @RequestParam String title, @RequestParam MultipartFile file, RedirectAttributes ra) {
+    String addCertificate(Principal principal, @RequestParam String title, @RequestParam MultipartFile file,
+                          @RequestParam(defaultValue = "") String issuer, @RequestParam(defaultValue = "") String serialNo,
+                          @RequestParam(defaultValue = "") String holderName, @RequestParam(required = false) Integer gradYear, RedirectAttributes ra) {
         Core.require(!title.isBlank() && !file.isEmpty(), "Nhập tên bằng cấp và chọn ảnh.");
+        Core.require(!issuer.isBlank() && !serialNo.isBlank() && !holderName.isBlank() && gradYear != null,
+                "Nhập đủ nơi cấp, số hiệu, họ tên trên bằng và năm tốt nghiệp để trung tâm đối chiếu với trường.");
+        Core.require(gradYear >= 1950 && gradYear <= LocalDateTime.now().getYear(), "Năm tốt nghiệp không hợp lệ.");
         Certificate c = new Certificate();
         c.setTutor(core.tutor(principal)); c.setTitle(Core.text(title, 200)); c.setFile(core.saveImage(file, true));
+        c.setIssuer(Core.text(issuer, 150)); c.setSerialNo(Core.text(serialNo, 60)); c.setHolderName(Core.text(holderName, 100)); c.setGradYear(gradYear);
+        c.setFileHash(techcamp.giasu.service.IdentityChecks.hashFile(file));
         certificates.save(c);
         ra.addFlashAttribute("ok", "Đã gửi bằng cấp, chờ quản trị viên duyệt.");
         return "redirect:/gs/ho-so/xac-minh";
@@ -409,6 +422,8 @@ public class TutorController {
         String replacement = core.saveImage(file, true);
         String old = c.getFile();
         c.setFile(replacement); c.setStatus(Approval.PENDING); c.setNote(null); c.setUploadedAt(LocalDateTime.now());
+        c.setFileHash(techcamp.giasu.service.IdentityChecks.hashFile(file));
+        c.setSchoolStatus(SchoolConfirm.NONE); c.setSchoolRequestedAt(null); c.setSchoolAnsweredAt(null);
         resolveSupplement(t, List.of(c.getTitle()));
         if (old != null) core.delete(old, true);
         ra.addFlashAttribute("ok", "Đã thay bằng cấp. Tệp mới cần được quản trị viên duyệt lại.");
@@ -425,11 +440,22 @@ public class TutorController {
 
     @PostMapping("/ho-so/cccd")
     String identity(Principal principal, @RequestParam(required = false) MultipartFile front, @RequestParam(required = false) MultipartFile back,
-                    @RequestParam(required = false) MultipartFile portrait, RedirectAttributes ra) {
+                    @RequestParam(required = false) MultipartFile portrait, @RequestParam(required = false) MultipartFile selfie, RedirectAttributes ra) {
         TutorProfile t = core.tutor(principal);
         Core.require(t.getIdentityStatus() != Approval.PENDING, "Giấy tờ đang chờ xác minh, chưa thể thay ảnh.");
         boolean hasFront = front != null && !front.isEmpty(), hasBack = back != null && !back.isEmpty(), hasPortrait = portrait != null && !portrait.isEmpty();
-        Core.require(hasFront || hasBack || hasPortrait, "Chọn ít nhất một ảnh giấy tờ cần tải lên.");
+        boolean hasSelfie = selfie != null && !selfie.isEmpty();
+        Core.require(hasFront || hasBack || hasPortrait || hasSelfie, "Chọn ít nhất một ảnh giấy tờ cần tải lên.");
+        if (hasFront) techcamp.giasu.service.IdentityChecks.rememberImage(t, "front", techcamp.giasu.service.IdentityChecks.hashFile(front));
+        if (hasBack) techcamp.giasu.service.IdentityChecks.rememberImage(t, "back", techcamp.giasu.service.IdentityChecks.hashFile(back));
+        if (hasPortrait) techcamp.giasu.service.IdentityChecks.rememberImage(t, "portrait", techcamp.giasu.service.IdentityChecks.hashFile(portrait));
+        if (hasSelfie) {
+            techcamp.giasu.service.IdentityChecks.rememberImage(t, "selfie", techcamp.giasu.service.IdentityChecks.hashFile(selfie));
+            String old = t.getIdSelfie(); t.setIdSelfie(core.saveImage(selfie, true)); t.setIdSelfieUploadedAt(LocalDateTime.now());
+            if (old != null) core.delete(old, true);
+            if (t.getIdChallenge() == null) t.setIdChallenge(techcamp.giasu.service.IdentityChecks.newChallenge());
+            resolveSupplementSelfie(t);
+        }
         var resolved = new ArrayList<String>();
         var now = LocalDateTime.now();
         if (hasFront) { String old = t.getIdFront(); t.setIdFront(core.saveImage(front, true)); t.setIdFrontUploadedAt(now); resolved.add("CCCD mặt trước"); if (old != null) core.delete(old, true); }
@@ -446,6 +472,27 @@ public class TutorController {
             if (t.getProfileStatus() == Approval.REJECTED) t.setProfileStatus(Approval.PENDING);
         }
         ra.addFlashAttribute("ok", complete && !needsMore ? "Đã gửi CCCD, chờ xác minh." : "Đã lưu ảnh. Hãy bổ sung các mục còn thiếu.");
+        return "redirect:/gs/ho-so/xac-minh";
+    }
+
+    private void resolveSupplementSelfie(TutorProfile t) { resolveSupplement(t, List.of("Ảnh cầm CCCD kèm mã")); }
+
+    /** Gia sư khai số CCCD, họ tên và ngày sinh. Số thật không được lưu, chỉ lưu băm và 4 số cuối. */
+    @PostMapping("/ho-so/cccd/thong-tin")
+    String identityInfo(Principal principal, @RequestParam String idNumber, @RequestParam String fullName,
+                        @RequestParam @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate birthDate,
+                        RedirectAttributes ra) {
+        TutorProfile t = core.tutor(principal);
+        Core.require(t.getIdentityStatus() != Approval.PENDING || t.getIdNumberHash() == null, "Giấy tờ đang chờ xác minh, chưa thể sửa thông tin.");
+        String number = idNumber.replaceAll("\\s", "");
+        Core.require(!fullName.isBlank() && birthDate.isBefore(java.time.LocalDate.now()) && birthDate.isAfter(java.time.LocalDate.of(1930, 1, 1)), "Nhập họ tên và ngày sinh hợp lệ.");
+        var problems = techcamp.giasu.service.IdentityChecks.numberProblems(number, birthDate);
+        Core.require(problems.isEmpty(), problems.isEmpty() ? "" : problems.getFirst());
+        t.setIdNumberHash(identityChecks.hashNumber(number)); t.setIdLast4(number.substring(8));
+        t.setIdFullName(Core.text(fullName, 100)); t.setIdBirthDate(birthDate);
+        boolean complete = t.getIdFront() != null && t.getIdBack() != null && t.getPortrait() != null;
+        if (complete && t.getIdentityStatus() == Approval.APPROVED) { t.setIdentityStatus(Approval.PENDING); t.setIdMatch(null); }
+        ra.addFlashAttribute("ok", "Đã lưu thông tin CCCD." + (identityChecks.duplicateNumber(t) ? " Số này đang gắn với một hồ sơ khác, quản trị viên sẽ liên hệ xác minh." : ""));
         return "redirect:/gs/ho-so/xac-minh";
     }
 

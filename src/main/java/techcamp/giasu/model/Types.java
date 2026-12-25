@@ -62,6 +62,10 @@ public final class Types {
         NOT_STARTED("Chưa học"), LEARNING("Đang học"), DONE("Đã xong");
         private final String label; TopicStatus(String l) { label = l; } public String getLabel() { return label; }
     }
+    public enum SchoolConfirm implements Labeled {
+        NONE("Chưa gửi trường"), REQUESTED("Chờ trường xác nhận"), CONFIRMED("Trường đã xác nhận"), DENIED("Trường không xác nhận");
+        private final String label; SchoolConfirm(String l) { label = l; } public String getLabel() { return label; }
+    }
     public enum TicketType implements Labeled {
         SUPPORT("Yêu cầu hỗ trợ"), VIOLATION("Báo cáo vi phạm"), DISPUTE("Khiếu nại buổi học"), DELETE_ACCOUNT("Xóa tài khoản");
         private final String label; TicketType(String l) { label = l; } public String getLabel() { return label; }

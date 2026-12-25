@@ -635,3 +635,15 @@ html:has(body.landing){scroll-behavior:smooth}
 .q-actions summary{cursor:pointer;list-style:none;display:inline-block}.q-actions summary::-webkit-details-marker{display:none}
 .q-actions form{display:grid;gap:8px;margin-top:8px;max-width:520px}.q-actions label{display:grid;gap:4px;font-size:13px;color:#475467}
 .q-actions>*{margin:0!important}.q-actions details{border:0!important;padding:0!important;background:none!important}.q-actions summary,.q-actions>a{display:inline-flex;align-items:center;min-height:40px}
+
+/* Xác minh danh tính và bằng cấp */
+.id-info{margin:8px 0 14px;display:grid;gap:8px}.id-info form{display:grid;gap:8px;max-width:420px;margin-top:8px}.id-info label{display:grid;gap:4px;font-size:13px;color:#475467}
+.id-saved{margin:0;padding:8px 12px;border-radius:10px;background:#e3f6ec;color:#067647}.id-saved.warn{background:#fff3cd;color:#8a5a00}
+.id-challenge{margin:0;padding:8px 12px;border-radius:10px;background:#eef2ff;color:#2f3f9e}.id-challenge b{font-size:18px;letter-spacing:3px}
+.auto-checks{list-style:none;margin:10px 0;padding:0;display:grid;gap:6px}
+.auto-checks li{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:10px;background:#f4f6fa}
+.auto-checks li>b{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:13px;background:#cbd5e1;color:#fff}
+.auto-checks li.ok>b{background:#12a150}.auto-checks li.warn>b{background:#f0b429}.auto-checks li.fail>b{background:#d92d20}
+.auto-checks li.fail{background:#fde8e6}.auto-checks li.warn{background:#fffaf0}
+.auto-checks small{display:block;color:#667085}.auto-checks .full,.row-item .full{flex:1 1 100%;width:100%}
+.school-box{padding:10px 12px;border:1px dashed #b8c4de;border-radius:12px;margin-top:6px}.school-box .row{display:flex;gap:8px;margin-top:6px}.school-box .row input{flex:1}

@@ -55,7 +55,7 @@ public class Verification {
                 : certs.stream().anyMatch(c -> c.getStatus() == Approval.PENDING) ? LayerState.PENDING
                 : certs.isEmpty() ? LayerState.TODO : LayerState.FAILED;
         String degreeDetail = degree == LayerState.DONE
-                ? approved.size() + " bằng cấp đã duyệt" + (degreeChecks.isEmpty() ? " (duyệt trước khi có phiếu đối soát)" : ", đối soát qua: " + degreeChecks.getFirst().getSource())
+                ? approved.size() + " bằng cấp đã duyệt" + (approved.stream().anyMatch(c -> c.getSchoolStatus() == SchoolConfirm.CONFIRMED) ? ", trường đã xác nhận" : "") + (degreeChecks.isEmpty() ? " (duyệt trước khi có phiếu đối soát)" : ", đối soát qua: " + degreeChecks.getFirst().getSource())
                 : degree == LayerState.PENDING ? "Đang chờ đối soát" : degree == LayerState.TODO ? "Chưa tải bằng cấp" : "Bằng cấp chưa đạt";
         out.add(new Layer(VerifyLayer.DEGREE, degree, degreeDetail, degreeChecks.isEmpty() ? null : degreeChecks.getFirst().getCheckedAt()));
 
